@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
 import { db } from '@talora/database';
@@ -11,7 +12,7 @@ export default async function ProfilePage() {
 
   if (scopeHeader) {
     try {
-      const scope = JSON.parse(scopeHeader);
+      const scope = await loadCurrentScope(scopeHeader);
       user = await db.user.findUnique({
         where: { id: scope.userId },
         include: {

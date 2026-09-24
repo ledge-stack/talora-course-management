@@ -1,3 +1,5 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -13,7 +15,7 @@ export async function DELETE(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
       where: { id: params.id },
@@ -29,7 +31,7 @@ export async function DELETE(
     // Only class reps or group leader (removing someone else or themselves), or student (removing themselves) can do this.
     // For MVP, we'll allow it if they are the student themselves or a Class Rep.
     const isSelf = params.studentId === scope.userId;
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE');
+    const isRep = await canManageOffering(scope, group.offeringId);
     const isLeader = group.leaderId === scope.userId;
 
     if (!isSelf && !isRep && !isLeader) {
@@ -59,7 +61,11 @@ export async function DELETE(
 
     // If last member leaves, delete the group?
     if (group._count.memberships - 1 === 0) {
-      await db.group.delete({ where: { id: group.id } });
+      if (await db.submission.count({ where: { groupId: group.id } }) > 0) {
+        await db.group.update({ where: { id: group.id }, data: { status: 'ARCHIVED', isOpen: false } });
+      } else {
+        await db.group.delete({ where: { id: group.id } });
+      }
 
       // Renumber remaining standard "Group N" groups
       const allGroups = await db.group.findMany({
@@ -81,6 +87,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: 'Member removed' });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error removing member:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

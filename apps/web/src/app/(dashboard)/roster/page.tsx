@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { cookies, headers } from 'next/headers';
 import { db } from '@talora/database';
@@ -22,7 +23,7 @@ export default async function RosterPage() {
 
   if (scopeHeader) {
     try {
-      const scope = JSON.parse(scopeHeader);
+      const scope = await loadCurrentScope(scopeHeader);
       canEdit = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
       
       const activeOfferingId = cookies().get('active_offering_id')?.value;

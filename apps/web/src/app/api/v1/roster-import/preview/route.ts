@@ -1,3 +1,5 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { db } from '@talora/database';
@@ -30,7 +32,7 @@ export async function POST(request: Request) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     // Authorization check
     if (!scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN')) {
@@ -39,10 +41,14 @@ export async function POST(request: Request) {
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
+    const offeringId = formData.get('offeringId');
+    if (typeof offeringId !== 'string' || !(await canManageOffering(scope, offeringId)))
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
+    if (file.size > 2 * 1024 * 1024) return NextResponse.json({ error: 'Maximum spreadsheet size is 2 MB' }, { status: 413 });
 
     // 1. Read file into a 2D array
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -79,6 +85,7 @@ export async function POST(request: Request) {
     if (allRows.length === 0) {
       return NextResponse.json({ error: 'No data found in file' }, { status: 400 });
     }
+    if (allRows.length > 2000) return NextResponse.json({ error: 'Maximum 2,000 rows per import' }, { status: 413 });
 
     // 2. Detect Structure Type
     let structureType: 'FLAT' | 'SECTION_BASED' = 'FLAT';
@@ -128,12 +135,12 @@ export async function POST(request: Request) {
       // SECTION_BASED - Attempt AI Extraction if API key is present
       const apiKey = process.env.GEMINI_API_KEY;
       
-      if (!apiKey) {
+      if (!apiKey || formData.get('allowExternalAI') !== 'true') {
         // Fallback if no AI key: return raw structure and warn
         return NextResponse.json({
           data: {
             structureType,
-            warning: 'Section-based structure detected, but AI parsing is not configured. Please use a flat table.',
+            warning: 'Section-based structure requires explicit permission for external AI processing. Otherwise use a flat table.',
             rawRows: allRows.slice(0, 15) // Give them a peek at what we saw
           }
         });
@@ -200,6 +207,7 @@ export async function POST(request: Request) {
     }
 
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error previewing import:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

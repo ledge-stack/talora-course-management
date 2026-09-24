@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -14,7 +15,7 @@ export default async function GroupRequestsPage() {
   let offeringName = 'No Offering Selected';
 
   try {
-    const payload = JSON.parse(scopeHeader);
+    const payload = await loadCurrentScope(scopeHeader);
     const isRep = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
     if (!isRep) {
       // Only class reps can view all requests and process them

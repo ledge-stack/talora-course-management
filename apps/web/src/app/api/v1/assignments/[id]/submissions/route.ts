@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -9,7 +10,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
 
     const assignment = await db.assignment.findUnique({ where: { id: params.id } });
     if (!assignment) {
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     return NextResponse.json({ data: submission }, { status: 201 });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Submission error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

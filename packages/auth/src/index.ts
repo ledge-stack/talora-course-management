@@ -6,6 +6,7 @@ export type Role = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 
 
 export interface UserScope {
   userId: string;
+  sessionVersion?: number;
   roles: Array<{
     role: Role;
     classId?: string;

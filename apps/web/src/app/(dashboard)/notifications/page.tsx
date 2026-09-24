@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -11,7 +12,7 @@ export default async function NotificationsPage() {
 
   if (scopeHeader) {
     try {
-      const payload = JSON.parse(scopeHeader);
+      const payload = await loadCurrentScope(scopeHeader);
 
       const dbNotifications = await db.notification.findMany({
         where: { userId: payload.userId },

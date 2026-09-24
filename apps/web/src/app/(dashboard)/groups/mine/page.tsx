@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
 import Link from 'next/link';
@@ -23,7 +24,7 @@ export default async function MyGroupPage() {
     );
   }
 
-  const scope = JSON.parse(scopeHeader) as UserScope;
+  const scope = await loadCurrentScope(scopeHeader) as UserScope;
   const offering = await resolveAuthorizedOffering(scope);
 
   if (!offering) {

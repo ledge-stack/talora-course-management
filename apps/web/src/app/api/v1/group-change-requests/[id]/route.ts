@@ -1,3 +1,5 @@
+import { addGroupMember, transferGroupMember } from '@/lib/group-membership';
+import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -13,7 +15,7 @@ export async function PATCH(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const body = await request.json();
 
     const changeRequest = await db.groupChangeRequest.findUnique({
@@ -28,12 +30,13 @@ export async function PATCH(
       return NextResponse.json({ code: 'CONFLICT', message: 'Request is already processed' }, { status: 409 });
     }
 
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+    const isRep = await canManageOffering(scope, changeRequest.group.offeringId);
     let isLeader = changeRequest.group.leaderId === scope.userId;
     
     // For transfers, the target group leader must approve
     if (changeRequest.targetGroupId) {
       const targetGroup = await db.group.findUnique({ where: { id: changeRequest.targetGroupId } });
+      if (!targetGroup || targetGroup.offeringId !== changeRequest.group.offeringId) return NextResponse.json({ error: 'Invalid target group' }, { status: 400 });
       if (targetGroup?.leaderId === scope.userId) {
         isLeader = true;
       } else {
@@ -62,84 +65,31 @@ export async function PATCH(
           }
         }
       });
+      if (existingMembership && existingMembership.groupId !== changeRequest.groupId) return NextResponse.json({ error: 'Student has changed groups since this request' }, { status: 409 });
 
       if (!existingMembership) {
-        // This is a Join Request from an ungrouped student
-        const otherRequests = await db.groupChangeRequest.findMany({
-          where: {
-            studentId: changeRequest.studentId,
-            status: 'PENDING',
-            id: { not: changeRequest.id },
-            group: { offeringId: changeRequest.group.offeringId }
-          }
+        await addGroupMember(changeRequest.groupId, changeRequest.studentId, async tx => {
+          await tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } });
+          await tx.groupChangeRequest.updateMany({
+            where: { studentId: changeRequest.studentId, status: 'PENDING', id: { not: changeRequest.id },
+              group: { offeringId: changeRequest.group.offeringId } },
+            data: { status: 'REJECTED' },
+          });
         });
-
-        const ops: any[] = [
-          db.groupMembership.create({
-            data: {
-              groupId: changeRequest.groupId,
-              studentId: changeRequest.studentId,
-              offeringId: changeRequest.group.offeringId
-            }
-          }),
-          db.groupChangeRequest.update({
-            where: { id: changeRequest.id },
-            data: { status: 'APPROVED' }
-          })
-        ];
-
-        if (otherRequests.length > 0) {
-          ops.push(
-            db.groupChangeRequest.updateMany({
-              where: { id: { in: otherRequests.map(r => r.id) } },
-              data: { status: 'REJECTED' }
-            })
-          );
-        }
-
-        await db.$transaction(ops);
+      } else if (changeRequest.targetGroupId) {
+        await transferGroupMember(changeRequest.groupId, changeRequest.targetGroupId,
+          changeRequest.studentId, changeRequest.group.offeringId,
+          tx => tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }));
       } else {
-        // This student is already in a group
-        if (changeRequest.targetGroupId) {
-          // Transfer request
-          await db.$transaction([
-            db.groupMembership.delete({
-              where: {
-                studentId_offeringId: {
-                  studentId: changeRequest.studentId,
-                  offeringId: changeRequest.group.offeringId
-                }
-              }
-            }),
-            db.groupMembership.create({
-              data: {
-                groupId: changeRequest.targetGroupId,
-                studentId: changeRequest.studentId,
-                offeringId: changeRequest.group.offeringId
-              }
-            }),
-            db.groupChangeRequest.update({
-              where: { id: changeRequest.id },
-              data: { status: 'APPROVED' }
-            })
-          ]);
-        } else {
-          // Remove request
-          await db.$transaction([
-            db.groupMembership.delete({
-              where: {
-                studentId_offeringId: {
-                  studentId: changeRequest.studentId,
-                  offeringId: changeRequest.group.offeringId
-                }
-              }
-            }),
-            db.groupChangeRequest.update({
-              where: { id: changeRequest.id },
-              data: { status: 'APPROVED' }
-            })
-          ]);
+        // Explicit removal requested by an existing group member.
+        if (changeRequest.group.leaderId === changeRequest.studentId) {
+          return NextResponse.json({ error: 'Transfer leadership before removing the leader' }, { status: 409 });
         }
+        await db.$transaction([
+          db.groupMembership.delete({ where: { studentId_offeringId: {
+            studentId: changeRequest.studentId, offeringId: changeRequest.group.offeringId } } }),
+          db.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }),
+        ]);
       }
     } else {
       // Reject
@@ -151,6 +101,7 @@ export async function PATCH(
 
     return NextResponse.json({ message: 'Request processed successfully' });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error processing group change request:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

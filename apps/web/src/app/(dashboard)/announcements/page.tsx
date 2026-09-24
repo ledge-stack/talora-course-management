@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { cookies, headers } from 'next/headers';
 import { db } from '@talora/database';
@@ -14,7 +15,7 @@ export default async function AnnouncementsPage() {
 
   if (scopeHeader) {
     try {
-      const payload = JSON.parse(scopeHeader);
+      const payload = await loadCurrentScope(scopeHeader);
       canCreate = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
 
       let offering;

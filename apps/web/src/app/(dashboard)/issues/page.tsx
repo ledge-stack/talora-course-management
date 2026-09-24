@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { Card } from '@/components/ui/Card';
@@ -16,7 +17,7 @@ export default async function IssuesPage() {
 
   if (scopeHeader) {
     try {
-      const payload = JSON.parse(scopeHeader);
+      const payload = await loadCurrentScope(scopeHeader);
       isRep = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
 
       const offering = await resolveAuthorizedOffering(payload);

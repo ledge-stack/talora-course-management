@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
@@ -24,7 +25,7 @@ export default async function GroupsPage() {
   let scope: any = null;
   const scopeHeader = headers().get('x-user-scope');
   if (scopeHeader) {
-    scope = JSON.parse(scopeHeader);
+    scope = await loadCurrentScope(scopeHeader);
     currentUserId = scope.userId;
     isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
   }
@@ -76,7 +77,7 @@ export default async function GroupsPage() {
         });
 
         if (scopeHeader) {
-          const scope = JSON.parse(scopeHeader);
+          const scope = await loadCurrentScope(scopeHeader);
           const isStudent = scope.roles.some((r: any) => r.role === 'STUDENT');
           if (isStudent) {
             const userMembership = await db.groupMembership.findUnique({

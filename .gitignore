@@ -21,6 +21,14 @@ logs/
 .husky/_/
 apps/web/.next
 apps/web/tsconfig.tsbuildinfo
+**/*.tsbuildinfo
+**/coverage/
+*.bundle
+*.bak
+apps/web/out.css
+apps/web/public/sw.js
+packages/*/src/**/*.js
+packages/*/src/**/*.d.ts
 apps/mobile/.dart_tool/
 apps/mobile/.flutter-plugins-dependencies
 apps/mobile/pubspec.lock

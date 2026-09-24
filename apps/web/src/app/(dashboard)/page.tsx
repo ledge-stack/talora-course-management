@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { headers, cookies } from 'next/headers';
@@ -28,7 +29,7 @@ export default async function Dashboard() {
 
   if (scopeHeader) {
     try {
-      const scope = JSON.parse(scopeHeader) as UserScope;
+      const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
       const offering = await resolveAuthorizedOffering(scope);
 
@@ -182,7 +183,7 @@ export default async function Dashboard() {
     },
   ];
 
-  const userRoles = scopeHeader ? JSON.parse(scopeHeader).roles?.map((r: any) => r.role) || [] : [];
+  const userRoles = scopeHeader ? (await loadCurrentScope(scopeHeader)).roles.map(r => r.role) : [];
   const isRepOrAdmin = userRoles.some((r: string) => r.includes('REPRESENTATIVE') || r.includes('ADMIN'));
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

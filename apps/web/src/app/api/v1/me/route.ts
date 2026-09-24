@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ code: 'UNAUTHORIZED', message: 'No user scope found' }, { status: 401 });
     }
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const user = await db.user.findUnique({
       where: { id: scope.userId },
       include: {
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error in /api/v1/me:', error);
     return NextResponse.json(
       { code: 'INTERNAL_ERROR', message: 'Failed to fetch profile' },

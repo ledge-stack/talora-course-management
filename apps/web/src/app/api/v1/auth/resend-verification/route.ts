@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, escapeHtml } from '@/lib/email';
 import { rateLimit } from '@/lib/rateLimit';
+import { createOtp, hashOtp } from '@/lib/otp';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for') ?? '127.0.0.1';
-    const { success } = rateLimit(ip, 3, 60 * 60 * 1000); // Max 3 resend requests per hour
+    const { success } = await rateLimit(new URL(req.url).pathname + ":" + ip, 3, 60 * 60 * 1000); // Max 3 resend requests per hour
     
     if (!success) {
       return NextResponse.json(
@@ -34,13 +35,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email is already verified. Please log in.' }, { status: 400 });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = createOtp();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     await db.user.update({
       where: { id: user.id },
       data: {
-        verificationToken: otp,
+        verificationToken: hashOtp(otp),
         verificationTokenExpires: expiresAt,
       }
     });
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2>Talora Verification Code</h2>
-          <p>Hi ${user.fullName},</p>
+          <p>Hi ${escapeHtml(user.fullName)},</p>
           <p>Here is your new 6-digit code to verify your email address:</p>
           <h1 style="color: #4F46E5; letter-spacing: 2px;">${otp}</h1>
           <p>This code will expire in 15 minutes.</p>

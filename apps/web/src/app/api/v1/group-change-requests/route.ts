@@ -1,3 +1,5 @@
+import { UnauthorizedError } from '@/lib/authorization';
+import { loadCurrentScope, canManageOffering, canViewOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -10,7 +12,7 @@ export async function GET(request: Request) {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     // Determine context based on URL search params (e.g. ?offeringId=123)
     const url = new URL(request.url);
@@ -20,7 +22,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'offeringId is required' }, { status: 400 });
     }
 
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE');
+    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const isRep = await canManageOffering(scope, offeringId);
 
     // A Rep sees all requests for the offering. A Student sees only their own requests.
     const whereClause: any = {
@@ -63,6 +66,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ data: mapped });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching group change requests:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
@@ -73,7 +77,7 @@ export async function POST(request: Request) {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const body = await request.json();
 
     const { groupId, targetGroupId, reason } = body;
@@ -86,6 +90,11 @@ export async function POST(request: Request) {
     // If targetGroupId is not provided, it's a join request to `groupId`. The student MUST NOT be in `groupId` already.
     const group = await db.group.findUnique({ where: { id: groupId } });
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (targetGroupId) {
+      const target = await db.group.findUnique({ where: { id: targetGroupId } });
+      if (!target || target.offeringId !== group.offeringId) return NextResponse.json({ error: 'Target group must be in the same offering' }, { status: 400 });
+    }
     
     const existingMembership = await db.groupMembership.findFirst({
       where: {
@@ -118,6 +127,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data: newRequest }, { status: 201 });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error creating group change request:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { cookies, headers } from 'next/headers';
 import SidebarNav from './SidebarNav';
@@ -26,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (scopeHeader) {
     try {
-      const payload = JSON.parse(scopeHeader);
+      const payload = await loadCurrentScope(scopeHeader);
       const { db } = await import('@talora/database');
       const user = await db.user.findUnique({ where: { id: payload.userId } });
       if (user) {

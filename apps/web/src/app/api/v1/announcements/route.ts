@@ -1,3 +1,5 @@
+import { canManageOffering, canViewOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -19,6 +21,8 @@ export async function GET(request: Request) {
     if (!offeringId) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'offeringId is required' }, { status: 400 });
     }
+    const scope = await loadCurrentScope(scopeHeader);
+    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const [announcements, total] = await Promise.all([
       db.announcement.findMany({
@@ -38,6 +42,7 @@ export async function GET(request: Request) {
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit), hasMore: skip + limit < total },
     });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching announcements:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
@@ -48,7 +53,7 @@ export async function POST(request: Request) {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     // Only reps or admins can create announcements
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
@@ -57,6 +62,7 @@ export async function POST(request: Request) {
     }
 
     const { title, content, offeringId } = await request.json();
+    if (!(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     if (!title || !content || !offeringId) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'title, content, and offeringId are required' }, { status: 400 });
@@ -94,6 +100,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data: announcement }, { status: 201 });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error creating announcement:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

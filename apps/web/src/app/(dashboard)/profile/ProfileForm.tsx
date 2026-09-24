@@ -129,7 +129,7 @@ export default function ProfileForm({ user }: { user: any }) {
             type="text" 
             className="input" 
             value={formData.studentNumber}
-            onChange={e => setFormData({...formData, studentNumber: e.target.value})}
+            readOnly
           />
         </div>
         <div>
@@ -138,9 +138,10 @@ export default function ProfileForm({ user }: { user: any }) {
             type="text" 
             className="input" 
             value={formData.registrationNumber}
-            onChange={e => setFormData({...formData, registrationNumber: e.target.value})}
+            readOnly
           />
         </div>
+        <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>To correct a student or registration number, contact a platform administrator.</p>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Phone number</label>
           <PhoneInput
