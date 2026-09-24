@@ -2,7 +2,6 @@ import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import React from 'react';
 import { headers } from 'next/headers';
-import { db } from '@talora/database';
 import CreateAnnouncementButton from './CreateAnnouncementButton';
 import AnnouncementListClient from './AnnouncementListClient';
 import { getCachedAnnouncements } from '@/lib/cached-queries';
