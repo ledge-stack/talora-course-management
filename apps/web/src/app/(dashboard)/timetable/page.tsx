@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers, cookies } from 'next/headers';
 import { db } from '@talora/database';
@@ -17,7 +18,7 @@ export default async function TimetablePage() {
 
   if (scopeHeader) {
     try {
-      const scope = JSON.parse(scopeHeader) as UserScope;
+      const scope = await loadCurrentScope(scopeHeader) as UserScope;
       canEdit = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
 
       

@@ -1,3 +1,5 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -11,7 +13,8 @@ export async function DELETE(
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
+    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const isRepOrAdmin = scope.roles.some((r: any) => 
       r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN'
@@ -31,7 +34,7 @@ export async function DELETE(
         where: { offeringId: params.id, studentId: params.studentId }
       }),
       db.groupChangeRequest.deleteMany({
-        where: { studentId: params.studentId }
+        where: { studentId: params.studentId, group: { offeringId: params.id } }
       }),
       db.enrollment.deleteMany({
         where: { offeringId: params.id, studentId: params.studentId }
@@ -40,6 +43,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error removing student from offering:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

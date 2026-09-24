@@ -1,6 +1,7 @@
 import { logInfo, logError } from '@talora/observability';
 import { db } from '@talora/database';
 import { hashPassword } from '@talora/auth';
+import { randomBytes } from 'crypto';
 import { Worker } from 'bullmq';
 import { parse } from 'csv-parse';
 
@@ -58,7 +59,8 @@ const worker = new Worker('import-jobs', async (job) => {
     // Create or find user
     let user = await db.user.findUnique({ where: { email } });
     if (!user) {
-      const passwordHash = await hashPassword('temporary-password-123');
+      // Imported students claim their accounts using the email reset flow.
+      const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
 
       user = await db.user.create({
         data: {
@@ -66,6 +68,7 @@ const worker = new Worker('import-jobs', async (job) => {
           fullName,
           studentNumber,
           passwordHash,
+          isActive: false,
           institutionId: offering.term.institutionId
         }
       });
@@ -121,3 +124,9 @@ worker.on('failed', (job, err) => {
 });
 
 logInfo('Worker ready and listening on import-jobs queue.', { module: 'Worker', action: 'READY' });
+
+// Keep the shared authentication limiter bounded as expired windows accumulate.
+setInterval(() => {
+  db.rateLimitBucket.deleteMany({ where: { expiresAt: { lt: new Date() } } })
+    .catch(error => logError('Rate-limit cleanup failed', error, { module: 'Worker', action: 'CLEANUP' }));
+}, 60 * 60 * 1000);

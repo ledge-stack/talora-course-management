@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
+import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/authorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,8 @@ export async function GET(
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+    const scope = await loadCurrentScope(scopeHeader);
+    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const url = new URL(request.url);
     const search = url.searchParams.get('search')?.trim() ?? '';
@@ -70,6 +73,7 @@ export async function GET(
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit), hasMore: skip + limit < total },
     });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching enrollments:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

@@ -14,6 +14,7 @@ export default function RosterImportWizard() {
   const [offeringId, setOfferingId] = useState<string>('');
   const [offerings, setOfferings] = useState<any[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [allowExternalAI, setAllowExternalAI] = useState(false);
 
   // Preview Data
   const [isParsing, setIsParsing] = useState(false);
@@ -49,6 +50,8 @@ export default function RosterImportWizard() {
     setIsParsing(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('offeringId', offeringId);
+    formData.append('allowExternalAI', String(allowExternalAI));
     
     try {
       const res = await fetch('/api/v1/roster-import/preview', {
@@ -92,6 +95,7 @@ export default function RosterImportWizard() {
     const formData = new FormData();
     formData.append('file', file!);
     formData.append('offeringId', offeringId);
+    formData.append('allowExternalAI', String(allowExternalAI));
     formData.append('importType', importType!);
     formData.append('structureType', previewData.structureType);
     if (previewData.structureType === 'FLAT') {
@@ -140,6 +144,7 @@ export default function RosterImportWizard() {
     const formData = new FormData();
     formData.append('file', file!);
     formData.append('offeringId', offeringId);
+    formData.append('allowExternalAI', String(allowExternalAI));
     formData.append('importType', importType!);
     formData.append('structureType', previewData.structureType);
     if (previewData.structureType === 'FLAT') {
@@ -263,6 +268,10 @@ export default function RosterImportWizard() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+            <label style={{ marginRight: 'auto', fontSize: '0.8rem' }}>
+              <input type="checkbox" checked={allowExternalAI} onChange={e => setAllowExternalAI(e.target.checked)} />
+              {' '}Allow sending roster rows to the external AI parser if this file uses section headings. This may include student names and identifiers.
+            </label>
             <button className="btn-primary" disabled={!file || !importType || isParsing} onClick={handleUpload}>
               {isParsing ? 'Analyzing structure…' : 'Next step →'}
             </button>

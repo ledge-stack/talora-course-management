@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -8,7 +9,7 @@ export async function POST(req: NextRequest) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
 
     const body = await req.json();
     const { offeringId } = body;
@@ -18,12 +19,15 @@ export async function POST(req: NextRequest) {
     }
 
     const offering = await db.courseOffering.findUnique({
-      where: { id: offeringId }
+      where: { id: offeringId }, include: { term: true }
     });
 
     if (!offering) {
       return NextResponse.json({ error: 'Course offering not found.' }, { status: 404 });
     }
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
+    if (!user || user.institutionId !== offering.term.institutionId)
+      return NextResponse.json({ error: 'Offering is outside your institution' }, { status: 403 });
 
     const existingEnrollment = await db.enrollment.findUnique({
       where: {
@@ -47,6 +51,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, data: enrollment }, { status: 201 });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Enrollment Error:', err);
     return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
   }

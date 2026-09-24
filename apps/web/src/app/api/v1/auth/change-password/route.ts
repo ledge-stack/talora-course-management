@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { verifyPassword, hashPassword } from '@talora/auth';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,7 @@ export async function PUT(req: NextRequest) {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
     const userId = scope.userId;
 
     const body = await req.json();
@@ -45,11 +46,12 @@ export async function PUT(req: NextRequest) {
 
     await db.user.update({
       where: { id: userId },
-      data: { passwordHash: newPasswordHash }
+      data: { passwordHash: newPasswordHash, sessionVersion: { increment: 1 } }
     });
 
     return NextResponse.json({ message: 'Password updated successfully' });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Password change error:', err);
     return NextResponse.json({ error: 'An unexpected error occurred' }, { status: 500 });
   }

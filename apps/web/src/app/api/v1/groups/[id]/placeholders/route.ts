@@ -1,6 +1,6 @@
+import { canManageOffering, scopeFromToken } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { verifyJwt } from '@talora/auth';
 import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const token = cookies().get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
-    const payload = await verifyJwt(token);
+    const payload = await scopeFromToken(token);
     const groupId = params.id;
     
     // Verify user is leader or admin
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     
     if (!group) return NextResponse.json({ message: 'Group not found' }, { status: 404 });
     
-    const isAdminOrRep = payload.roles.some((r: any) => r.role === 'PLATFORM_ADMIN' || r.role === 'CLASS_REPRESENTATIVE');
+    const isAdminOrRep = await canManageOffering(payload, group.offeringId);
     if (group.leaderId !== payload.userId && !isAdminOrRep) {
       return NextResponse.json({ message: 'Forbidden: Only leaders can reserve spots' }, { status: 403 });
     }
@@ -60,7 +60,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     const token = cookies().get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
-    const payload = await verifyJwt(token);
+    const payload = await scopeFromToken(token);
     const groupId = params.id;
     
     const url = new URL(request.url);
@@ -70,14 +70,12 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     const group = await db.group.findUnique({ where: { id: groupId } });
     if (!group) return NextResponse.json({ message: 'Group not found' }, { status: 404 });
     
-    const isAdminOrRep = payload.roles.some((r: any) => r.role === 'PLATFORM_ADMIN' || r.role === 'CLASS_REPRESENTATIVE');
+    const isAdminOrRep = await canManageOffering(payload, group.offeringId);
     if (group.leaderId !== payload.userId && !isAdminOrRep) {
       return NextResponse.json({ message: 'Forbidden: Only leaders can modify placeholders' }, { status: 403 });
     }
     
-    await db.groupPlaceholder.delete({
-      where: { id: placeholderId }
-    });
+    await db.groupPlaceholder.deleteMany({ where: { id: placeholderId, groupId } });
     
     return NextResponse.json({ message: 'Placeholder removed' });
   } catch (err: any) {

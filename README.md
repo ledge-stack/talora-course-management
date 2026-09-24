@@ -34,7 +34,7 @@ talora/
 - **Web UI & API (BFF):** Next.js (App Router), React, TypeScript
 - **Mobile Client:** Flutter (Dart) — Cross-platform Android & iOS app
 - **System of Record:** PostgreSQL (relational constraints, transactional group memberships)
-- **Email (SMTP):** Brevo SMTP relay (`smtp-relay.brevo.com`) for OTP delivery and notifications
+- **Email (SMTP):** Configured SMTP relay for password-reset codes; Firebase phone verification for registration
 - **Contracts:** OpenAPI 3.0
 
 ---
@@ -50,7 +50,7 @@ talora/
    - Registration Number: `YY/[Letter]/XXXXX` with optional `/EVE`, `/PS`, or `/PSA` suffix (e.g., `24/U/12345`, `24/I/12345/PS`, `24/X/12345/PSA`).
    - Matching leading `YY` verified across student and registration numbers.
 6. **Spreadsheet Protection:** CSV/Excel formula injection escaping and preview validation.
-7. **OTP Verification:** Account registration and password reset are guarded by a 6-digit time-limited OTP code delivered via Brevo SMTP. Codes expire after 15 minutes.
+7. **Verification:** New account registration requires a Firebase phone token. Password-reset codes are sent by SMTP and expire after 15 minutes. Imported accounts must be claimed through the email reset flow.
 8. **Placeholder Reservations:** Group Leaders and Class Reps can reserve spots for students not yet registered on the platform using a student number as a placeholder.
 9. **Notification Lifecycle:** Notifications are linked to their source records via `referenceId` and `referenceType`. When the source (e.g., an Announcement) is deleted, its notifications are atomically purged in a database transaction.
 
@@ -76,15 +76,15 @@ DATABASE_URL=postgresql://...
 SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
 SMTP_USER=your-brevo-login@smtp-brevo.com
-SMTP_PASS=your-brevo-smtp-key
+SMTP_PASSWORD=your-brevo-smtp-key
 EMAIL_FROM="Talora System <talora.system@yourdomain.com>"
-JWT_SECRET=your-long-random-secret
+JWT_SECRET=your-long-random-secret-at-least-32-characters
 ```
 
 ### 4. Generate Prisma Client & Push Schema
 ```bash
 npm run prisma:generate -w packages/database
-npx prisma db push --schema=packages/database/prisma/schema.prisma
+npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
 ```
 
 ### 5. Start Development Servers

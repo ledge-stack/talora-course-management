@@ -4,7 +4,8 @@ import type { UserScope } from './index';
 // In production, this should be a secure random string provided via environment variables.
 // It MUST be the same secret used by the Next.js app to sign and verify.
 const getSecretKey = () => {
-  const secret = process.env.JWT_SECRET || 'talora-super-secret-development-key-change-me';
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) throw new Error('JWT_SECRET must be set to at least 32 characters');
   return new TextEncoder().encode(secret);
 };
 

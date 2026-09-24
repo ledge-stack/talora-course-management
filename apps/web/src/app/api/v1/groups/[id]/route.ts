@@ -1,3 +1,5 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -13,7 +15,7 @@ export async function PATCH(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const body = await request.json();
 
     const group = await db.group.findUnique({
@@ -21,6 +23,7 @@ export async function PATCH(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!(await canManageOffering(scope, group.offeringId)) && group.leaderId !== scope.userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     // Only reps or the group leader can update the group
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
@@ -58,6 +61,7 @@ export async function PATCH(
 
     return NextResponse.json({ data: updated });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error updating group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
@@ -71,13 +75,14 @@ export async function DELETE(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
       where: { id: params.id }
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!(await canManageOffering(scope, group.offeringId)) && group.leaderId !== scope.userId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     const isLeader = group.leaderId === scope.userId;
@@ -85,6 +90,10 @@ export async function DELETE(
     if (!isRep && !isLeader) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to delete this group' }, { status: 403 });
     }
+    if (!isRep && await db.groupMembership.count({ where: { groupId: group.id } }) > 0)
+      return NextResponse.json({ error: 'Only a class representative can delete a group with members' }, { status: 403 });
+    if (await db.submission.count({ where: { groupId: group.id } }) > 0)
+      return NextResponse.json({ error: 'This group has submissions. Archive it instead of deleting it.' }, { status: 409 });
 
     await db.group.delete({ where: { id: group.id } });
 
@@ -107,6 +116,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: 'Group deleted successfully' });
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error deleting group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

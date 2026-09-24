@@ -1,3 +1,5 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -9,7 +11,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
+    const resource = await db.assignment.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Only reps or admins can edit assignments
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
@@ -41,6 +45,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
     return NextResponse.json({ data: updatedAssignment }, { status: 200 });
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error updating assignment:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
   }
@@ -51,7 +56,9 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
+    const resource = await db.assignment.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Only reps or admins can delete assignments
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
@@ -75,6 +82,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error deleting assignment:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
   }

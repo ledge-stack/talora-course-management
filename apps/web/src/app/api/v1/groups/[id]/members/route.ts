@@ -1,6 +1,9 @@
+import { canManageOffering, canViewOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { addGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +16,7 @@ export async function POST(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     let studentId = scope.userId;
     const body = await request.json().catch(() => ({}));
@@ -36,16 +39,22 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const student = await db.user.findUnique({ where: { id: studentId }, select: { institutionId: true } });
+    if (!student || student.institutionId !== (await db.academicTerm.findUnique({ where: { id: group.offering.termId } }))?.institutionId) return NextResponse.json({ error: 'Student is outside this institution' }, { status: 403 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    if (!enrollment) return NextResponse.json({ error: 'Student must enroll before joining a group' }, { status: 403 });
     
     if (group.isLocked) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Group is locked' }, { status: 403 });
     }
 
-    if (group._count.memberships >= group.offering.maxGroupSize) {
+    const reservations = await db.groupPlaceholder.count({ where: { groupId: group.id } });
+    if (group._count.memberships + reservations >= group.offering.maxGroupSize) {
       return NextResponse.json({ code: 'CONFLICT', message: 'Group is full' }, { status: 409 });
     }
 
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+    const isRep = await canManageOffering(scope, group.offeringId);
     const isLeader = group.leaderId === scope.userId;
 
     if (studentId !== scope.userId) {
@@ -60,13 +69,7 @@ export async function POST(
       }
     }
 
-    const membership = await db.groupMembership.create({
-      data: {
-        groupId: group.id,
-        studentId: studentId,
-        offeringId: group.offeringId
-      }
-    });
+    const membership = await addGroupMember(group.id, studentId);
 
     const pendingReqs = await db.groupChangeRequest.findMany({
       where: {
@@ -82,35 +85,9 @@ export async function POST(
       });
     }
 
-    // Update status if it reached min size, and also handle leadership handoff if the group was empty or leader is a rep
-    const groupUpdates: any = {};
-    if (group._count.memberships + 1 >= group.offering.minGroupSize && group.status === 'FORMING') {
-      const { GroupStatus } = await import('@talora/database');
-      groupUpdates.status = GroupStatus.COMPLETE;
-    }
-
-    // Check if the current leader is actually in the group
-    if (group._count.memberships === 0) {
-      // If the group had 0 members, the first person to join becomes the leader
-      groupUpdates.leaderId = studentId;
-    } else {
-      const isLeaderInGroup = await db.groupMembership.findFirst({
-        where: { groupId: group.id, studentId: group.leaderId }
-      });
-      if (!isLeaderInGroup) {
-        groupUpdates.leaderId = studentId;
-      }
-    }
-
-    if (Object.keys(groupUpdates).length > 0) {
-      await db.group.update({
-        where: { id: group.id },
-        data: groupUpdates
-      });
-    }
-
     return NextResponse.json({ data: membership }, { status: 201 });
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (error.code === 'P2002') {
       return NextResponse.json({ code: 'CONFLICT', message: 'Already a member of a group in this offering' }, { status: 409 });
     }

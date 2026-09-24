@@ -3,7 +3,8 @@ import { db } from '@talora/database';
 import { signJwt } from '@talora/auth';
 import type { UserScope, Role } from '@talora/auth';
 import { rateLimit } from '@/lib/rateLimit';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, escapeHtml } from '@/lib/email';
+import { matchesOtp } from '@/lib/otp';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for') ?? '127.0.0.1';
-    const { success } = rateLimit(ip, 5, 60 * 1000); // 5 requests per minute
+    const { success } = await rateLimit(new URL(req.url).pathname + ":" + ip, 5, 60 * 1000); // 5 requests per minute
     
     if (!success) {
       return NextResponse.json(
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
     if (!email || !otp) {
       return NextResponse.json({ error: 'Email and verification code are required.' }, { status: 400 });
     }
+    if (!(await rateLimit(`verify:${String(email).trim().toLowerCase()}`, 8, 60 * 60 * 1000)).success)
+      return NextResponse.json({ error: 'Too many attempts' }, { status: 429 });
 
     const user = await db.user.findUnique({
       where: { email },
@@ -40,7 +43,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email is already verified. Please log in.' }, { status: 400 });
     }
 
-    if (user.verificationToken !== otp.trim()) {
+    if (!matchesOtp(user.verificationToken, String(otp).trim())) {
       return NextResponse.json({ error: 'Invalid verification code.' }, { status: 400 });
     }
 
@@ -61,6 +64,7 @@ export async function POST(req: NextRequest) {
     // Generate JWT and log them in
     const payload: UserScope = {
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       roles: user.roles.map(r => ({
         role: r.role as Role,
         classId: r.classId || undefined,
@@ -76,7 +80,7 @@ export async function POST(req: NextRequest) {
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2>Registration Successful 🎉</h2>
-          <p>Hi ${user.fullName},</p>
+          <p>Hi ${escapeHtml(user.fullName)},</p>
           <p>Your email has been verified and your Talora account is fully active.</p>
           <p>You can now log in, enroll in course offerings, and join project groups.</p>
           <br/>

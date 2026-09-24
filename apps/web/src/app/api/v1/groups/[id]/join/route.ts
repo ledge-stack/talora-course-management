@@ -1,6 +1,8 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { addGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +15,7 @@ export async function POST(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const studentId = scope.userId;
     const targetGroupId = params.id;
 
@@ -27,6 +29,8 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    if (!enrollment) return NextResponse.json({ code: 'FORBIDDEN', message: 'Enroll in this course first' }, { status: 403 });
 
     // 2. Check if student is already in a group for this offering
     const existingMembership = await db.groupMembership.findFirst({
@@ -41,7 +45,8 @@ export async function POST(
     }
 
     // 3. Check group capacity
-    if (group._count.memberships >= group.offering.maxGroupSize) {
+    const reservations = await db.groupPlaceholder.count({ where: { groupId: group.id } });
+    if (group._count.memberships + reservations >= group.offering.maxGroupSize) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'Group is full' }, { status: 400 });
     }
 
@@ -51,13 +56,7 @@ export async function POST(
 
     // 4. If OPEN, join immediately
     if (group.isOpen) {
-      const membership = await db.groupMembership.create({
-        data: {
-          groupId: group.id,
-          studentId,
-          offeringId: group.offeringId
-        }
-      });
+      const membership = await addGroupMember(group.id, studentId);
       return NextResponse.json({ data: membership, message: 'Successfully joined group' });
     } else {
       // 5. If CLOSED (Invite Only), create a join request
@@ -85,6 +84,7 @@ export async function POST(
       return NextResponse.json({ data: request, message: 'Request sent to group leader' });
     }
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error joining group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
   }

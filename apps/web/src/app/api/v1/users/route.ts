@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     // Fetch the caller to check roles and institution
     const caller = await db.user.findUnique({
@@ -75,6 +76,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ data: safeUsers }, { status: 200 });
 
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Fetch Users API Error:', error);
     return NextResponse.json({ error: String(error) + ' ' + (error.stack || '') }, { status: 500 });
   }

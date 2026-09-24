@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get('x-forwarded-for') ?? '127.0.0.1';
-    const { success } = rateLimit(ip, 3, 60 * 1000); // 3 requests per minute
+    const { success } = await rateLimit(new URL(req.url).pathname + ":" + ip, 3, 60 * 1000); // 3 requests per minute
     
     if (!success) {
       return NextResponse.json(
@@ -28,12 +28,13 @@ export async function POST(req: NextRequest) {
     if (!fullName || !email || !studentNumber || !registrationNumber || !phoneNumber || !password) {
       return NextResponse.json({ error: 'All fields are required.' }, { status: 400 });
     }
+    if (body.acceptedTerms !== true) return NextResponse.json({ error: 'Terms acceptance is required.' }, { status: 400 });
 
 
 
     studentNumber = studentNumber.replace(/\s+/g, '');
     registrationNumber = registrationNumber.replace(/\s+/g, '').toUpperCase();
-    email = email.trim();
+    email = email.trim().toLowerCase();
 
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password must be at least 8 characters long.' }, { status: 400 });
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
         studentNumber,
         registrationNumber,
         phoneNumber,
-        acceptedTerms: true,
+        acceptedTerms: body.acceptedTerms,
         passwordHash: hashedPassword,
         institutionId: institution.id,
         isEmailVerified: true, // Auto-verify since they verified phone

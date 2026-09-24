@@ -1,8 +1,11 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
+import { hashPassword } from '@talora/auth';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +18,7 @@ export async function POST(request: Request) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     
     if (!scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN')) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -24,6 +27,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const offeringId = formData.get('offeringId') as string;
+    if (!offeringId || !(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const importType = formData.get('importType') as 'CLASS_ROSTER' | 'COURSE_ENROLLMENT';
     const mappingStr = formData.get('mapping') as string | null;
     const structureType = formData.get('structureType') as 'FLAT' | 'SECTION_BASED';
@@ -32,6 +36,7 @@ export async function POST(request: Request) {
     if (!file || !offeringId || !importType) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
+    if (file.size > 2 * 1024 * 1024) return NextResponse.json({ error: 'Maximum spreadsheet size is 2 MB' }, { status: 413 });
 
     // Verify offering and get the cohort year
     const offering = await db.courseOffering.findUnique({
@@ -74,6 +79,7 @@ export async function POST(request: Request) {
 
       // Skip header row
       const dataRows = allRows.slice(1);
+      if (dataRows.length > 2000) return NextResponse.json({ error: 'Maximum 2,000 rows per import' }, { status: 413 });
       
       extractedData = dataRows.map(row => {
         const getMapped = (field: string) => {
@@ -92,6 +98,7 @@ export async function POST(request: Request) {
 
     } else {
       // SECTION_BASED AI Reparsing (full file this time)
+      if (formData.get('allowExternalAI') !== 'true') return NextResponse.json({ error: 'External AI processing requires explicit permission' }, { status: 400 });
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
       
@@ -110,6 +117,7 @@ export async function POST(request: Request) {
         const values = Array.isArray(row.values) ? row.values.slice(1).map(v => v ? String(v).trim() : '') : [];
         if (values.some(v => v !== '')) allRows.push(values);
       });
+      if (allRows.length > 2000) return NextResponse.json({ error: 'Maximum 2,000 rows per import' }, { status: 413 });
 
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
@@ -195,9 +203,9 @@ export async function POST(request: Request) {
                 fullName: data.fullName,
                 studentNumber,
                 email: email,
-                passwordHash: generateTempPassword(), // Temp password
+                passwordHash: await hashPassword(generateTempPassword()),
                 registrationNumber: data.registrationNumber,
-                isActive: true,
+                isActive: false, // Account owner activates through emailed password reset.
                 isEmailVerified: false,
               }
             });
@@ -305,6 +313,7 @@ export async function POST(request: Request) {
         }
 
       } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         console.error('Error importing row:', err);
         results.errors++;
         results.details.push({ row: data, error: err.message });
@@ -314,6 +323,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: results });
 
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error executing import:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

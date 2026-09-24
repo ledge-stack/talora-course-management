@@ -1,6 +1,7 @@
+import { canManageOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { verifyJwt } from '@talora/auth';
+import { scopeFromToken } from '@/lib/authorization';
 import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
@@ -10,8 +11,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const token = cookies().get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
-    const payload = await verifyJwt(token);
+    const payload = await scopeFromToken(token);
     const offeringId = params.id;
+    if (!(await canManageOffering(payload, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Verify user is rep or admin
     const isAdminOrRep = payload.roles.some((r: any) => 
@@ -122,8 +124,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
             isOpen: true,
             memberships: {
               create: {
-                studentId: student.id,
-                offeringId
+                studentId: student.id
               }
             }
           }

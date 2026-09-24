@@ -108,6 +108,7 @@ model User {
   phoneNumber        String?  @unique
   acceptedTerms      Boolean  @default(false)
   isActive           Boolean  @default(true)
+  sessionVersion     Int      @default(0)
   isEmailVerified    Boolean  @default(false)
   verificationToken  String?
   verificationTokenExpires DateTime?
@@ -149,6 +150,7 @@ model Enrollment {
 
   student    User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
   offering   CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  memberships GroupMembership[]
 
   @@unique([studentId, offeringId])
   @@index([studentId])
@@ -174,6 +176,7 @@ model Group {
 
   @@index([offeringId])
   @@index([status])
+  @@unique([id, offeringId])
 }
 
 model GroupMembership {
@@ -183,8 +186,9 @@ model GroupMembership {
   offeringId String
   joinedAt   DateTime @default(now())
 
-  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  group      Group    @relation(fields: [groupId, offeringId], references: [id, offeringId], onDelete: Cascade)
   student    User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [studentId, offeringId], references: [studentId, offeringId], onDelete: Cascade)
 
   @@unique([studentId, offeringId])
   @@index([groupId])
@@ -315,6 +319,14 @@ model ExportJob {
   status    String   @default("PENDING")
   downloadUrl String?
   createdAt DateTime @default(now())
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 model Notification {

@@ -1,3 +1,4 @@
+import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -14,7 +15,7 @@ export default async function AssignmentDetailsPage({ params }: { params: { id: 
 
   if (scopeHeader) {
     try {
-      const payload = JSON.parse(scopeHeader);
+      const payload = await loadCurrentScope(scopeHeader);
       
       const dbAssignment = await db.assignment.findUnique({
         where: { id: params.id },

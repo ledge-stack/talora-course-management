@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     const ip = request.headers.get('x-forwarded-for') ?? '127.0.0.1';
-    const { success } = rateLimit(ip, 5, 60 * 1000); // 5 requests per minute
+    const { success } = await rateLimit(new URL(request.url).pathname + ":" + ip, 5, 60 * 1000); // 5 requests per minute
     
     if (!success) {
       return NextResponse.json(
@@ -28,6 +28,8 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (!(await rateLimit(`login:${String(email).trim().toLowerCase()}`, 10, 15 * 60 * 1000)).success)
+      return NextResponse.json({ code: 'TOO_MANY_REQUESTS' }, { status: 429 });
 
     const user = await db.user.findUnique({
       where: { email },
@@ -57,6 +59,7 @@ export async function POST(request: Request) {
     // Construct the UserScope payload for the JWT
     const payload: UserScope = {
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       roles: user.roles.map(r => ({
         role: r.role as Role,
         classId: r.classId || undefined,

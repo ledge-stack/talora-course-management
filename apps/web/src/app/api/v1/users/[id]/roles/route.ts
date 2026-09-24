@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -11,7 +12,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const caller = await db.user.findUnique({
       where: { id: scope.userId },
@@ -46,6 +47,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         { status: 400 }
       );
     }
+    if (roles.some((r: any) => !['PLATFORM_ADMIN', 'CLASS_REPRESENTATIVE', 'GROUP_LEADER', 'STUDENT'].includes(r.role)))
+      return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
+    const selectedClasses = roles.map((r: any) => r.classId).filter(Boolean);
+    const existingClasses = await db.classCohort.count({ where: { id: { in: selectedClasses }, offerings: { some: { term: { institutionId: caller.institutionId } } } } });
+    if (existingClasses !== new Set(selectedClasses).size) return NextResponse.json({ error: 'Invalid class' }, { status: 400 });
 
     const targetUser = await db.user.findUnique({ where: { id: targetUserId } });
     if (!targetUser) {
@@ -73,16 +79,19 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
           }))
         });
       }
+      await tx.user.update({ where: { id: targetUserId }, data: { sessionVersion: { increment: 1 } } });
     });
 
     const updatedUser = await db.user.findUnique({
       where: { id: targetUserId },
-      include: { roles: { include: { class: true } } }
+      select: { id: true, fullName: true, email: true, studentNumber: true,
+        roles: { include: { class: true } } }
     });
 
     return NextResponse.json({ success: true, data: updatedUser }, { status: 200 });
 
   } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Update User Roles Error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

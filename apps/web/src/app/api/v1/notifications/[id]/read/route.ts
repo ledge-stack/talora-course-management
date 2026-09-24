@@ -1,3 +1,4 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -9,7 +10,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
 
     // Verify the notification belongs to the user
     const notification = await db.notification.findUnique({ where: { id: params.id } });
@@ -28,6 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     return NextResponse.json({ data: updated });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error marking notification read:', err);
     return NextResponse.json({ error: 'Internal error' }, { status: 500 });
   }

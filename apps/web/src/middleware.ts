@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { verifyJwt } from '@talora/auth';
+import { verifyJwt } from '@talora/auth/src/jwt';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Only protect /api/v1 routes for now, exclude auth
-  if (pathname.startsWith('/api/v1') && !pathname.startsWith('/api/v1/auth') && !pathname.startsWith('/api/v1/health')) {
+  const publicApi = new Set(['/api/v1/health', '/api/v1/auth/login', '/api/v1/auth/register',
+    '/api/v1/auth/verify', '/api/v1/auth/resend-verification', '/api/v1/auth/forgot-password',
+    '/api/v1/auth/reset-password']);
+  if (pathname.startsWith('/api/v1') && !publicApi.has(pathname)) {
     const token = request.cookies.get('talora_token')?.value;
 
     if (!token) {
@@ -41,7 +44,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Also protect dashboard routes if not logged in
-  const isPublicRoute = pathname === '/login' || pathname === '/register' || pathname === '/verify' || pathname === '/forgot-password' || pathname === '/reset-password';
+  const isPublicRoute = ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/terms', '/manifest.json', '/sw.js'].includes(pathname) || pathname.startsWith('/icons/');
   const isDashboardRoute = !isPublicRoute && !pathname.startsWith('/api/');
 
   if (isDashboardRoute) {

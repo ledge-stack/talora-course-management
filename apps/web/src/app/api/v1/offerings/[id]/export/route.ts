@@ -1,3 +1,5 @@
+import { canManageOffering } from '@/lib/authorization';
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import * as ExcelJS from 'exceljs';
@@ -8,7 +10,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return new NextResponse('Unauthorized', { status: 401 });
-    const scope = JSON.parse(scopeHeader);
+    const scope = await loadCurrentScope(scopeHeader);
+    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return new NextResponse('Forbidden', { status: 403 });
@@ -108,6 +111,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       }
     });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Export Error:', err);
     return new NextResponse('Internal Server Error', { status: 500 });
   }

@@ -1,5 +1,8 @@
 import nodemailer from 'nodemailer';
 
+export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
+
 export const sendEmail = async ({
   to,
   subject,
@@ -11,17 +14,17 @@ export const sendEmail = async ({
 }) => {
   try {
     const transporter = nodemailer.createTransport({
-      host: 'smtp-relay.brevo.com',
-      port: 587,
+      host: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
+      port: Number(process.env.SMTP_PORT || 587),
       secure: false, // true for 465, false for other ports
       auth: {
-        user: 'b4e33a001@smtp-brevo.com',
-        pass: process.env.SMTP_PASSWORD, // We will get this from the env
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD,
       },
     });
 
     const info = await transporter.sendMail({
-      from: '"Talora System" <talora.system@gmail.com>', // Sender address
+      from: process.env.EMAIL_FROM,
       to: Array.isArray(to) ? to.join(', ') : to, // list of receivers
       subject: subject, // Subject line
       html: html, // html body

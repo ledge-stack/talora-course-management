@@ -1,6 +1,8 @@
+import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { addGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +12,7 @@ export async function POST(request: Request) {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = JSON.parse(scopeHeader) as UserScope;
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const studentId = scope.userId;
     const body = await request.json();
     const { offeringId } = body;
@@ -24,6 +26,8 @@ export async function POST(request: Request) {
     });
 
     if (!offering) return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } } });
+    if (!enrollment) return NextResponse.json({ error: 'Enroll in this course first' }, { status: 403 });
 
     // Check if already in a group
     const existingMembership = await db.groupMembership.findFirst({
@@ -42,23 +46,17 @@ export async function POST(request: Request) {
         isLocked: false
       },
       include: {
-        _count: { select: { memberships: true } }
+        _count: { select: { memberships: true, placeholders: true } }
       }
     });
 
-    const openGroupsWithSpace = groups.filter(g => g._count.memberships < offering.maxGroupSize);
+    const openGroupsWithSpace = groups.filter(g => g._count.memberships + g._count.placeholders < offering.maxGroupSize);
 
     if (openGroupsWithSpace.length > 0) {
       // Pick a random open group
       const targetGroup = openGroupsWithSpace[Math.floor(Math.random() * openGroupsWithSpace.length)];
       
-      const membership = await db.groupMembership.create({
-        data: {
-          groupId: targetGroup.id,
-          studentId,
-          offeringId
-        }
-      });
+      const membership = await addGroupMember(targetGroup.id, studentId);
       return NextResponse.json({ data: membership, message: `Auto-assigned to group ${targetGroup.name}` });
     }
 
@@ -89,8 +87,7 @@ export async function POST(request: Request) {
         isOpen: true,
         memberships: {
           create: {
-            studentId,
-            offeringId
+            studentId
           }
         }
       }
@@ -108,6 +105,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: newGroup, message: 'Created a new group for you' });
 
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error auto-assigning group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
   }
