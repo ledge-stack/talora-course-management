@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
+import { db } from '@talora/database';
 
 export const dynamic = 'force-dynamic';
 
 
 export async function GET() {
-  return NextResponse.json({
-    status: 'ok',
-    service: 'Talora Next.js API / BFF',
-    timestamp: new Date().toISOString(),
-    apiVersion: 'v1',
-  });
+  try {
+    // LIMIT 0 checks schema and connection without reading student data.
+    await db.$queryRawUnsafe('SELECT u."sessionVersion", b."key" FROM "User" u CROSS JOIN "RateLimitBucket" b LIMIT 0');
+    return NextResponse.json({ status: 'ok', service: 'Talora Next.js API / BFF', apiVersion: 'v1' });
+  } catch (error) {
+    console.error('Database readiness check failed:', error);
+    return NextResponse.json({ status: 'degraded', service: 'Talora Next.js API / BFF', apiVersion: 'v1' }, { status: 503 });
+  }
 }
