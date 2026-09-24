@@ -1,8 +1,8 @@
 # Talora — Sequential Implementation Roadmap
 
-**Last Updated:** August 2026
+**Last Updated:** September 2026
 
-This document outlines the sequential implementation plan broken down into phases. Items marked ✅ are fully shipped and deployed. Items marked 🔄 are in progress or partially complete. Items marked ⬜ are planned.
+This is a historical implementation plan. A ✅ marks work recorded as completed when this roadmap was written; verify deployment and current behavior against the code and release environment. 🔄 marks ongoing work and ⬜ marks planned work.
 
 ---
 
@@ -30,7 +30,7 @@ This document outlines the sequential implementation plan broken down into phase
 
 ### 5. User Authentication & Role Assignment API (FR-1) ✅
 - **Description:** Implemented `/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/verify`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password`, and `/api/v1/me`. JWT stored in HTTP-only cookies.
-- **Enhancement (Aug 2026):** Full 6-digit OTP email verification via Brevo SMTP for both registration and password reset. The legacy Class Rep manual approval flow was removed.
+- **Current web behavior (Sep 2026):** Registration verifies a Firebase phone credential; password reset uses email OTP. The older email-registration description was out of date.
 
 ### 6. Academic Structure & Roster Management API (FR-2) ✅
 - **Description:** Implemented CRUD endpoints for terms, course units, offerings, and timetable events. Self-service student enrollment via `/api/v1/me/enrollments`.
@@ -98,7 +98,10 @@ This document outlines the sequential implementation plan broken down into phase
 | Item | Notes |
 | --- | --- |
 | Update OpenAPI spec | New endpoints for OTP auth, assignment CRUD, placeholders, notification schema |
-| Mobile OTP screens | ✅ Completed in Aug 2026. Custom widget built. |
+| Registration documentation | Align older mobile OTP notes and API contract with current web and mobile implementations before changing either client. |
 | Custom email domain | Register SPF/DKIM/DMARC with Brevo for production deliverability |
 | Archive legacy routes | `PasswordResetRequest` model and related routes are superseded by OTP flow |
 | Rate limit review | Stricter limits on OTP endpoints to prevent abuse |
+| Course library (this branch) | Representative review of links and optional private-R2 PDFs, offering-scoped notes/slides, institution-scoped cross-term past papers; deploy migration and configure R2 to enable uploads. |
+| Resource discovery at scale | Add server pagination and full-text search when a course exceeds 200 visible resources. |
+| Notifications | Web in-app destination links and pagination in this branch; opt-in push, preference controls, and delivery tracking remain future work. |

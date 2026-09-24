@@ -56,16 +56,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
           class: { name: e.offering.class.name }
         }));
 
-        if (availableOfferings.length === 0) {
-          const rawOfferings = await db.courseOffering.findMany({
-            include: { unit: true, class: true, term: true },
-            take: 10
+        // Representatives need assigned courses even if they have no enrollment.
+        // Keep the course switcher scoped to this institution and assigned class.
+        const repClassIds = payload.roles.filter(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId).map(r => r.classId!);
+        if (repClassIds.length || payload.roles.some(r => r.role === 'PLATFORM_ADMIN')) {
+          const managed = await db.courseOffering.findMany({
+            where: { term: { institutionId: user.institutionId },
+              ...(payload.roles.some(r => r.role === 'PLATFORM_ADMIN') ? {} : { classId: { in: repClassIds } }) },
+            include: { unit: true, class: true }, orderBy: { createdAt: 'desc' }, take: 100,
           });
-          availableOfferings = rawOfferings.map((o: any) => ({
-            id: o.id,
-            unit: { title: o.unit.title, code: o.unit.code },
-            class: { name: o.class.name }
-          }));
+          for (const o of managed) if (!availableOfferings.some((existing: any) => existing.id === o.id))
+            availableOfferings.push({ id: o.id, unit: { title: o.unit.title, code: o.unit.code }, class: { name: o.class.name } });
         }
       }
     } catch (e) {

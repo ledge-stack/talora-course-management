@@ -162,6 +162,7 @@ export default function SidebarNav({
         <NavItem href="/enroll"      icon={<Icon.Enroll />}      label="Enroll" />
         <NavItem href="/groups"      icon={<Icon.Groups />}      label="Groups" />
         <NavItem href="/assignments" icon={<Icon.Assignments />} label="Assignments" />
+        <NavItem href="/materials"   icon={<Icon.Enroll />}      label="Materials" />
 
         {/* Course context */}
         {courseContext && (
@@ -183,13 +184,9 @@ export default function SidebarNav({
             </div>
           </div>
         )}
-        {isRepOrAdmin && (
-          <>
-            <div className="nav-section-break" style={{ margin: '0.375rem 0' }} />
-            <NavItem href="/announcements"  icon={<Icon.Announce />}  label="Announcements" />
-            <NavItem href="/issues"          icon={<Icon.Issues />}   label="Issues" />
-          </>
-        )}
+        <div className="nav-section-break" style={{ margin: '0.375rem 0' }} />
+        <NavItem href="/announcements"  icon={<Icon.Announce />}  label="Announcements" />
+        <NavItem href="/issues"          icon={<Icon.Issues />}   label="Issues" />
 
         {isAdmin && (
           <>
