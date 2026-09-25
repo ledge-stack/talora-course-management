@@ -1,8 +1,8 @@
 # Talora — Product Requirements Document (PRD)
 
-**Version:** 1.1
-**Last Updated:** August 2026
-**Status:** MVP — Actively Deployed
+**Version:** 1.2
+**Last Updated:** September 2026
+**Status:** Existing product plus proposed course-library changes on this branch; deployment status varies by environment
 **Platforms:** Responsive Web Application (Next.js) and Mobile Application (Flutter)
 
 ---
@@ -11,7 +11,7 @@
 
 Talora is a university class and course-unit coordination platform. It enables authorized class representatives to configure group rules, allocate students, publish structured announcements, manage group-change requests, collect assignment submissions (via URL links like Google Drive or GitHub), and resolve student issues.
 
-Students can discover or create eligible groups, join groups, submit assignment links, and track requests from one place. Account creation and password resets are secured via email OTP verification.
+Students can discover or create eligible groups, join groups, submit assignment links, and track requests from one place. The web registration flow verifies a Firebase phone credential; password resets use email OTP.
 
 ---
 
@@ -38,10 +38,9 @@ Students can discover or create eligible groups, join groups, submit assignment 
   - Registration Number: `YY/[Letter]/XXXXX` with optional `/EVE`, `/PS`, or `/PSA` suffix (e.g., `24/U/12345`, `24/I/12345/PS`, `24/X/12345/PSA`).
   - Leading `YY` must match across student number and registration number within an institution.
 - **Profile Editability:** Users can edit their Student Number and Registration Number from their profile page after registration. This is intentional to accommodate late roster corrections.
-- **Email Validation & Verification:**
-  - Any valid email address is permitted to register.
-  - Email OTP verification is **required** during account registration. A 6-digit code is sent via Brevo SMTP and expires in 15 minutes.
-  - Email OTP verification is also **required** for password resets. The Class Representative manual approval flow has been replaced entirely.
+- **Identity Verification:**
+  - Registration in the current web flow verifies a phone number with Firebase before creating the account.
+  - Password resets use a 6-digit email OTP delivered by SMTP; registration and reset should not be described as the same verification flow.
 - **Self-Service Enrollment & Rosters:** Students create their own accounts and manually enroll in the course units they intend to study. Class rosters are dynamically built combining `Enrollment` and `GroupMembership` records and are automatically sorted by Group Name during export.
 - **Account Deletion:** Users can permanently delete their accounts and all associated data at any time. Cascade deletes handle all related records.
 - **Assignment Submissions:** Submissions are URL-based (e.g., Google Drive, Figma, GitHub links). There are no direct file uploads.
@@ -54,7 +53,7 @@ Students can discover or create eligible groups, join groups, submit assignment 
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| User registration with OTP verification | ✅ Live | 6-digit email OTP via Brevo |
+| User registration | ✅ Existing | Web registration verifies a Firebase phone credential |
 | Password reset with OTP | ✅ Live | Replaces manual rep-approval flow |
 | Profile management (edit identifiers) | ✅ Live | Student/Reg numbers editable |
 | Course offering enrollment | ✅ Live | Self-service |
@@ -75,4 +74,7 @@ Students can discover or create eligible groups, join groups, submit assignment 
 | Excel/CSV roster import | ✅ Live | With preview & formula injection protection |
 | Platform admin user management | ✅ Live | Role assignment via admin panel |
 | In-app notifications | ✅ Live | Referenced to source records |
+| Course materials library | 🔄 In this branch | Per-offering notes, slides, links and cross-term past papers; representative review |
+| Optional PDF uploads | 🔄 In this branch | Private R2 bucket, direct browser upload, signed download, 10 MB PDF limit |
+| Resource notifications | 🔄 In this branch | In-app notifications to enrolled students on publication |
 | Groups stats (correct count of grouped/ungrouped) | ✅ Live | Filters only enrolled students |

@@ -5,10 +5,18 @@ import { cookies } from 'next/headers';
 import { db } from '@talora/database';
 import { headers } from 'next/headers';
 import NotificationActionButtons from './NotificationActionButtons';
+import Link from 'next/link';
 
-export default async function NotificationsPage() {
+const destination: Record<string, string> = {
+  MATERIAL: '/materials', ANNOUNCEMENT: '/announcements', ASSIGNMENT: '/assignments',
+  ISSUE: '/issues', GROUP_CHANGE_REQUEST: '/groups/requests',
+};
+
+export default async function NotificationsPage({ searchParams }: { searchParams: { page?: string } }) {
   const scopeHeader = headers().get('x-user-scope');
   let notifications: any[] = [];
+  const page = Math.max(1, Number.parseInt(searchParams.page || '1', 10) || 1);
+  let hasMore = false;
 
   if (scopeHeader) {
     try {
@@ -16,14 +24,16 @@ export default async function NotificationsPage() {
 
       const dbNotifications = await db.notification.findMany({
         where: { userId: payload.userId },
-        orderBy: { createdAt: 'desc' }
+        orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 31,
       });
+      hasMore = dbNotifications.length > 30;
 
-      notifications = dbNotifications.map(n => ({
+      notifications = dbNotifications.slice(0, 30).map(n => ({
         id: n.id,
         title: n.title,
         message: n.message,
         isRead: n.isRead,
+        href: n.referenceType ? destination[n.referenceType] : undefined,
         date: new Date(n.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
       }));
     } catch (e) {
@@ -38,7 +48,7 @@ export default async function NotificationsPage() {
         <div>
           <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>Notifications</div>
           <h1>Stay in the loop</h1>
-          <p>Group changes, assignments, and announcements land here</p>
+          <p>Course resources, group changes, assignments, and announcements land here</p>
         </div>
       </header>
 
@@ -47,7 +57,7 @@ export default async function NotificationsPage() {
         <div style={{ padding: '1.5rem' }}>
           {notifications.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
-              You're all caught up — no notifications.
+              {page > 1 ? 'No older notifications on this page.' : "You're all caught up — no notifications."}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -65,6 +75,7 @@ export default async function NotificationsPage() {
                     <div style={{ fontSize: '0.875rem', color: notif.isRead ? 'var(--color-text-muted)' : 'var(--color-text-secondary)' }}>
                       {notif.message}
                     </div>
+                    {notif.href && <Link href={notif.href} style={{ color: 'var(--color-primary)', fontSize: '0.8125rem', display: 'inline-block', marginTop: '0.5rem' }}>View details →</Link>}
                   </div>
                   {!notif.isRead && (
                     <NotificationActionButtons notificationId={notif.id} />
@@ -73,6 +84,10 @@ export default async function NotificationsPage() {
               ))}
             </div>
           )}
+          {(page > 1 || hasMore) && <nav aria-label="Notification pages" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+            {page > 1 ? <Link href={`/notifications?page=${page - 1}`}>← Newer</Link> : <span />}
+            {hasMore && <Link href={`/notifications?page=${page + 1}`}>Older →</Link>}
+          </nav>}
         </div>
       </div>
     </div>

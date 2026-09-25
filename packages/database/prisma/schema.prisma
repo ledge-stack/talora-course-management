@@ -30,6 +30,24 @@ enum IssueStatus {
   REJECTED
 }
 
+enum MaterialCategory {
+  NOTE
+  PAST_PAPER
+  SLIDES
+  BOOK_LINK
+}
+
+enum MaterialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MaterialSource {
+  LINK
+  R2
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
@@ -95,6 +113,7 @@ model CourseOffering {
   assignments  Assignment[]
   events       TimetableEvent[]
   issues       Issue[]
+  materials    CourseMaterial[]
 }
 
 model User {
@@ -125,10 +144,37 @@ model User {
   submissions        Submission[]
   issues             Issue[]
   notifications      Notification[]
+  uploadedMaterials  CourseMaterial[] @relation("MaterialUploader")
+  reviewedMaterials  CourseMaterial[] @relation("MaterialReviewer")
   auditLogs          AuditLog[]
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
+}
+
+model CourseMaterial {
+  id          String           @id @default(uuid())
+  offeringId  String
+  uploaderId  String
+  reviewerId  String?
+  title       String
+  description String           @default("")
+  category    MaterialCategory
+  status      MaterialStatus   @default(PENDING)
+  source      MaterialSource
+  url         String?
+  storageKey  String?          @unique
+  sizeBytes   Int?
+  paperYear   Int?
+  createdAt   DateTime         @default(now())
+  reviewedAt  DateTime?
+
+  offering    CourseOffering   @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  uploader    User             @relation("MaterialUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  reviewer    User?            @relation("MaterialReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([offeringId, status, category])
+  @@index([uploaderId, status])
 }
 
 model UserRole {

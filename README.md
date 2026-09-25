@@ -119,6 +119,7 @@ npm run format
 - [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [OpenAPI Specification](packages/contracts/openapi.yaml)
 - [Infrastructure & Deployment Guide](infrastructure/deployment/README.md)
+- [Course Materials & R2 Setup](docs/COURSE_MATERIALS.md)
 
 ---
 

@@ -1,7 +1,7 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import React from 'react';
-import { cookies, headers } from 'next/headers';
-import { db } from '@talora/database';
+import { headers } from 'next/headers';
 import CreateAnnouncementButton from './CreateAnnouncementButton';
 import AnnouncementListClient from './AnnouncementListClient';
 import { getCachedAnnouncements } from '@/lib/cached-queries';
@@ -16,24 +16,10 @@ export default async function AnnouncementsPage() {
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
-      canCreate = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-
-      let offering;
-      const activeOfferingId = cookies().get('active_offering_id')?.value;
-      if (activeOfferingId) {
-        offering = await db.courseOffering.findUnique({
-          where: { id: activeOfferingId },
-          include: { unit: true, term: true, class: true },
-        });
-      }
-      
-      if (!offering) {
-        offering = await db.courseOffering.findFirst({
-          include: { unit: true, term: true, class: true },
-        });
-      }
+      const offering = await resolveAuthorizedOffering(payload);
 
       if (offering) {
+        canCreate = await canManageOffering(payload, offering.id);
         offeringId = offering.id;
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         

@@ -1,6 +1,7 @@
 import { db } from '@talora/database';
 import { cookies } from 'next/headers';
 import type { UserScope } from '@talora/auth';
+import { canViewOffering } from './authorization';
 
 export function getActiveOfferingId(): string | null {
   const cookieStore = cookies();
@@ -42,21 +43,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
       include: includeRelations,
     });
 
-    if (offering) {
-      // Platform admins can see any offering
-      if (isPlatformAdmin) return offering;
-
-      // Reps can only see offerings for their assigned class
-      if (repClassIds.length > 0 && repClassIds.includes(offering.classId)) return offering;
-
-      // Students can only see offerings they are enrolled in
-      if (!isRep) {
-        const enrollment = await db.enrollment.findFirst({
-          where: { studentId: scope.userId, offeringId: offering.id },
-        });
-        if (enrollment) return offering;
-      }
-    }
+    if (offering && await canViewOffering(scope, offering.id)) return offering;
     // Cookie pointed to an unauthorized or deleted offering — fall through
   }
 
@@ -83,8 +70,9 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
 
   // Step 3: For reps — use first offering belonging to their class
   if (repClassIds.length > 0) {
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
     const repOffering = await db.courseOffering.findFirst({
-      where: { classId: { in: repClassIds } },
+      where: { classId: { in: repClassIds }, term: { institutionId: user?.institutionId } },
       orderBy: { createdAt: 'desc' },
       include: includeRelations,
     });
@@ -93,7 +81,9 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
 
   // Step 4: Platform admins fall back to the globally most-recent offering
   if (isPlatformAdmin) {
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
     return db.courseOffering.findFirst({
+      where: { term: { institutionId: user?.institutionId } },
       orderBy: { createdAt: 'desc' },
       include: includeRelations,
     });
