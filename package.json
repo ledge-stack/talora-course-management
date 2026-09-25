@@ -36,7 +36,9 @@
     "prisma@5.22.0": true,
     "@prisma/engines@5.22.0": true,
     "unrs-resolver@1.12.2": true,
-    "msgpackr-extract@3.0.4": true
+    "msgpackr-extract@3.0.4": true,
+    "@firebase/util@1.15.3": true,
+    "protobufjs@7.6.5": true
   },
   "overrides": {
     "jose": "^4.15.9"
