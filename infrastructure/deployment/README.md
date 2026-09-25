@@ -21,4 +21,18 @@ As specified in Section 12 of the System Architecture Document, deployment is sp
 4. Audit previously imported accounts created by the worker with the shared temporary password; this branch stops creating such accounts but cannot rotate already deployed credentials.
 5. After deploying the migrations, check `npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel packages/database/prisma/schema.prisma --exit-code`.
 
+### Existing database release gate
+
+CI now tests both an empty PostgreSQL database and a populated legacy database with synthetic group data. This catches migration incompatibilities in the fixture; **CI does not connect to Neon or migrate Vercel Preview/Production databases**. A green build does not mean a real database is ready. Do not run `prisma migrate deploy` against a nonempty database without migration history; Prisma reports `P3005` for good reason.
+
+For *each* target environment, before deploying code that requires new tables or columns:
+
+1. Verify the deployment's `DATABASE_URL` points to the intended database, and create a restorable backup or database branch. Keep the URL and backup credentials out of logs and PRs.
+2. Run `npx prisma migrate status --schema=packages/database/prisma/schema.prisma` and compare the real database to the schema with `npx prisma migrate diff --from-schema-datasource packages/database/prisma/schema.prisma --to-schema-datamodel packages/database/prisma/schema.prisma`. Review the output before modifying migration history.
+3. Run `node --env-file=.env scripts/check-migration-readiness.cjs` locally, or `node scripts/check-migration-readiness.cjs` where the same `DATABASE_URL` is already exported. This read-only preflight fails on unbaselined existing tables, failed migrations, unenrolled group members, cross-offering or cross-institution group links, or unattributed announcement/submission/issue rows. Repair data with a reviewed, backed-up transaction; never delete memberships merely to make the check green. If the schema was previously pushed, mark **only** an initial migration verified to already exist with `prisma migrate resolve --applied`; do not mark missing changes as applied.
+4. Apply migrations with `npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma`. Re-run `migrate status` and the schema diff, then run `node --env-file=.env scripts/check-login-db-ready.cjs` locally (or use an exported `DATABASE_URL`) against that same database.
+5. Confirm `/api/v1/health` returns HTTP 200 on the deployed URL. It now checks the login database connection and required table/column, returning 503 when they are absent. A 200 does not replace a complete migration status and schema comparison.
+
+Require the new **Validate Existing Database Upgrade** CI job in GitHub branch protection. Also make the per-environment checks above part of the release process: CI's synthetic Postgres service cannot observe schema drift or incomplete migrations in the real preview database. Apply migrations before promoting a build or asking users to test login.
+
 The worker cleans up expired authentication rate-limit buckets hourly. The web API uses PostgreSQL to enforce limits across server instances.
