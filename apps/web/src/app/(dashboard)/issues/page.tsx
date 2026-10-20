@@ -9,7 +9,7 @@ import CreateIssueButton from './CreateIssueButton';
 import IssueActionButtons from './IssueActionButtons';
 
 export default async function IssuesPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let issues: any[] = [];
   let offeringName = 'No Offering Selected';
   let offeringId = '';

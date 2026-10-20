@@ -6,18 +6,18 @@ import * as ExcelJS from 'exceljs';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return new NextResponse('Unauthorized', { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return new NextResponse('Forbidden', { status: 403 });
 
     const offering = await db.courseOffering.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: { unit: true, class: true }
     });
 
@@ -26,13 +26,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const rosterUsers = await db.user.findMany({
       where: {
         OR: [
-          { enrollments: { some: { offeringId: params.id } } },
-          { memberships: { some: { offeringId: params.id } } }
+          { enrollments: { some: { offeringId: (await params).id } } },
+          { memberships: { some: { offeringId: (await params).id } } }
         ]
       },
       include: {
         memberships: {
-          where: { offeringId: params.id },
+          where: { offeringId: (await params).id },
           include: { group: true }
         }
       }

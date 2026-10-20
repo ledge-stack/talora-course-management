@@ -6,12 +6,12 @@ import { db } from '@talora/database';
 export const dynamic = 'force-dynamic';
 
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    const resource = await db.announcement.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.announcement.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const { title, content } = body;
 
     const announcement = await db.announcement.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: { title, content }
     });
 
@@ -31,12 +31,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    const resource = await db.announcement.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.announcement.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -44,12 +44,12 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     await db.$transaction([
       db.notification.deleteMany({
         where: {
-          referenceId: params.id,
+          referenceId: (await params).id,
           referenceType: 'ANNOUNCEMENT'
         }
       }),
       db.announcement.delete({
-        where: { id: params.id }
+        where: { id: (await params).id }
       })
     ]);
 

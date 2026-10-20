@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -31,7 +31,7 @@ export async function POST(
     }
 
     const group = await db.group.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: {
         offering: true,
         _count: { select: { memberships: true } }

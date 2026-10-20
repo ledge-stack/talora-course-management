@@ -7,7 +7,7 @@ import CreateAssignmentButton from './CreateAssignmentButton';
 import AssignmentsListClient from './AssignmentsListClient';
 
 export default async function AssignmentsPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let assignments: any[] = [];
   let offeringName = 'No Offering Selected';
   let offeringId = '';

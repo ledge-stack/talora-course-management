@@ -8,16 +8,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canViewOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const groups = await db.group.findMany({
-      where: { offeringId: params.id },
+      where: { offeringId: (await params).id },
       include: {
         offering: true,
         _count: {
@@ -57,17 +57,17 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    if (!(await canViewOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const offering = await db.courseOffering.findUnique({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     if (!offering) {

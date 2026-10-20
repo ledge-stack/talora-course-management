@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -17,7 +17,7 @@ export async function PATCH(
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const [caller, target] = await Promise.all([
       db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } }),
-      db.user.findUnique({ where: { id: params.id }, include: { roles: true } }),
+      db.user.findUnique({ where: { id: (await params).id }, include: { roles: true } }),
     ]);
     const canEdit = !!caller && !!target && caller.institutionId === target.institutionId &&
       scope.roles.some(r => r.role === 'PLATFORM_ADMIN' ||
@@ -28,7 +28,7 @@ export async function PATCH(
     const { tookGapYear } = body;
 
     const updatedUser = await db.user.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: { tookGapYear: Boolean(tookGapYear) },
       select: { id: true, tookGapYear: true },
     });

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -19,7 +19,7 @@ export async function PATCH(
     const body = await request.json();
 
     const group = await db.group.findUnique({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
@@ -55,7 +55,7 @@ export async function PATCH(
     }
 
     const updated = await db.group.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data
     });
 
@@ -69,7 +69,7 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -78,7 +78,7 @@ export async function DELETE(
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });

@@ -7,7 +7,7 @@ import AnnouncementListClient from './AnnouncementListClient';
 import { getCachedAnnouncements } from '@/lib/cached-queries';
 
 export default async function AnnouncementsPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let announcements: any[] = [];
   let offeringName = 'No Offering Selected';
   let offeringId = '';

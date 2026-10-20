@@ -5,7 +5,7 @@ import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) {
@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       return NextResponse.json({ error: 'Forbidden. Requires PLATFORM_ADMIN role.' }, { status: 403 });
     }
 
-    const targetUserId = params.id;
+    const targetUserId = (await params).id;
     const body = await req.json();
     // roles is now an array of { role, classId? } objects
     const { roles } = body;

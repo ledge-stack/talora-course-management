@@ -11,7 +11,6 @@ type Group = {
   id: string;
   name: string;
   leader: string;
-  leaderPhone?: string | null;
   leaderId: string;
   membersCount: number;
   status: string;
@@ -66,6 +65,9 @@ export default function GroupsClient({
   const [showRequestsFor, setShowRequestsFor] = useState<string | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [leaderContacts, setLeaderContacts] = useState<Record<string, string | null>>({});
+  const [contactErrors, setContactErrors] = useState<Record<string, string>>({});
+  const [loadingContactFor, setLoadingContactFor] = useState<string | null>(null);
 
   const [showRenameGroup, setShowRenameGroup] = useState<{ id: string, name: string } | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
@@ -103,6 +105,22 @@ export default function GroupsClient({
     
     return matchesSearch && matchesStatus;
   }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  const handleShowLeaderContact = async (groupId: string) => {
+    if (Object.prototype.hasOwnProperty.call(leaderContacts, groupId)) return;
+    setLoadingContactFor(groupId);
+    setContactErrors(prev => ({ ...prev, [groupId]: '' }));
+    try {
+      const response = await fetch(`/api/v1/groups/${groupId}/contact`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load leader contact');
+      setLeaderContacts(prev => ({ ...prev, [groupId]: result.data?.phoneNumber || null }));
+    } catch (error: any) {
+      setContactErrors(prev => ({ ...prev, [groupId]: error.message || 'Could not load leader contact' }));
+    } finally {
+      setLoadingContactFor(null);
+    }
+  };
 
   const handleFetchUngrouped = async () => {
     if (!offeringId) return;
@@ -647,10 +665,18 @@ export default function GroupsClient({
                       </td>
                       <td data-label="Leader" style={{ color: 'var(--color-text-primary)' }}>
                         <div style={{ fontWeight: 500 }}>{group.leader}</div>
-                        {group.leaderPhone && (
-                          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.125rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                            {group.leaderPhone}
+                        {currentUserId && !isOwnGroup && (
+                          <div style={{ marginTop: '0.25rem' }}>
+                            {Object.prototype.hasOwnProperty.call(leaderContacts, group.id) ? (
+                              leaderContacts[group.id] ? (
+                                <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
+                              ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
+                            ) : (
+                              <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
+                                {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
+                              </button>
+                            )}
+                            {contactErrors[group.id] && <div role="status" style={{ fontSize: '0.7rem', color: 'var(--color-danger)' }}>{contactErrors[group.id]}</div>}
                           </div>
                         )}
                       </td>
@@ -867,10 +893,18 @@ export default function GroupsClient({
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>Leader</span>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{group.leader}</div>
-                    {group.leaderPhone && (
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'flex-end' }}>
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        {group.leaderPhone}
+                    {currentUserId && !isOwnGroup && (
+                      <div style={{ marginTop: '0.25rem' }}>
+                        {Object.prototype.hasOwnProperty.call(leaderContacts, group.id) ? (
+                          leaderContacts[group.id] ? (
+                            <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
+                          ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
+                        ) : (
+                          <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
+                            {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
+                          </button>
+                        )}
+                        {contactErrors[group.id] && <div role="status" style={{ fontSize: '0.7rem', color: 'var(--color-danger)' }}>{contactErrors[group.id]}</div>}
                       </div>
                     )}
                   </div>

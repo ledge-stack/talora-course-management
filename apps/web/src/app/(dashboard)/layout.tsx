@@ -13,7 +13,7 @@ export const metadata = {
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const token = cookies().get('talora_token')?.value;
+  const token = (await cookies()).get('talora_token')?.value;
   let userInitials = 'U';
   let userName = 'Unknown User';
   let userRole = 'Student';
@@ -22,8 +22,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let currentUserId = '';
 
   let availableOfferings: any[] = [];
-  const activeOfferingId: string | null = cookies().get('active_offering_id')?.value || null;
-  const scopeHeader = headers().get('x-user-scope');
+  const activeOfferingId: string | null = (await cookies()).get('active_offering_id')?.value || null;
+  const scopeHeader = (await headers()).get('x-user-scope');
 
   if (scopeHeader) {
     try {

@@ -3,8 +3,8 @@ import { cookies } from 'next/headers';
 import type { UserScope } from '@talora/auth';
 import { canViewOffering } from './authorization';
 
-export function getActiveOfferingId(): string | null {
-  const cookieStore = cookies();
+export async function getActiveOfferingId(): Promise<string | null> {
+  const cookieStore = await cookies();
   const offeringId = cookieStore.get('active_offering_id');
   return offeringId?.value || null;
 }
@@ -36,7 +36,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
   const isPlatformAdmin = scope.roles.some((r: any) => r.role === 'PLATFORM_ADMIN');
 
   // Step 1: Try the cookie value, but validate it
-  const cookieOfferingId = getActiveOfferingId();
+  const cookieOfferingId = await getActiveOfferingId();
   if (cookieOfferingId) {
     const offering = await db.courseOffering.findUnique({
       where: { id: cookieOfferingId },

@@ -6,12 +6,12 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const header = request.headers.get('x-user-scope');
     if (!header) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(header);
-    const material = await db.courseMaterial.findUnique({ where: { id: params.id } });
+    const material = await db.courseMaterial.findUnique({ where: { id: (await params).id } });
     if (!material || !(material.status === 'APPROVED' && await canReadPublishedMaterial(scope, material)) &&
       !(material.status === 'PENDING' && await canManageOffering(scope, material.offeringId)))
       return NextResponse.json({ error: 'Resource unavailable' }, { status: 404 });
@@ -24,12 +24,12 @@ export async function GET(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const header = request.headers.get('x-user-scope');
     if (!header) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(header);
-    const material = await db.courseMaterial.findUnique({ where: { id: params.id } });
+    const material = await db.courseMaterial.findUnique({ where: { id: (await params).id } });
     if (!material || !(await canManageOffering(scope, material.offeringId)))
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     if (material.status !== 'PENDING') return NextResponse.json({ error: 'Already reviewed' }, { status: 409 });
@@ -64,12 +64,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const header = request.headers.get('x-user-scope');
     if (!header) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(header);
-    const material = await db.courseMaterial.findUnique({ where: { id: params.id } });
+    const material = await db.courseMaterial.findUnique({ where: { id: (await params).id } });
     if (!material || !(await canViewOffering(scope, material.offeringId)))
       return NextResponse.json({ error: 'Resource unavailable' }, { status: 404 });
     if (material.uploaderId !== scope.userId && !(await canManageOffering(scope, material.offeringId)))

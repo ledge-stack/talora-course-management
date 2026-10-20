@@ -9,14 +9,14 @@ export const dynamic = 'force-dynamic';
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.issue.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.issue.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE');
@@ -32,7 +32,7 @@ export async function PATCH(
     }
 
     const issue = await db.issue.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: { status }
     });
 

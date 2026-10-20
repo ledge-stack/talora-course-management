@@ -8,7 +8,8 @@
     "lint": "eslint packages apps --ext .ts,.tsx",
     "format": "prettier --write .",
     "test": "npm run test --workspaces --if-present",
-    "postinstall": "npm run prisma:generate -w packages/database"
+    "postinstall": "npm run prisma:generate -w packages/database",
+    "security:audit": "node scripts/check-production-audit.cjs"
   },
   "workspaces": [
     "apps/*",
@@ -41,6 +42,9 @@
     "protobufjs@7.6.5": true
   },
   "overrides": {
-    "jose": "^4.15.9"
+    "jose": "^4.15.9",
+    "brace-expansion@^2.0.0": "2.1.7",
+    "@grpc/grpc-js@~1.9.0": "1.14.6",
+    "postcss@^8.4.31": "8.5.26"
   }
 }

@@ -5,13 +5,13 @@ import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
+    const token = (await cookies()).get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
     const payload = await scopeFromToken(token);
-    const groupId = params.id;
+    const groupId = (await params).id;
     
     // Verify user is leader or admin
     const group = await db.group.findUnique({
@@ -55,13 +55,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
+    const token = (await cookies()).get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
     const payload = await scopeFromToken(token);
-    const groupId = params.id;
+    const groupId = (await params).id;
     
     const url = new URL(request.url);
     const placeholderId = url.searchParams.get('placeholderId');

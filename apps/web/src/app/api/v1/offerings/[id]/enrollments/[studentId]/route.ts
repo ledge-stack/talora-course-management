@@ -8,13 +8,13 @@ export const dynamic = 'force-dynamic';
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string, studentId: string } }
+  { params }: { params: Promise<{ id: string, studentId: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const isRepOrAdmin = scope.roles.some((r: any) => 
       r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN'
@@ -24,20 +24,20 @@ export async function DELETE(
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Only Class Reps or Admins can unenroll students' }, { status: 403 });
     }
 
-    if (scope.userId === params.studentId) {
+    if (scope.userId === (await params).studentId) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'You cannot unenroll yourself from the roster. Please contact an admin.' }, { status: 403 });
     }
 
     // Wrap in a transaction to ensure clean removal
     await db.$transaction([
       db.groupMembership.deleteMany({
-        where: { offeringId: params.id, studentId: params.studentId }
+        where: { offeringId: (await params).id, studentId: (await params).studentId }
       }),
       db.groupChangeRequest.deleteMany({
-        where: { studentId: params.studentId, group: { offeringId: params.id } }
+        where: { studentId: (await params).studentId, group: { offeringId: (await params).id } }
       }),
       db.enrollment.deleteMany({
-        where: { offeringId: params.id, studentId: params.studentId }
+        where: { offeringId: (await params).id, studentId: (await params).studentId }
       })
     ]);
 

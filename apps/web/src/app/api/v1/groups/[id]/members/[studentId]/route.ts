@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string, studentId: string } }
+  { params }: { params: Promise<{ id: string, studentId: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -18,7 +18,7 @@ export async function DELETE(
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: {
         offering: true,
         _count: { select: { memberships: true } }
@@ -30,7 +30,7 @@ export async function DELETE(
 
     // Only class reps or group leader (removing someone else or themselves), or student (removing themselves) can do this.
     // For MVP, we'll allow it if they are the student themselves or a Class Rep.
-    const isSelf = params.studentId === scope.userId;
+    const isSelf = (await params).studentId === scope.userId;
     const isRep = await canManageOffering(scope, group.offeringId);
     const isLeader = group.leaderId === scope.userId;
 
@@ -45,8 +45,8 @@ export async function DELETE(
 
     await db.groupMembership.deleteMany({
       where: {
-        groupId: params.id,
-        studentId: params.studentId
+        groupId: (await params).id,
+        studentId: (await params).studentId
       }
     });
 
