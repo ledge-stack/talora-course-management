@@ -185,7 +185,7 @@ export async function POST(request: Request) {
 
       try {
         // 2. Find or Create User
-        let user = await db.user.findUnique({ where: { studentNumber } });
+        let user = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId } });
         
         if (!user) {
           if (!email) {

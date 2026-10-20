@@ -26,6 +26,26 @@ paths:
       summary: Register with student identifiers and a Firebase phone verification token
       responses:
         '201': { description: Account created }
+  /auth/school-email:
+    post:
+      summary: Attach a configured institutional webmail address and send a mailbox verification code
+      description: School domains are institution-configured. This verifies mailbox access only and does not verify student identifiers.
+      responses:
+        '200': { description: Verification code sent }
+        '400': { description: Address does not match a trusted school domain }
+        '409': { description: Address is already attached to another account }
+  /auth/verify-school-email:
+    post:
+      summary: Verify the current user's school webmail address
+      responses:
+        '200': { description: School mailbox access verified }
+        '400': { description: Code is invalid or expired }
+  /auth/resend-school-email:
+    post:
+      summary: Send a new school webmail verification code
+      responses:
+        '200': { description: Verification code sent }
+        '429': { description: Rate limit exceeded }
   /auth/forgot-password:
     post:
       security: []

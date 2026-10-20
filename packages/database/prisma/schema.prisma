@@ -52,6 +52,7 @@ model Institution {
   id        String   @id @default(uuid())
   name      String
   code      String   @unique
+  schoolEmailDomains String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -123,13 +124,18 @@ model User {
   email              String   @unique
   passwordHash       String
   fullName           String
-  studentNumber      String?  @unique
-  registrationNumber String?  @unique
-  phoneNumber        String?  @unique
+  studentNumber      String?
+  registrationNumber String?
+  phoneNumber        String?
   acceptedTerms      Boolean  @default(false)
   isActive           Boolean  @default(true)
   sessionVersion     Int      @default(0)
   isEmailVerified    Boolean  @default(false)
+  schoolEmail        String?  @unique
+  schoolEmailVerifiedAt DateTime?
+  schoolEmailVerificationToken String?
+  schoolEmailVerificationExpires DateTime?
+  phoneVerifiedAt DateTime?
   verificationToken  String?
   verificationTokenExpires DateTime?
   resetToken         String?
@@ -151,6 +157,9 @@ model User {
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
+
+  @@unique([institutionId, studentNumber])
+  @@unique([institutionId, registrationNumber])
 }
 
 model CourseMaterial {

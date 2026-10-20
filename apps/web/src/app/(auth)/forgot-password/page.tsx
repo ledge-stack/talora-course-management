@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
             <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)', letterSpacing: '-0.02em', color: 'var(--color-text-primary)' }}>Talora</span>
           </div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>Forgot Password</h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>Enter your Student Number or Email</p>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>Enter the email address on your Talora account.</p>
         </div>
 
         {error && (
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
-              <label className="label" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Student Number or Email</label>
+              <label className="label" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Account email</label>
               <input 
                 type="text" 
                 className="input" 

@@ -68,8 +68,14 @@ export async function GET(req: NextRequest) {
 
     // Strip out passwordHash and return
     const safeUsers = users.map(u => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { passwordHash, resetToken, resetTokenExpires, verificationToken, verificationTokenExpires, ...safe } = u;
+      const safe: Record<string, unknown> = { ...u };
+      delete safe.passwordHash;
+      delete safe.resetToken;
+      delete safe.resetTokenExpires;
+      delete safe.verificationToken;
+      delete safe.verificationTokenExpires;
+      delete safe.schoolEmailVerificationToken;
+      delete safe.schoolEmailVerificationExpires;
       return safe;
     });
 

@@ -13,6 +13,9 @@ function VerifyForm() {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const [schoolEmailStep, setSchoolEmailStep] = useState(false);
+  const [schoolEmailSetup, setSchoolEmailSetup] = useState(false);
+  const [schoolEmail, setSchoolEmail] = useState('');
 
   useEffect(() => {
     if (!email) {
@@ -26,10 +29,10 @@ function VerifyForm() {
     setError('');
 
     try {
-      const res = await fetch('/api/v1/auth/verify', {
+      const res = await fetch(schoolEmailStep ? '/api/v1/auth/verify-school-email' : '/api/v1/auth/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp })
+        body: JSON.stringify(schoolEmailStep ? { otp } : { email, otp })
       });
       const data = await res.json();
       
@@ -37,9 +40,37 @@ function VerifyForm() {
         throw new Error(data.error || data.message || 'Verification failed');
       }
 
-      // Successful verification returns a JWT token in an httpOnly cookie
-      // and redirect to dashboard
-      window.location.href = '/';
+      if (!schoolEmailStep && data.requiresSchoolEmailVerification) {
+        setSchoolEmailStep(true);
+        setOtp('');
+      } else if (!schoolEmailStep && data.requiresSchoolEmailSetup) {
+        setSchoolEmailSetup(true);
+        setOtp('');
+      } else {
+        window.location.href = '/';
+      }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSchoolEmailSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/v1/auth/school-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schoolEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Could not send a code to that address');
+      setSchoolEmailSetup(false);
+      setSchoolEmailStep(true);
+      setSuccessMsg(`A school webmail code was sent to ${schoolEmail}.`);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -54,10 +85,10 @@ function VerifyForm() {
     setSuccessMsg('');
 
     try {
-      const res = await fetch('/api/v1/auth/resend-verification', {
+      const res = await fetch(schoolEmailStep ? '/api/v1/auth/resend-school-email' : '/api/v1/auth/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify(schoolEmailStep ? {} : { email })
       });
       const data = await res.json();
       
@@ -79,9 +110,13 @@ function VerifyForm() {
           <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, fontSize: '1.25rem' }}>T</div>
           <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)', letterSpacing: '-0.02em', color: 'var(--color-text-primary)' }}>Talora</span>
         </div>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>Verify Email</h1>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>{schoolEmailSetup ? 'Add school webmail' : schoolEmailStep ? 'Verify school webmail' : 'Verify email'}</h1>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-          We sent a 6-digit code to <strong>{email}</strong>
+          {schoolEmailSetup
+            ? 'Verify your school mailbox to unlock private class, group, and assignment information. You can continue with limited access and add it later.'
+            : schoolEmailStep
+            ? 'Enter the code sent to your school webmail. This unlocks private class, group, and assignment information; it does not verify your student or registration numbers.'
+            : <>We sent a 6-digit code to <strong>{email}</strong></>}
         </p>
       </div>
 
@@ -97,9 +132,16 @@ function VerifyForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      {schoolEmailSetup ? <form onSubmit={handleSchoolEmailSetup} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label className="label">Verification Code</label>
+          <label className="label">School webmail address</label>
+          <input type="email" className="input" placeholder="name@students.mak.ac.ug" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} required />
+        </div>
+        <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>{loading ? 'Sending code…' : 'Send verification code'}</button>
+        <button type="button" className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} onClick={() => { window.location.href = '/'; }}>Continue with limited access</button>
+      </form> : <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div>
+          <label className="label">{schoolEmailStep ? 'School webmail code' : 'Verification code'}</label>
           <input 
             type="text" 
             className="input" 
@@ -134,7 +176,7 @@ function VerifyForm() {
             </button>
           </p>
         </div>
-      </form>
+      </form>}
     </>
   );
 }

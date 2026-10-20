@@ -13,7 +13,6 @@ export default function ProfileForm({ user }: { user: any }) {
   
   const [formData, setFormData] = useState({
     fullName: user.fullName,
-    email: user.email,
     studentNumber: user.studentNumber || '',
     registrationNumber: user.registrationNumber || '',
     phoneNumber: user.phoneNumber || ''
@@ -115,13 +114,8 @@ export default function ProfileForm({ user }: { user: any }) {
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Email address</label>
-          <input 
-            type="email" 
-            className="input" 
-            value={formData.email}
-            onChange={e => setFormData({...formData, email: e.target.value})}
-            required
-          />
+          <p style={{ margin: 0, color: 'var(--color-text-primary)' }}>{user.email}</p>
+          <small style={{ color: 'var(--color-text-muted)' }}>Contact your institution administrator if this address needs to change.</small>
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>

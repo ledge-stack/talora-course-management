@@ -31,6 +31,7 @@ async function main() {
     data: {
       name: 'Global Tech University',
       code: 'UNI-001',
+      schoolEmailDomains: ['students.mak.ac.ug'],
     },
   });
 

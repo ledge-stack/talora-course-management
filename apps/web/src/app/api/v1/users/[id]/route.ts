@@ -31,6 +31,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     const body = await req.json();
     const { fullName, email, studentNumber, registrationNumber, phoneNumber, acceptedTerms, isActive, firebaseIdToken } = body;
+    if (phoneNumber !== undefined && (typeof phoneNumber !== 'string' || phoneNumber.trim().length < 7)) {
+      return NextResponse.json({ error: 'A valid phone number is required.' }, { status: 400 });
+    }
 
     const currentUser = await db.user.findUnique({ where: { id: (await params).id } });
     
@@ -38,10 +41,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
     if (currentUser.institutionId !== caller?.institutionId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!isPlatformAdmin && typeof email === 'string' && email.trim().toLowerCase() !== currentUser.email.toLowerCase()) {
+      return NextResponse.json({ error: 'Email changes require verification; contact your institution administrator for help.' }, { status: 409 });
+    }
     if (!isPlatformAdmin && ((studentNumber !== undefined && studentNumber !== currentUser.studentNumber) ||
       (registrationNumber !== undefined && registrationNumber !== currentUser.registrationNumber)))
       return NextResponse.json({ error: 'Contact an administrator to correct academic identifiers' }, { status: 403 });
 
+    let phoneVerified = false;
     if (phoneNumber && phoneNumber !== currentUser.phoneNumber) {
       if (!firebaseIdToken) {
         return NextResponse.json({ error: 'Phone verification is required to update phone number.' }, { status: 400 });
@@ -51,6 +58,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         if (decodedToken.phone_number !== phoneNumber) {
           return NextResponse.json({ error: 'The verified phone number does not match.' }, { status: 400 });
         }
+        phoneVerified = true;
       } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         return NextResponse.json({ error: 'Invalid or expired phone verification token.' }, { status: 401 });
@@ -74,10 +82,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     const updateData: any = {
       fullName, 
-      email, 
+      ...(typeof email === 'string' ? { email: email.trim().toLowerCase() } : {}),
       studentNumber, 
       registrationNumber,
       phoneNumber,
+      ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}),
+      ...(emailChanged ? { isEmailVerified: false, verificationToken: null, verificationTokenExpires: null } : {}),
       ...(finalIsActive !== undefined ? { isActive: finalIsActive } : {})
     };
 

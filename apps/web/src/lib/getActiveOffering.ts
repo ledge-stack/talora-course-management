@@ -49,13 +49,16 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
 
   // Step 2: For students — try to find an offering where they have an active group membership first
   if (!isRep) {
+    const account = await db.user.findUnique({ where: { id: scope.userId }, select: { schoolEmailVerifiedAt: true } });
+    if (!account?.schoolEmailVerifiedAt) return null;
+
     const latestMembership = await db.groupMembership.findFirst({
       where: { studentId: scope.userId },
       orderBy: { joinedAt: 'desc' },
       include: { group: { include: { offering: { include: includeRelations } } } }
     });
 
-    if (latestMembership?.group?.offering) {
+    if (latestMembership?.group?.offering && await canViewOffering(scope, latestMembership.group.offering.id)) {
       return latestMembership.group.offering;
     }
 
@@ -65,7 +68,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
       orderBy: { createdAt: 'desc' },
       include: { offering: { include: includeRelations } },
     });
-    if (firstEnrollment) return firstEnrollment.offering;
+    if (firstEnrollment && await canViewOffering(scope, firstEnrollment.offering.id)) return firstEnrollment.offering;
   }
 
   // Step 3: For reps — use first offering belonging to their class

@@ -5,6 +5,7 @@ import type { UserScope, Role } from '@talora/auth';
 import { rateLimit } from '@/lib/rateLimit';
 import { sendEmail, escapeHtml } from '@/lib/email';
 import { matchesOtp } from '@/lib/otp';
+import { isSchoolEmailAddress } from '@/lib/school-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     const user = await db.user.findUnique({
       where: { email },
-      include: { roles: true }
+      include: { roles: true, institution: { select: { schoolEmailDomains: true } } }
     });
 
     if (!user) {
@@ -56,6 +57,10 @@ export async function POST(req: NextRequest) {
       where: { id: user.id },
       data: {
         isEmailVerified: true,
+        ...(user.schoolEmail?.toLowerCase() === user.email.toLowerCase() &&
+          isSchoolEmailAddress(user.email, user.institution.schoolEmailDomains)
+          ? { schoolEmailVerifiedAt: new Date(), schoolEmailVerificationToken: null, schoolEmailVerificationExpires: null }
+          : {}),
         verificationToken: null,
         verificationTokenExpires: null,
       }
@@ -92,6 +97,11 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json({
       success: true,
       message: 'Email verified successfully',
+      requiresSchoolEmailVerification: !!user.schoolEmail && !(
+        user.schoolEmail.toLowerCase() === user.email.toLowerCase() &&
+        isSchoolEmailAddress(user.email, user.institution.schoolEmailDomains)
+      ),
+      requiresSchoolEmailSetup: !user.schoolEmail,
       user: { id: user.id, fullName: user.fullName }
     });
 

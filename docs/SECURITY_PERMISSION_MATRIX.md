@@ -15,6 +15,7 @@ Scope checks run on the server using the authenticated user, institution, offeri
 
 ## Data and lifecycle rules
 
+- A student may enroll with a personal email, but server-side offering access requires the account's school webmail verification timestamp. Phone verification and student-entered identifiers do not satisfy this gate. School webmail domains come from the student's institution record.
 - Group member responses do not expose student phone numbers or identifiers to classmates. The full roster fields are returned only to a representative with a matching class assignment or an institution administrator.
 - Group leader phone access is a narrow lookup for an enrolled student considering an active group. Group list responses never contain phone numbers.
 - Removal checks that the target membership exists before changing group state. The membership mutation, leader reassignment, group status recalculation, archival of an emptied group, pending-request closure, and audit record run in one serializable transaction.

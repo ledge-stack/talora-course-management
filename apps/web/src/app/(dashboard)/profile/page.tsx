@@ -5,6 +5,7 @@ import { db } from '@talora/database';
 import ProfileForm from './ProfileForm';
 import ChangePasswordForm from './ChangePasswordForm';
 import DeleteAccountButton from './DeleteAccountButton';
+import SchoolEmailVerification from './SchoolEmailVerification';
 
 export default async function ProfilePage() {
   const scopeHeader = (await headers()).get('x-user-scope');
@@ -60,6 +61,7 @@ export default async function ProfilePage() {
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
+        <SchoolEmailVerification schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
         {/* Personal Details */}
         <ProfileForm user={user} />
         
@@ -90,7 +92,7 @@ export default async function ProfilePage() {
         </div>
 
         {/* Enrolled Courses */}
-        <div className="ledger-panel" style={{ padding: '1.5rem' }}>
+        {user.schoolEmailVerifiedAt ? <div className="ledger-panel" style={{ padding: '1.5rem' }}>
           <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Enrolled courses</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {user.enrollments.map((enrollment: any) => (
@@ -110,7 +112,9 @@ export default async function ProfilePage() {
               <div style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Not enrolled in any courses yet.</div>
             )}
           </div>
-        </div>
+        </div> : <div className="ledger-panel" style={{ padding: '1.5rem', color: 'var(--color-text-muted)' }}>
+          Verify your school webmail to view private course details.
+        </div>}
       </div>
     </div>
   );
