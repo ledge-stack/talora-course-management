@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addGroupMember, createGroupWithNextNumber, removeGroupMember } from '../lib/group-membership';
+import { addGroupMember, createGroupWithNextNumber, removeGroupMember, transferGroupLeadership } from '../lib/group-membership';
 import { db } from '@talora/database';
 
 vi.mock('@talora/database', () => ({ db: { $transaction: vi.fn() } }));
@@ -62,5 +62,47 @@ describe('group membership transaction', () => {
     });
     await expect(addGroupMember('group', 'student')).rejects.toThrow('full');
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('transfers leadership atomically while preserving membership and writing an audit record', async () => {
+    const tx = {
+      group: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'group', leaderId: 'old', offeringId: 'offering', status: 'FORMING', offering: { classId: 'class' } }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        count: vi.fn().mockResolvedValue(0),
+      },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'group' }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ isActive: true }) },
+      userRole: { deleteMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
+      auditLog: { create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any, options: any) => {
+      expect(options.isolationLevel).toBe('Serializable');
+      return operation(tx);
+    });
+
+    await expect(transferGroupLeadership('group', 'old', 'new')).resolves.toEqual({
+      kind: 'transferred', previousLeaderId: 'old', newLeaderId: 'new',
+    });
+    expect(tx.groupMembership.findUnique).toHaveBeenCalled();
+    expect(tx.group.updateMany).toHaveBeenCalled();
+    expect(tx.userRole.deleteMany).toHaveBeenCalled();
+    expect(tx.userRole.create).toHaveBeenCalledWith({ data: { userId: 'new', role: 'GROUP_LEADER', classId: 'class' } });
+    expect(tx.auditLog.create).toHaveBeenCalled();
+  });
+
+  it('rejects an inactive or non-member leadership target without mutating roles', async () => {
+    const tx = {
+      group: { findUnique: vi.fn().mockResolvedValue({ id: 'group', leaderId: 'old', offeringId: 'offering', status: 'FORMING', offering: { classId: 'class' } }) },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue(null) },
+      user: { findUnique: vi.fn().mockResolvedValue({ isActive: true }) },
+      userRole: { deleteMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+      auditLog: { create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+
+    await expect(transferGroupLeadership('group', 'old', 'outsider')).resolves.toEqual({ kind: 'invalid_member' });
+    expect(tx.userRole.deleteMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 });

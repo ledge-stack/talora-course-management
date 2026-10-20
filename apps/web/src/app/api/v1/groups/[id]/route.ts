@@ -47,30 +47,11 @@ export async function PATCH(
     }
     if (body.isLocked !== undefined && isRep) data.isLocked = body.isLocked; // Only Rep can lock
     if (body.isOpen !== undefined && (isRep || isLeader)) data.isOpen = body.isOpen; // Leader/Rep can toggle Open/Closed
-    if (body.leaderId && (isRep || isLeader)) {
-      // Transfer leadership
-      // Verify new leader is in the group
-      const newLeaderMembership = await db.groupMembership.findFirst({
-        where: {
-          groupId: group.id,
-          studentId: body.leaderId
-        }
-      });
-      if (!newLeaderMembership) {
-        return NextResponse.json({ code: 'BAD_REQUEST', message: 'New leader must be a group member' }, { status: 400 });
-      }
-      data.leaderId = body.leaderId;
+    if (body.leaderId !== undefined) {
+      return NextResponse.json({ error: 'Use the transfer-leadership action to change the group leader' }, { status: 400 });
     }
 
-    const updated = await db.$transaction(async tx => {
-      const changed = await tx.group.update({ where: { id: group.id }, data });
-      if (data.leaderId && data.leaderId !== group.leaderId) {
-        await tx.auditLog.create({
-          data: { userId: scope.userId, action: 'GROUP_LEADERSHIP_TRANSFERRED', details: JSON.stringify({ groupId: group.id, offeringId: group.offeringId, previousLeaderId: group.leaderId, nextLeaderId: data.leaderId }) },
-        });
-      }
-      return changed;
-    });
+    const updated = await db.group.update({ where: { id: group.id }, data });
 
     return NextResponse.json({ data: updated });
   } catch (error) {

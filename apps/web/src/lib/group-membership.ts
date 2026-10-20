@@ -150,6 +150,57 @@ export async function removeGroupMember(
   throw new Error('Could not remove group member');
 }
 
+/** Transfer leadership without changing the current or next leader's group membership. */
+export async function transferGroupLeadership(groupId: string, actorId: string, newLeaderId: string) {
+  return db.$transaction(async tx => {
+    const group = await tx.group.findUnique({
+      where: { id: groupId },
+      select: { id: true, leaderId: true, status: true, offeringId: true, offering: { select: { classId: true } } },
+    });
+    if (!group || group.status === 'ARCHIVED') return { kind: 'missing' as const };
+    if (group.leaderId === newLeaderId) return { kind: 'unchanged' as const };
+
+    const [membership, activeLeader] = await Promise.all([
+      tx.groupMembership.findUnique({
+        where: { studentId_offeringId: { studentId: newLeaderId, offeringId: group.offeringId } },
+        select: { groupId: true },
+      }),
+      tx.user.findUnique({ where: { id: newLeaderId }, select: { isActive: true } }),
+    ]);
+    if (membership?.groupId !== groupId || !activeLeader?.isActive) return { kind: 'invalid_member' as const };
+
+    const changed = await tx.group.updateMany({
+      where: { id: groupId, leaderId: group.leaderId, status: { not: 'ARCHIVED' } },
+      data: { leaderId: newLeaderId },
+    });
+    if (changed.count !== 1) return { kind: 'conflict' as const };
+
+    const oldLeaderGroupsInClass = await tx.group.count({
+      where: { leaderId: group.leaderId, offering: { classId: group.offering.classId } },
+    });
+    if (oldLeaderGroupsInClass === 0) {
+      await tx.userRole.deleteMany({
+        where: { userId: group.leaderId, role: 'GROUP_LEADER', classId: group.offering.classId },
+      });
+    }
+    const nextLeaderRole = await tx.userRole.findFirst({
+      where: { userId: newLeaderId, role: 'GROUP_LEADER', classId: group.offering.classId },
+      select: { id: true },
+    });
+    if (!nextLeaderRole) {
+      await tx.userRole.create({ data: { userId: newLeaderId, role: 'GROUP_LEADER', classId: group.offering.classId } });
+    }
+    await tx.auditLog.create({
+      data: {
+        userId: actorId,
+        action: 'GROUP_LEADERSHIP_TRANSFERRED',
+        details: JSON.stringify({ groupId, offeringId: group.offeringId, previousLeaderId: group.leaderId, nextLeaderId: newLeaderId }),
+      },
+    });
+    return { kind: 'transferred' as const, previousLeaderId: group.leaderId, newLeaderId };
+  }, { isolationLevel: 'Serializable' });
+}
+
 export async function transferGroupMember(sourceId: string, targetId: string, studentId: string, offeringId: string, actorId: string, onMoved?: (tx: Prisma.TransactionClient) => Promise<unknown>) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
