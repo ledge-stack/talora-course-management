@@ -1,24 +1,68 @@
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class ApiClient {
-  static const String baseUrl = 'http://127.0.0.1:3000/api/v1';
+class ApiException implements Exception {
+  const ApiException(this.statusCode);
 
-  static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('talora_token');
+  final int statusCode;
+
+  @override
+  String toString() => 'Talora request failed (HTTP $statusCode).';
+}
+
+class ApiClient {
+  static const String _configuredBaseUrl =
+      String.fromEnvironment('TALORA_API_BASE_URL');
+  static const Duration _requestTimeout = Duration(seconds: 20);
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+
+  static Uri get _baseUri {
+    final value = _configuredBaseUrl.trim();
+    if (value.isEmpty) {
+      throw StateError(
+        'The API URL is not configured. Set TALORA_API_BASE_URL at build time.',
+      );
+    }
+
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !uri.path.endsWith('/api/v1')) {
+      throw StateError('TALORA_API_BASE_URL must be an API v1 base URL.');
+    }
+
+    if (uri.scheme != 'https' &&
+        (kReleaseMode ||
+            uri.scheme != 'http' ||
+            !(uri.host == 'localhost' ||
+                uri.host == '127.0.0.1' ||
+                uri.host == '10.0.2.2'))) {
+      throw StateError('Talora requires HTTPS outside local development.');
+    }
+
+    return uri;
   }
+
+  static Future<String?> getToken() => _secureStorage.read(key: 'talora_token');
 
   static Future<void> setToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('talora_token', token);
+    if (token.trim().isEmpty) {
+      throw ArgumentError.value(token, 'token', 'Must not be empty.');
+    }
+    await _secureStorage.write(key: 'talora_token', value: token);
   }
 
-  static Future<void> clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('talora_token');
-  }
+  static Future<void> clearToken() =>
+      _secureStorage.delete(key: 'talora_token');
 
   static Future<String?> getActiveOfferingId() async {
     final prefs = await SharedPreferences.getInstance();
@@ -33,75 +77,72 @@ class ApiClient {
   static Future<Map<String, String>> _getHeaders() async {
     final token = await getToken();
     return {
+      'Accept': 'application/json',
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
     };
   }
 
-  static Future<dynamic> get(String endpoint) async {
-    String urlStr = '$baseUrl$endpoint';
-    
-    // Append offeringId if we have one and it's not already in the URL
-    final activeOfferingId = await getActiveOfferingId();
-    if (activeOfferingId != null && !urlStr.contains('offeringId=')) {
-      if (urlStr.contains('?')) {
-        urlStr += '&offeringId=$activeOfferingId';
-      } else {
-        urlStr += '?offeringId=$activeOfferingId';
-      }
-    }
+  static Future<Uri> _buildUri(String endpoint) async {
+    final base = _baseUri;
+    final suffix = endpoint.startsWith('/') ? endpoint.substring(1) : endpoint;
+    final basePath = base.path.endsWith('/') ? base.path : '${base.path}/';
+    var uri = base.replace(path: '$basePath$suffix');
 
-    final url = Uri.parse(urlStr);
-    final response = await http.get(url, headers: await _getHeaders());
-    
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return json.decode(response.body);
-    } else {
-      throw Exception('Failed to load data: ${response.statusCode} - ${response.body}');
+    final activeOfferingId = endpoint.startsWith('/auth/')
+        ? null
+        : await getActiveOfferingId();
+    final query = Map<String, String>.from(uri.queryParameters);
+    if (activeOfferingId != null &&
+        activeOfferingId.isNotEmpty &&
+        !query.containsKey('offeringId')) {
+      query['offeringId'] = activeOfferingId;
     }
+    uri = uri.replace(queryParameters: query.isEmpty ? null : query);
+    return uri;
+  }
+
+  static Future<dynamic> _decodeResponse(http.Response response) async {
+    if (response.statusCode == 401) {
+      await clearToken();
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      // Do not include server response bodies in exceptions: they can contain
+      // user supplied fields or diagnostic details that should stay private.
+      throw ApiException(response.statusCode);
+    }
+    if (response.body.isEmpty) return null;
+    return json.decode(response.body);
+  }
+
+  static Future<dynamic> get(String endpoint) async {
+    final response = await http
+        .get(await _buildUri(endpoint), headers: await _getHeaders())
+        .timeout(_requestTimeout);
+    return _decodeResponse(response);
   }
 
   static Future<dynamic> post(String endpoint, Map<String, dynamic> body) async {
-    String urlStr = '$baseUrl$endpoint';
-    
-    // Append offeringId if we have one and it's not already in the URL
-    final activeOfferingId = await getActiveOfferingId();
-    if (activeOfferingId != null && !urlStr.contains('offeringId=')) {
-      if (urlStr.contains('?')) {
-        urlStr += '&offeringId=$activeOfferingId';
-      } else {
-        urlStr += '?offeringId=$activeOfferingId';
-      }
-    }
-
-    final url = Uri.parse(urlStr);
-    final response = await http.post(
-      url, 
-      headers: await _getHeaders(),
-      body: json.encode(body)
-    );
-    
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return json.decode(response.body);
-    } else {
-      throw Exception('Failed to post data: ${response.statusCode} - ${response.body}');
-    }
+    final response = await http
+        .post(
+          await _buildUri(endpoint),
+          headers: await _getHeaders(),
+          body: json.encode(body),
+        )
+        .timeout(_requestTimeout);
+    return _decodeResponse(response);
   }
 
-  // Auth Helpers
-  static Future<dynamic> register(Map<String, dynamic> data) async {
-    return post('/auth/register', data);
-  }
+  // Auth helpers
+  static Future<dynamic> register(Map<String, dynamic> data) =>
+      post('/auth/register', data);
 
-  static Future<dynamic> verifyRegistration(Map<String, dynamic> data) async {
-    return post('/auth/verify', data);
-  }
+  static Future<dynamic> verifyRegistration(Map<String, dynamic> data) =>
+      post('/auth/verify', data);
 
-  static Future<dynamic> forgotPassword(Map<String, dynamic> data) async {
-    return post('/auth/forgot-password', data);
-  }
+  static Future<dynamic> forgotPassword(Map<String, dynamic> data) =>
+      post('/auth/forgot-password', data);
 
-  static Future<dynamic> resetPassword(Map<String, dynamic> data) async {
-    return post('/auth/reset-password', data);
-  }
+  static Future<dynamic> resetPassword(Map<String, dynamic> data) =>
+      post('/auth/reset-password', data);
 }

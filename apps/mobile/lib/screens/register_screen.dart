@@ -16,7 +16,9 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _fullNameController = TextEditingController();
   final _studentNumberController = TextEditingController();
+  final _registrationNumberController = TextEditingController();
   final _emailController = TextEditingController();
+  final _schoolEmailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _phoneNumberController = TextEditingController();
   final _institutionIdController = TextEditingController(text: 'MAK'); // Default to MAK for now
@@ -29,7 +31,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _fullNameController.dispose();
     _studentNumberController.dispose();
+    _registrationNumberController.dispose();
     _emailController.dispose();
+    _schoolEmailController.dispose();
     _passwordController.dispose();
     _phoneNumberController.dispose();
     _institutionIdController.dispose();
@@ -45,6 +49,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_acceptedTerms) {
       setState(() {
         _error = 'You must accept the Terms and Conditions to register.';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    final email = _emailController.text.trim();
+    final schoolEmail = _schoolEmailController.text.trim();
+    if (_fullNameController.text.trim().isEmpty ||
+        _studentNumberController.text.trim().isEmpty ||
+        _registrationNumberController.text.trim().isEmpty ||
+        email.isEmpty ||
+        _passwordController.text.isEmpty ||
+        _phoneNumberController.text.trim().isEmpty) {
+      setState(() {
+        _error = 'Complete every required field, including both student IDs and your phone number.';
+        _isLoading = false;
+      });
+      return;
+    }
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email) ||
+        (schoolEmail.isNotEmpty &&
+            !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(schoolEmail))) {
+      setState(() {
+        _error = 'Enter a valid email address for each email field you use.';
         _isLoading = false;
       });
       return;
@@ -141,7 +169,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       await ApiClient.register({
         'fullName': _fullNameController.text,
         'studentNumber': _studentNumberController.text,
+        'registrationNumber': _registrationNumberController.text,
         'email': _emailController.text,
+        if (_schoolEmailController.text.trim().isNotEmpty)
+          'schoolEmail': _schoolEmailController.text.trim(),
         'phoneNumber': _phoneNumberController.text,
         'password': _passwordController.text,
         'institutionId': _institutionIdController.text,
@@ -174,7 +205,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         content: const SingleChildScrollView(
           child: Text(
             '1. Introduction\nWelcome to Talora. By accessing or using our platform, you agree to be bound by these Terms and Conditions.\n\n'
-            '2. Data Usage and Privacy\nYour privacy is important to us. We collect your phone number and email address strictly for the purpose of academic coordination. Specifically, your phone number may be shared with your designated Group Leader to facilitate out-of-band communication for group projects and assignments.\n\n'
+            '2. Data Usage and Privacy\nTalora uses your phone number and email address for account security and class coordination. If you lead a group, your verified phone number may be shown to students considering joining that group in the same course offering. Other students’ phone numbers are kept private. Your school webmail confirms access to that mailbox only; it does not verify your student or registration number.\n\n'
             '3. Academic Integrity\nYou agree that all assignments and work submitted through Talora are your own original work. Plagiarism, cheating, or the unauthorized sharing of copyrighted academic materials is strictly prohibited.\n\n'
             '4. Account Security\nYou are responsible for maintaining the confidentiality of your account credentials. You must not share your password or allow others to access your account.\n\n'
             '5. Acceptable Use\nYou agree to use this platform only for academic purposes related to your enrolled courses. Harassment, spam, abusive language, and the sharing of malicious content are strictly prohibited.\n\n'
@@ -265,19 +296,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           TextField(
                             controller: _studentNumberController,
                             decoration: const InputDecoration(
-                              labelText: 'Student Number (e.g. 24/U/1234)',
+                              labelText: 'Student Number',
                               prefixIcon: Icon(Icons.badge),
+                              helperText: 'Required for your course roster.',
                             ),
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            enabled: !_isLoading,
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _registrationNumberController,
+                            decoration: const InputDecoration(
+                              labelText: 'Registration Number',
+                              prefixIcon: Icon(Icons.assignment_ind_outlined),
+                              helperText: 'Required for your course roster.',
+                            ),
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
                             enabled: !_isLoading,
                           ),
                           const SizedBox(height: 16),
                           TextField(
                             controller: _emailController,
                             decoration: const InputDecoration(
-                              labelText: 'Email Address',
+                              labelText: 'Account Email',
                               prefixIcon: Icon(Icons.email),
+                              helperText: 'Use a personal or school email to sign in.',
                             ),
                             keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            enabled: !_isLoading,
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _schoolEmailController,
+                            decoration: const InputDecoration(
+                              labelText: 'School Webmail (optional)',
+                              prefixIcon: Icon(Icons.school_outlined),
+                              helperText: 'Verify this separately to unlock private class, group, and assignment details.',
+                            ),
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
                             enabled: !_isLoading,
                           ),
                           const SizedBox(height: 16),
