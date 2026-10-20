@@ -9,7 +9,7 @@ import { verifyFirebaseToken } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
 
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -25,14 +25,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     });
     const isPlatformAdmin = caller?.roles.some(r => r.role === 'PLATFORM_ADMIN');
 
-    if (scope.userId !== params.id && !isPlatformAdmin) {
+    if (scope.userId !== (await params).id && !isPlatformAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const body = await req.json();
     const { fullName, email, studentNumber, registrationNumber, phoneNumber, acceptedTerms, isActive, firebaseIdToken } = body;
 
-    const currentUser = await db.user.findUnique({ where: { id: params.id } });
+    const currentUser = await db.user.findUnique({ where: { id: (await params).id } });
     
     if (!currentUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -87,7 +87,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (emailChanged || finalIsActive === false) updateData.sessionVersion = { increment: 1 };
 
     const user = await db.user.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: updateData,
       select: { id: true, fullName: true, email: true, studentNumber: true,
         registrationNumber: true, phoneNumber: true, acceptedTerms: true, isActive: true },
@@ -103,7 +103,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -116,20 +116,20 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     });
     const isPlatformAdmin = caller?.roles.some(r => r.role === 'PLATFORM_ADMIN');
 
-    if (scope.userId !== params.id && !isPlatformAdmin) {
+    if (scope.userId !== (await params).id && !isPlatformAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // Delete user (Prisma cascade will handle the rest)
-    const target = await db.user.findUnique({ where: { id: params.id }, select: { institutionId: true } });
+    const target = await db.user.findUnique({ where: { id: (await params).id }, select: { institutionId: true } });
     if (!target || target.institutionId !== caller?.institutionId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     await db.user.delete({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     // Clear auth cookie if deleting self
-    if (scope.userId === params.id) {
-      cookies().delete('talora_token');
+    if (scope.userId === (await params).id) {
+      (await cookies()).delete('talora_token');
     }
 
     return NextResponse.json({ message: 'Account deleted successfully' });

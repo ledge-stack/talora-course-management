@@ -9,6 +9,8 @@ export default function EnrollPage() {
   const [loading, setLoading] = useState(true);
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [enrolledOffering, setEnrolledOffering] = useState<any | null>(null);
+  const [activeOfferingNotice, setActiveOfferingNotice] = useState('');
   
   useEffect(() => {
     const fetchOfferings = async () => {
@@ -44,16 +46,23 @@ export default function EnrollPage() {
         throw new Error(data.error || data.message || 'Failed to enroll');
       }
 
-      // Automatically set this as active offering using the server endpoint
-      await fetch('/api/v1/active-offering', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ offeringId })
-      });
-      
-      // Redirect to dashboard
-      router.push('/');
-      router.refresh();
+      setEnrolledOffering(offerings.find((offering) => offering.id === offeringId) || { id: offeringId });
+
+      // Set the offering as active when possible; enrollment itself has already succeeded.
+      try {
+        const activeOfferingResponse = await fetch('/api/v1/active-offering', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ offeringId })
+        });
+        if (activeOfferingResponse.ok) {
+          router.refresh();
+        } else {
+          setActiveOfferingNotice('Your enrollment is complete. Select this course from the course switcher if it does not become active automatically.');
+        }
+      } catch {
+        setActiveOfferingNotice('Your enrollment is complete. Select this course from the course switcher if it does not become active automatically.');
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -65,9 +74,9 @@ export default function EnrollPage() {
     <div className="flex flex-col gap-8 max-w-4xl mx-auto pt-4 sm:pt-8">
       <header className="page-header">
         <div>
-          <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>Course enrollment</div>
           <h1>Choose your units</h1>
           <p className="text-text-secondary text-sm">Select the course units you intend to study this semester.</p>
+          <p className="mt-2 text-sm text-text-secondary">Enrollment is immediate for available courses.</p>
         </div>
       </header>
 
@@ -75,6 +84,21 @@ export default function EnrollPage() {
         <div className="p-4 bg-danger-bg text-danger rounded-md text-sm border border-danger/20">
           {error}
         </div>
+      )}
+
+      {enrolledOffering && (
+        <section className="ledger-panel p-5" role="status" aria-live="polite">
+          <h2 className="text-lg font-semibold text-text-primary">You’re enrolled</h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {enrolledOffering.unit
+              ? `${enrolledOffering.unit.code} — ${enrolledOffering.unit.title} has been added to your courses.`
+              : 'This course has been added to your courses.'}
+          </p>
+          <button className="btn-primary mt-4" onClick={() => router.push('/')}>
+            Go to my courses
+          </button>
+          {activeOfferingNotice && <p className="mt-3 text-sm text-text-secondary">{activeOfferingNotice}</p>}
+        </section>
       )}
 
       {loading ? (
@@ -99,9 +123,9 @@ export default function EnrollPage() {
               <button 
                 className="btn-primary w-full sm:w-auto" 
                 onClick={() => handleEnroll(offering.id)}
-                disabled={enrollingId !== null}
+                disabled={enrollingId !== null || enrolledOffering?.id === offering.id}
               >
-                {enrollingId === offering.id ? 'Enrolling…' : 'Enroll'}
+                {enrollingId === offering.id ? 'Enrolling…' : enrolledOffering?.id === offering.id ? 'Enrolled' : 'Enroll'}
               </button>
             </div>
           ))}

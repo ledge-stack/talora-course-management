@@ -12,10 +12,11 @@ const destination: Record<string, string> = {
   ISSUE: '/issues', GROUP_CHANGE_REQUEST: '/groups/requests',
 };
 
-export default async function NotificationsPage({ searchParams }: { searchParams: { page?: string } }) {
-  const scopeHeader = headers().get('x-user-scope');
+export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const scopeHeader = (await headers()).get('x-user-scope');
   let notifications: any[] = [];
-  const page = Math.max(1, Number.parseInt(searchParams.page || '1', 10) || 1);
+  const { page: requestedPage } = await searchParams;
+  const page = Math.max(1, Number.parseInt(requestedPage || '1', 10) || 1);
   let hasMore = false;
 
   if (scopeHeader) {

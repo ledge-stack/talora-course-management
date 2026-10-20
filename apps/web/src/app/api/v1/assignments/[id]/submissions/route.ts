@@ -6,13 +6,13 @@ export const dynamic = 'force-dynamic';
 
 
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
 
-    const assignment = await db.assignment.findUnique({ where: { id: params.id } });
+    const assignment = await db.assignment.findUnique({ where: { id: (await params).id } });
     if (!assignment) {
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
     }
@@ -48,10 +48,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // find-then-write race condition of the previous check-then-create/update pattern,
     // and records the student who actually submitted for accountability.
     const submission = await db.submission.upsert({
-      where: { assignmentId_groupId: { assignmentId: params.id, groupId: membership.groupId } },
+      where: { assignmentId_groupId: { assignmentId: (await params).id, groupId: membership.groupId } },
       update: { fileUrl, studentId: scope.userId, submittedAt: new Date() },
       create: {
-        assignmentId: params.id,
+        assignmentId: (await params).id,
         groupId: membership.groupId,
         studentId: scope.userId,
         fileUrl,

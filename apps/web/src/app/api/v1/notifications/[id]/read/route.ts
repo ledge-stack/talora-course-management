@@ -6,14 +6,14 @@ export const dynamic = 'force-dynamic';
 
 
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
 
     // Verify the notification belongs to the user
-    const notification = await db.notification.findUnique({ where: { id: params.id } });
+    const notification = await db.notification.findUnique({ where: { id: (await params).id } });
     if (!notification) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
 
     const updated = await db.notification.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: { isRead: true }
     });
 

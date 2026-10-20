@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -19,7 +19,7 @@ export async function PATCH(
     const body = await request.json();
 
     const changeRequest = await db.groupChangeRequest.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: {
         group: { include: { offering: true } }
       }

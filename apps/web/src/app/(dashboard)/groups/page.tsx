@@ -23,7 +23,7 @@ export default async function GroupsPage() {
   let userGroupId: string | null = null;
 
   let scope: any = null;
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   if (scopeHeader) {
     scope = await loadCurrentScope(scopeHeader);
     currentUserId = scope.userId;
@@ -52,7 +52,7 @@ export default async function GroupsPage() {
         const leaderIds = dbGroups.map(g => g.leaderId);
         const leaders = await db.user.findMany({
           where: { id: { in: leaderIds } },
-          select: { id: true, fullName: true, phoneNumber: true },
+          select: { id: true, fullName: true },
         });
         const leaderMap = new Map(leaders.map(l => [l.id, l]));
 
@@ -60,7 +60,6 @@ export default async function GroupsPage() {
           id: g.id,
           name: g.name,
           leader: leaderMap.get(g.leaderId)?.fullName || 'Unknown',
-          leaderPhone: leaderMap.get(g.leaderId)?.phoneNumber || null,
           leaderId: g.leaderId,
           membersCount: g._count.memberships,
           status: g.status,

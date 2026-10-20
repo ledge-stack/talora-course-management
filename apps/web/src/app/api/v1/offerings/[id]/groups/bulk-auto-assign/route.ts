@@ -6,13 +6,13 @@ import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
+    const token = (await cookies()).get('talora_token')?.value;
     if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     
     const payload = await scopeFromToken(token);
-    const offeringId = params.id;
+    const offeringId = (await params).id;
     if (!(await canManageOffering(payload, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Verify user is rep or admin

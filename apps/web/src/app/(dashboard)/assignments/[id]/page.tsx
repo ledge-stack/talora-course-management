@@ -7,8 +7,8 @@ import { headers } from 'next/headers';
 import SubmissionClient from './SubmissionClient';
 import Link from 'next/link';
 
-export default async function AssignmentDetailsPage({ params }: { params: { id: string } }) {
-  const scopeHeader = headers().get('x-user-scope');
+export default async function AssignmentDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const scopeHeader = (await headers()).get('x-user-scope');
   let assignment: any = null;
   let submission: any = null;
   let hasGroup = true;
@@ -18,7 +18,7 @@ export default async function AssignmentDetailsPage({ params }: { params: { id: 
       const payload = await loadCurrentScope(scopeHeader);
       
       const dbAssignment = await db.assignment.findUnique({
-        where: { id: params.id },
+        where: { id: (await params).id },
         include: { offering: { include: { unit: true, class: true } } }
       });
 

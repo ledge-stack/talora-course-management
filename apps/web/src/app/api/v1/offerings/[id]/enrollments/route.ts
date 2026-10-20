@@ -8,13 +8,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const url = new URL(request.url);
     const search = url.searchParams.get('search')?.trim() ?? '';
@@ -22,7 +22,7 @@ export async function GET(
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') ?? '50', 10)));
     const skip = (page - 1) * limit;
 
-    const whereClause: any = { offeringId: params.id };
+    const whereClause: any = { offeringId: (await params).id };
     if (search) {
       whereClause.student = {
         OR: [
@@ -45,7 +45,7 @@ export async function GET(
               studentNumber: true,
               registrationNumber: true,
               memberships: {
-                where: { offeringId: params.id },
+                where: { offeringId: (await params).id },
                 include: { group: true },
               }
             }

@@ -8,17 +8,16 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: {
         memberships: {
           include: {
@@ -38,14 +37,19 @@ export async function GET(
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
     if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    // Ensure the user is allowed to view members. For now, we'll assume any logged in user can see who is in a group
-    // This allows the transfer leadership modal and view members modal to work for the whole class.
+    const offering = await db.courseOffering.findUnique({ where: { id: group.offeringId }, select: { classId: true } });
+    const isPrivileged = scope.roles.some((role) =>
+      role.role === 'PLATFORM_ADMIN' ||
+      (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering?.classId)
+    );
+    const isMember = group.memberships.some((membership) => membership.studentId === scope.userId);
+    if (!isPrivileged && !isMember) return NextResponse.json({ error: 'Join this group to view its members' }, { status: 403 });
     
     const members = group.memberships.map(m => ({
       id: m.student.id,
       fullName: m.student.fullName,
       studentNumber: m.student.studentNumber,
-      phoneNumber: m.student.phoneNumber,
+      phoneNumber: isPrivileged || m.student.id === group.leaderId ? m.student.phoneNumber : null,
       isLeader: m.student.id === group.leaderId
     }));
 

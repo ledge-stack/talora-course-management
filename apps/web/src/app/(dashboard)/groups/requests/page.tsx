@@ -8,7 +8,7 @@ import { redirect } from 'next/navigation';
 import RequestActionButtons from './RequestActionButtons';
 
 export default async function GroupRequestsPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   if (!scopeHeader) redirect('/login');
 
   let requests: any[] = [];

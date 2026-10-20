@@ -4,6 +4,8 @@
 
 This is a historical implementation plan. A ✅ marks work recorded as completed when this roadmap was written; verify deployment and current behavior against the code and release environment. 🔄 marks ongoing work and ⬜ marks planned work.
 
+For current recovery priorities and the product-owner-approved target workflow, use [`TALORA_RECOVERY_PLAN.md`](TALORA_RECOVERY_PLAN.md). Keep this document as historical project context; do not use its old status marks as evidence that a capability is present or production-ready.
+
 ---
 
 ## Phase 1: Core Foundation & Database Schema ✅

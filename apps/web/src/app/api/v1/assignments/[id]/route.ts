@@ -6,13 +6,13 @@ import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.assignment.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.assignment.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Only reps or admins can edit assignments
@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to edit assignments' }, { status: 403 });
     }
 
-    const assignmentId = params.id;
+    const assignmentId = (await params).id;
     const body = await request.json();
     const { title, description, dueDate, type } = body;
 
@@ -51,13 +51,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.assignment.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.assignment.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Only reps or admins can delete assignments
@@ -66,7 +66,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to delete assignments' }, { status: 403 });
     }
 
-    const assignmentId = params.id;
+    const assignmentId = (await params).id;
 
     const existingAssignment = await db.assignment.findUnique({
       where: { id: assignmentId }

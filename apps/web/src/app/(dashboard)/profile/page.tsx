@@ -7,7 +7,7 @@ import ChangePasswordForm from './ChangePasswordForm';
 import DeleteAccountButton from './DeleteAccountButton';
 
 export default async function ProfilePage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let user: any = null;
 
   if (scopeHeader) {

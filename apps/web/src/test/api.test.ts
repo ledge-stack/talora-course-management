@@ -20,7 +20,7 @@ describe('API: /api/v1/groups/[id]/placeholders', () => {
       method: 'POST',
       body: JSON.stringify({ name: 'John Doe' }),
     });
-    const res = await POST(req, { params: { id: '1' } });
+    const res = await POST(req, { params: Promise.resolve({ id: '1' }) });
     expect(res.status).toBe(401);
   });
 });

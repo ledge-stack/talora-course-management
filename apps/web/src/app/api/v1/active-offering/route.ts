@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     if (!(await canViewOffering(scope, offeringId)))
       return NextResponse.json({ error: 'You cannot access this course' }, { status: 403 });
 
-    cookies().set('active_offering_id', offeringId, {
+    (await cookies()).set('active_offering_id', offeringId, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',

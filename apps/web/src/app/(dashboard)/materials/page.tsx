@@ -8,7 +8,7 @@ import './materials.css';
 export const dynamic = 'force-dynamic';
 
 export default async function MaterialsPage() {
-  const header = headers().get('x-user-scope');
+  const header = (await headers()).get('x-user-scope');
   const scope = header ? await loadCurrentScope(header) : null;
   const offering = scope ? await resolveAuthorizedOffering(scope) : null;
   const canManage = scope && offering ? await canManageOffering(scope, offering.id) : false;

@@ -9,7 +9,7 @@ import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 export const dynamic = 'force-dynamic';
 
 export default async function MyGroupPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
 
   if (!scopeHeader) {
     return (

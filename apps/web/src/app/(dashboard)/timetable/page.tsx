@@ -10,7 +10,7 @@ import type { UserScope } from '@talora/auth';
 export const dynamic = 'force-dynamic';
 
 export default async function TimetablePage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let events: any[] = [];
   let courseUnits: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -23,7 +23,7 @@ export default async function TimetablePage() {
 
       
       let offering;
-      const activeOfferingId = cookies().get('active_offering_id')?.value;
+      const activeOfferingId = (await cookies()).get('active_offering_id')?.value;
       if (activeOfferingId) {
         offering = await db.courseOffering.findUnique({
           where: { id: activeOfferingId },

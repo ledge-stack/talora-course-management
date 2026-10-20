@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -17,7 +17,7 @@ export async function POST(
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const studentId = scope.userId;
-    const targetGroupId = params.id;
+    const targetGroupId = (await params).id;
 
     // 1. Get the group
     const group = await db.group.findUnique({

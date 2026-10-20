@@ -9,20 +9,20 @@ export const dynamic = 'force-dynamic';
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.timetableEvent.findUnique({ where: { id: params.id }, select: { offeringId: true } });
+    const resource = await db.timetableEvent.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
     if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const canEdit = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!canEdit) return NextResponse.json({ code: 'FORBIDDEN' }, { status: 403 });
 
     await db.timetableEvent.delete({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     return NextResponse.json({ success: true });

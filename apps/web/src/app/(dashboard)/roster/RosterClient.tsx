@@ -8,6 +8,8 @@ type Student = {
   id: string;
   userId: string;
   name: string;
+  studentNumber?: string | null;
+  registrationNumber?: string | null;
   email: string;
   phoneNumber?: string | null;
   group: string;
@@ -26,7 +28,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
     const matchesSearch = 
       student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.id.toLowerCase().includes(searchTerm.toLowerCase());
+      (student.studentNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (student.registrationNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
       
     const matchesGroup = 
       groupFilter === 'all' ? true :
@@ -77,17 +80,18 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
         <table className="roster-table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th style={{ width: '16%' }}>Reg / Student ID</th>
-              <th style={{ width: '28%' }}>Name</th>
-              <th style={{ width: '26%' }}>Contact Info</th>
-              <th style={{ width: '15%' }}>Group Status</th>
-              <th style={{ width: '15%', textAlign: 'right' }}>Actions</th>
+              <th style={{ width: '14%' }}>Student number</th>
+              <th style={{ width: '14%' }}>Registration number</th>
+              <th style={{ width: '24%' }}>Name</th>
+              <th style={{ width: '22%' }}>Contact info</th>
+              <th style={{ width: '14%' }}>Group</th>
+              <th style={{ width: '12%', textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredStudents.length === 0 ? (
               <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
                   No students found in the register.
                 </td>
               </tr>
@@ -96,7 +100,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                 const isUnassigned = student.group === 'Unassigned';
                 return (
                   <tr key={student.id} className={isUnassigned ? 'highlight-row' : ''}>
-                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.id}</td>
+                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.studentNumber || 'Not provided'}</td>
+                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.registrationNumber || 'Not provided'}</td>
                     
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
@@ -176,7 +181,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                       <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{student.name}</span>
-                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{student.id}</span>
+                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Student number: {student.studentNumber || 'Not provided'}</span>
+                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Registration number: {student.registrationNumber || 'Not provided'}</span>
                     </div>
                     <div>
                       {isUnassigned ? (
