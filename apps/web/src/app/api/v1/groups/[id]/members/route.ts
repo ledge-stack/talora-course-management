@@ -39,7 +39,7 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
     const student = await db.user.findUnique({ where: { id: studentId }, select: { institutionId: true } });
     if (!student || student.institutionId !== (await db.academicTerm.findUnique({ where: { id: group.offering.termId } }))?.institutionId) return NextResponse.json({ error: 'Student is outside this institution' }, { status: 403 });
     const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
@@ -69,21 +69,12 @@ export async function POST(
       }
     }
 
-    const membership = await addGroupMember(group.id, studentId);
-
-    const pendingReqs = await db.groupChangeRequest.findMany({
-      where: {
-        studentId: studentId,
-        status: 'PENDING',
-        group: { offeringId: group.offeringId }
-      }
-    });
-    if (pendingReqs.length > 0) {
-      await db.groupChangeRequest.updateMany({
-        where: { id: { in: pendingReqs.map(r => r.id) } },
-        data: { status: 'REJECTED' }
+    const membership = await addGroupMember(group.id, studentId, async tx => {
+      await tx.groupChangeRequest.updateMany({
+        where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
+        data: { status: 'REJECTED' },
       });
-    }
+    });
 
     return NextResponse.json({ data: membership }, { status: 201 });
   } catch (error: any) {

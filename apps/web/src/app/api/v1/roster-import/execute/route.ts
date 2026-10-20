@@ -2,6 +2,7 @@ import { canManageOffering } from '@/lib/authorization';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
+import { createGroupWithNextNumber } from '@/lib/group-membership';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -254,15 +255,10 @@ export async function POST(request: Request) {
           // Create group if it doesn't exist
           if (!group) {
             if (!dryRun) {
-              group = await db.group.create({
-                data: {
-                  offeringId: offering.id,
-                  name: data.groupName,
-                  leaderId: user!.id, // Set the first imported student as the leader
-                  status: 'INCOMPLETE',
-                  isOpen: true,
-                }
-              });
+              group = await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true });
+              if (data.groupName && data.groupName.trim() !== group.name) {
+                group = await db.group.update({ where: { id: group.id }, data: { name: data.groupName.trim() } });
+              }
             } else {
               group = { id: `temp-group-${data.groupName}` } as any;
             }

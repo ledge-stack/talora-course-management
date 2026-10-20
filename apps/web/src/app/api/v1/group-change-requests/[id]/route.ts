@@ -1,4 +1,4 @@
-import { addGroupMember, transferGroupMember } from '@/lib/group-membership';
+import { addGroupMember, removeGroupMember, transferGroupMember } from '@/lib/group-membership';
 import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
@@ -78,18 +78,17 @@ export async function PATCH(
         });
       } else if (changeRequest.targetGroupId) {
         await transferGroupMember(changeRequest.groupId, changeRequest.targetGroupId,
-          changeRequest.studentId, changeRequest.group.offeringId,
+          changeRequest.studentId, changeRequest.group.offeringId, scope.userId,
           tx => tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }));
       } else {
         // Explicit removal requested by an existing group member.
         if (changeRequest.group.leaderId === changeRequest.studentId) {
           return NextResponse.json({ error: 'Transfer leadership before removing the leader' }, { status: 409 });
         }
-        await db.$transaction([
-          db.groupMembership.delete({ where: { studentId_offeringId: {
-            studentId: changeRequest.studentId, offeringId: changeRequest.group.offeringId } } }),
-          db.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }),
-        ]);
+        const removal = await removeGroupMember(changeRequest.groupId, changeRequest.studentId, scope.userId, {
+          onRemoved: tx => tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }),
+        });
+        if (removal.kind !== 'removed') return NextResponse.json({ error: 'Student is no longer in this group' }, { status: 409 });
       }
     } else {
       // Reject

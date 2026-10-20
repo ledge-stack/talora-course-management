@@ -101,6 +101,7 @@ model CourseOffering {
   classId      String
   minGroupSize Int      @default(5)
   maxGroupSize Int      @default(10)
+  nextGroupSequence Int @default(1)
   createdAt    DateTime @default(now())
 
   unit         CourseUnit   @relation(fields: [unitId], references: [id])
@@ -206,6 +207,7 @@ model Enrollment {
 model Group {
   id          String      @id @default(uuid())
   offeringId  String
+  sequenceNumber Int
   name        String
   leaderId    String
   status      GroupStatus @default(FORMING)
@@ -223,6 +225,7 @@ model Group {
   @@index([offeringId])
   @@index([status])
   @@unique([id, offeringId])
+  @@unique([offeringId, sequenceNumber])
 }
 
 model GroupMembership {

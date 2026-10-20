@@ -56,7 +56,12 @@ export async function POST(
 
     // 4. If OPEN, join immediately
     if (group.isOpen) {
-      const membership = await addGroupMember(group.id, studentId);
+      const membership = await addGroupMember(group.id, studentId, async tx => {
+        await tx.groupChangeRequest.updateMany({
+          where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
+          data: { status: 'REJECTED' },
+        });
+      });
       return NextResponse.json({ data: membership, message: 'Successfully joined group' });
     } else {
       // 5. If CLOSED (Invite Only), create a join request

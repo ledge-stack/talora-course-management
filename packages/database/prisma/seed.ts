@@ -175,6 +175,7 @@ async function main() {
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
+      sequenceNumber: 1,
       name: 'Group 1',
       leaderId: leader.id,
       status: GroupStatus.COMPLETE,
@@ -193,6 +194,7 @@ async function main() {
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
+      sequenceNumber: 2,
       name: 'Group 2',
       leaderId: group2Leader.id,
       status: GroupStatus.INCOMPLETE,
@@ -209,6 +211,7 @@ async function main() {
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
+      sequenceNumber: 3,
       name: 'Group 3',
       leaderId: group3Leader.id,
       status: GroupStatus.FORMING,
@@ -225,6 +228,7 @@ async function main() {
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
+      sequenceNumber: 4,
       name: 'Group 4',
       leaderId: group4Leader.id,
       status: GroupStatus.FORMING,
@@ -234,6 +238,11 @@ async function main() {
         ],
       },
     },
+  });
+
+  await prisma.courseOffering.update({
+    where: { id: primaryOffering.id },
+    data: { nextGroupSequence: 5 },
   });
 
   // Students 11-19 are ungrouped
