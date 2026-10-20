@@ -212,7 +212,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
                       ),
-                      ),
                     ),
 
                     const SizedBox(height: 24),

@@ -118,7 +118,7 @@ class _MainLayoutState extends State<MainLayout> {
                   value: _activeOfferingId,
                   isDense: true,
                   iconEnabledColor: Colors.white,
-                  dropdownColor: AppTheme.primary,
+                  dropdownColor: AppTheme.primaryColor,
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   onChanged: (String? newValue) async {
                     if (newValue != null && newValue != _activeOfferingId) {

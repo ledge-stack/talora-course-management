@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 import 'package:talora_mobile/services/api_client.dart';
-import 'package:talora_mobile/screens/verify_otp_screen.dart';
 import 'package:talora_mobile/screens/login_screen.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 

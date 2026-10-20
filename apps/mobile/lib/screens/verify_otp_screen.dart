@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 import 'package:talora_mobile/services/api_client.dart';
 import 'package:talora_mobile/widgets/otp_input.dart';
-import 'package:talora_mobile/screens/main_layout.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
   final String email;
@@ -76,25 +75,17 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
         throw Exception("Use ResetOtpScreen for password reset");
       }
 
-      final res = await ApiClient.verifyRegistration({
+      await ApiClient.verifyRegistration({
         'email': widget.email,
         'otp': code,
       });
 
-      // The backend login on verification doesn't return the token in the body directly,
-      // it sets it in a cookie. For a mobile app, we usually need the token in the body.
-      // Wait, let's check what the verify endpoint returns. 
-      // In the implementation of verify/route.ts earlier, it sets a cookie but DOES NOT return the token in JSON.
-      // We should probably modify the backend to return the token, OR we just navigate to Login.
-      // Let's navigate to Login with a success message.
-      
       if (!mounted) return;
       
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Email verified successfully! Please sign in.')),
       );
       
-      // Navigate back to Login
       Navigator.of(context).popUntil((route) => route.isFirst);
 
     } catch (e) {
