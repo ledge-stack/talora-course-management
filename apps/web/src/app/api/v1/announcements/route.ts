@@ -82,7 +82,11 @@ export async function POST(request: Request) {
 
     // Generate notifications for enrolled students
     const enrollments = await db.enrollment.findMany({
-      where: { offeringId },
+      where: {
+        offeringId,
+        status: 'ACTIVE',
+        student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
+      },
       select: { studentId: true }
     });
 

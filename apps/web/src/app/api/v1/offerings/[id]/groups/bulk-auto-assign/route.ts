@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // Find all enrolled students who are NOT in a group for this offering
     const enrollments = await db.enrollment.findMany({
-      where: { offeringId },
+      where: { offeringId, status: 'ACTIVE' },
       include: { student: true }
     });
     

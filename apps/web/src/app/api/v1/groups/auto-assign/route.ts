@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
     if (!offering) return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
     if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } } });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ error: 'Enroll in this course first' }, { status: 403 });
 
     // Check if already in a group

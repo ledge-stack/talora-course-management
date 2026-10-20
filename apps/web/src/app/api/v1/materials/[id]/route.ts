@@ -47,7 +47,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         data: { status, reviewerId: scope.userId, reviewedAt: new Date() } });
       if (!changed.count) return null;
       if (status === 'APPROVED') {
-        const enrollments = await tx.enrollment.findMany({ where: { offeringId: material.offeringId }, select: { studentId: true } });
+        const enrollments = await tx.enrollment.findMany({
+          where: {
+            offeringId: material.offeringId,
+            status: 'ACTIVE',
+            student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
+          },
+          select: { studentId: true },
+        });
         if (enrollments.length) await tx.notification.createMany({ data: enrollments.map(e => ({
           userId: e.studentId, title: 'New course resource', message: material.title,
           referenceId: material.id, referenceType: 'MATERIAL',

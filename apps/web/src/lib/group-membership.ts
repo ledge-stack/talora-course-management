@@ -58,7 +58,7 @@ export async function addGroupMember(groupId: string, studentId: string, onAdded
         });
         if (!group || group.isLocked) throw new Error('Group unavailable');
         const enrollment = await tx.enrollment.findUnique({
-          where: { studentId_offeringId: { studentId, offeringId: group.offeringId } },
+          where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' },
         });
         if (!enrollment) throw new Error('Student is not enrolled in this offering');
         if (group._count.memberships + group._count.placeholders >= group.offering.maxGroupSize)

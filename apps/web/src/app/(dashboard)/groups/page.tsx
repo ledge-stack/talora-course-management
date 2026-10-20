@@ -69,11 +69,11 @@ export default async function GroupsPage() {
           isOpen: g.isOpen
         }));
 
-        stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id } });
+        stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id, status: 'ACTIVE' } });
         stats.studentsInGroups = await db.groupMembership.count({ 
           where: { 
             offeringId: offering.id,
-            student: { enrollments: { some: { offeringId: offering.id } } }
+            student: { enrollments: { some: { offeringId: offering.id, status: 'ACTIVE' } } }
           } 
         });
 

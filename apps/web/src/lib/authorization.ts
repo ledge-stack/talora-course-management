@@ -41,7 +41,7 @@ export async function canViewOffering(scope: UserScope, offeringId: string): Pro
   ]);
   if (!user || !offering || user.institutionId !== offering.term.institutionId || !user.schoolEmailVerifiedAt || !user.phoneVerifiedAt) return false;
   const enrollment = await db.enrollment.findUnique({
-    where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+    where: { studentId_offeringId: { studentId: scope.userId, offeringId }, status: 'ACTIVE' },
     select: { id: true },
   });
   return !!enrollment;

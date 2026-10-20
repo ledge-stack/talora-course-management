@@ -31,11 +31,12 @@ describe('past-paper access across terms', () => {
   });
 
   it('requires enrollment in another offering of the same unit', async () => {
+    vi.mocked(canViewOffering).mockReset().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     vi.mocked(db.courseOffering.findFirst).mockResolvedValue({ id: 'current' } as never);
     expect(await canReadPublishedMaterial(scope, { offeringId: 'old', category: 'PAST_PAPER' })).toBe(true);
     expect(db.courseOffering.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
       unitId: 'unit-a', term: { institutionId: 'institution-a' },
-      OR: expect.arrayContaining([{ enrollments: { some: { studentId: 'student' } } }]),
+      OR: expect.arrayContaining([{ enrollments: { some: { studentId: 'student', status: 'ACTIVE' } } }]),
     }) }));
   });
 });

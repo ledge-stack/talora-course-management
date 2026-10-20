@@ -26,7 +26,7 @@ export async function GET(
 
     // Fetch all students enrolled in this offering
     const enrollments = await db.enrollment.findMany({
-      where: { offeringId },
+      where: { offeringId, status: 'ACTIVE' },
       include: {
         student: {
           select: {

@@ -50,10 +50,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
         // Fetch available offerings for this user
         // We look at their enrollments
-        const enrollments = await db.enrollment.findMany({
-          where: { studentId: user.id },
+        const canShowStudentCourses = !!user.schoolEmailVerifiedAt && !!user.phoneVerifiedAt;
+        const isOperationalRole = payload.roles.some(role => role.role === 'PLATFORM_ADMIN' || role.role === 'CLASS_REPRESENTATIVE');
+        const enrollments = canShowStudentCourses || isOperationalRole ? await db.enrollment.findMany({
+          where: { studentId: user.id, status: 'ACTIVE' },
           include: { offering: { include: { unit: true, class: true, term: true } } }
-        });
+        }) : [];
         availableOfferings = enrollments.map(e => ({
           id: e.offering.id,
           unit: { title: e.offering.unit.title },

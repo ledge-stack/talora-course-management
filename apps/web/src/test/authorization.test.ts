@@ -67,7 +67,9 @@ describe('private offering access', () => {
       .mockResolvedValueOnce({ institutionId: 'institution', schoolEmailVerifiedAt: new Date(), phoneVerifiedAt: new Date() } as never);
 
     await expect(canViewOffering(studentScope, 'offering')).resolves.toBe(true);
-    expect(db.enrollment.findUnique).toHaveBeenCalled();
+    expect(db.enrollment.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { studentId_offeringId: { studentId: 'student', offeringId: 'offering' }, status: 'ACTIVE' },
+    }));
   });
 
   it('requires a verified phone number before revealing private offering data', async () => {

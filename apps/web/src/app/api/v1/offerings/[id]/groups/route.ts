@@ -76,7 +76,7 @@ export async function POST(
       return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
     }
     const enrolled = await db.enrollment.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } },
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id }, status: 'ACTIVE' },
     });
     if (!enrolled && !scope.roles.some(r => r.role === 'PLATFORM_ADMIN' ||
       (r.role === 'CLASS_REPRESENTATIVE' && r.classId === offering.classId)))

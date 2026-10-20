@@ -22,7 +22,7 @@ export async function GET(
     if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Group not found' }, { status: 404 });
     if (group.isLocked || group.status === 'ARCHIVED') return NextResponse.json({ error: 'This group is not accepting requests' }, { status: 409 });
     const isEnrolled = await db.enrollment.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId }, status: 'ACTIVE' },
       select: { studentId: true }
     });
     if (!isEnrolled) {
@@ -36,9 +36,9 @@ export async function GET(
 
     const leader = await db.user.findUnique({
       where: { id: group.leaderId },
-      select: { phoneNumber: true }
+      select: { phoneNumber: true, phoneVerifiedAt: true }
     });
-    return NextResponse.json({ data: { phoneNumber: leader?.phoneNumber || null } });
+    return NextResponse.json({ data: { phoneNumber: leader?.phoneVerifiedAt ? leader.phoneNumber : null } });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching group leader contact:', error);
