@@ -15,18 +15,29 @@ export async function GET(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canViewOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const offeringId = (await params).id;
+    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    const groups = await db.group.findMany({
-      where: { offeringId: (await params).id, status: { not: 'ARCHIVED' } },
-      orderBy: { sequenceNumber: 'asc' },
-      include: {
-        offering: true,
-        _count: {
-          select: { memberships: true },
+    const [groups, membership, pendingRequests] = await Promise.all([
+      db.group.findMany({
+        where: { offeringId, status: { not: 'ARCHIVED' } },
+        orderBy: { sequenceNumber: 'asc' },
+        include: {
+          offering: true,
+          _count: {
+            select: { memberships: true, placeholders: true },
+          },
         },
-      },
-    });
+      }),
+      db.groupMembership.findUnique({
+        where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+        select: { groupId: true },
+      }),
+      db.groupChangeRequest.findMany({
+        where: { studentId: scope.userId, status: 'PENDING', group: { offeringId } },
+        select: { groupId: true },
+      }),
+    ]);
 
     // Need to fetch leader names
     const leaderIds = groups.map(g => g.leaderId);
@@ -44,8 +55,13 @@ export async function GET(
         sequenceNumber: g.sequenceNumber,
         leader: leaderName,
         members: g._count.memberships,
+        reservedSeats: g._count.placeholders,
         capacity: g.offering.maxGroupSize,
         status: g.status,
+        isOpen: g.isOpen,
+        isLocked: g.isLocked,
+        isMember: membership?.groupId === g.id,
+        hasPendingRequest: pendingRequests.some(request => request.groupId === g.id),
       };
     });
 

@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+adaptive
 
 ## Users
 
@@ -33,7 +33,7 @@ Talora is a class-representative-led class and course coordination system. Insti
 - New groups receive the next automatic number within their course offering (for example, Group 1, Group 2). Allocate that number atomically when saving so concurrent representatives cannot create the same number. Numbers are never reused, even after a group is removed, so gaps are expected. Removing a group archives it and preserves its roster, requests, and assignment history; it disappears from active group lists. A representative may optionally add a descriptive display name while the generated number remains its stable identity.
 - Institution administrators and class representatives can assign class representatives directly. A class may have multiple active representatives. Representatives' course work is limited to their assigned class and term.
 - Both institution administrators and class representatives can create course offerings. Institution administrators own the recurring curriculum plan; representatives can suggest plan changes. The plan maps course units to a program/class, study year, and semester.
-- Creating an academic year automatically generates offerings for continuing cohorts in their next study year and for the new intake. Plan edits apply to future academic years only; an administrator can edit a specific current offering. Prior offerings and enrollment history are retained.
+- Creating an academic year automatically generates offerings for continuing cohorts in their next study year and for the new intake. A program-duration change applies to new intakes only; each cohort keeps the duration in effect when it entered. Plan edits apply to future academic years only; an administrator can edit a specific current offering. Prior offerings and enrollment history are retained.
 - Talora starts with one institution and should support multiple institutions later. Student and registration numbers are required for roster display/export and unique within an institution. Duplicate claims are handled by an institution administrator without disclosing another student's account details.
 
 ## Capabilities and Constraints
@@ -43,7 +43,7 @@ Talora is a class-representative-led class and course coordination system. Insti
 - A group leader's verified phone number is shown only in the group join/request context to students enrolled in the same offering. Other students' phone numbers are private by default.
 - Course, roster, group, and assignment access is scoped to a student's institution and relevant offering. Personal-email accounts remain limited until school webmail verification.
 - The system supports roster and identifier maintenance, course enrollment, group formation and management, timetables, announcements, assignments/submissions, notifications, and issue coordination. These are class/course coordination functions, not lecture content delivery.
-- The current repository includes web and Flutter clients. This product record uses `web` as the Impeccable platform for the primary product interface; mobile client behavior should remain consistent with the same product rules.
+- The current repository includes a web app and native Flutter clients for iOS and Android. Use `adaptive` as the Impeccable platform: web follows web conventions, while each native client follows its operating system conventions, with consistent product rules across them.
 
 ## Brand Commitments
 

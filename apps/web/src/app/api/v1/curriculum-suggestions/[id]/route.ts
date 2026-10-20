@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const result = await db.$transaction(async tx => {
       const suggestion = await tx.curriculumSuggestion.findFirst({
         where: { id, institutionId: current.actor.institutionId, status: 'PENDING' },
-        include: { program: true, plan: { include: { versions: { orderBy: { version: 'desc' }, take: 1, include: { entries: true } } } } },
+        include: { program: { include: { cohorts: { select: { durationYears: true } } } }, plan: { include: { versions: { orderBy: { version: 'desc' }, take: 1, include: { entries: true } } } } },
       });
       if (!suggestion) return null;
       if (decision === 'ACCEPT') {
@@ -42,7 +42,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         } else if (suggestion.action === 'ADD' && suggestion.courseUnitId) {
           updated.push({ courseUnitId: suggestion.courseUnitId, studyYear: suggestion.studyYear, semesterNumber: suggestion.semesterNumber, minGroupSize: 5, maxGroupSize: 10, enrollmentRequiresApproval: null });
         }
-        const errors = validateCurriculumEntries(updated, suggestion.program.durationYears, [1, 2, 3, 4]);
+        const curriculumDurationYears = Math.max(suggestion.program.durationYears, ...suggestion.program.cohorts.map(cohort => cohort.durationYears));
+        const errors = validateCurriculumEntries(updated, curriculumDurationYears, [1, 2, 3, 4]);
         if (errors.length) throw new Error('CURRICULUM_SUGGESTION_INVALID');
         const latestYear = await tx.academicYear.findFirst({ where: { institutionId: current.actor.institutionId }, orderBy: { startYear: 'desc' }, select: { startYear: true } });
         const effectiveFromYear = latestYear ? latestYear.startYear + 1 : new Date().getUTCFullYear();

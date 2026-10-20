@@ -50,7 +50,6 @@ class _MainLayoutState extends State<MainLayout> {
   final List<Widget> _pages = const [
     HomeScreen(),
     TimetableScreen(),
-    GroupsScreen(),
   ];
 
   final List<String> _titles = const [
@@ -121,19 +120,12 @@ class _MainLayoutState extends State<MainLayout> {
                   iconEnabledColor: Colors.white,
                   dropdownColor: AppTheme.primary,
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                  onChanged: (String? newValue) {
+                  onChanged: (String? newValue) async {
                     if (newValue != null && newValue != _activeOfferingId) {
+                      await ApiClient.setActiveOfferingId(newValue);
+                      if (!mounted) return;
                       setState(() {
                         _activeOfferingId = newValue;
-                      });
-                      ApiClient.setActiveOfferingId(newValue).then((_) {
-                        // Force a reload of the current page by navigating to it again
-                        // Or just let the page rebuild if it listens to something?
-                        // For a simple app, we can just replace the current route
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (context) => const MainLayout()),
-                        );
                       });
                     }
                   },
@@ -156,7 +148,9 @@ class _MainLayoutState extends State<MainLayout> {
           ),
         ],
       ),
-      body: _pages[_currentIndex],
+      body: _currentIndex == 2
+          ? GroupsScreen(key: ValueKey(_activeOfferingId), offeringId: _activeOfferingId)
+          : _pages[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (int index) {

@@ -2,9 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
-type Program = { id: string; code: string; name: string; durationYears: number; acceptsNewIntake: boolean };
+type Program = { id: string; code: string; name: string; durationYears: number; curriculumDurationYears: number; acceptsNewIntake: boolean };
 type CourseUnit = { id: string; code: string; title: string };
-type Plan = { id: string; programId: string; name: string; program: Pick<Program, 'id' | 'code' | 'name' | 'durationYears'>; versions: Array<{ id: string; version: number; effectiveFromYear: number; entries: Array<{ courseUnitId: string; studyYear: number; semesterNumber: number; minGroupSize: number; maxGroupSize: number; courseUnit: CourseUnit }> }> };
+type Plan = { id: string; programId: string; name: string; program: Pick<Program, 'id' | 'code' | 'name' | 'durationYears' | 'curriculumDurationYears'>; versions: Array<{ id: string; version: number; effectiveFromYear: number; entries: Array<{ courseUnitId: string; studyYear: number; semesterNumber: number; minGroupSize: number; maxGroupSize: number; courseUnit: CourseUnit }> }> };
 type TermInput = { semesterNumber: number; name: string; startDate: string; endDate: string };
 type Preview = { rows: Array<{ programCode: string; cohort: string; studyYear: number; courses: number }>; warnings: string[]; classes: number; offerings: number };
 type AcademicYearRecord = { id: string; name: string; startYear: number; endYear: number; isCurrent: boolean; terms: Array<{ id: string; name: string; semesterNumber: number | null }>; generation: { status: string; errorSummary?: string | null; result?: unknown } | null; _count: { classes: number } };
@@ -22,6 +22,7 @@ export default function AcademicPlanningPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [programForm, setProgramForm] = useState({ code: '', name: '', durationYears: 3 });
+  const [programEdits, setProgramEdits] = useState<Record<string, number>>({});
   const [unitForm, setUnitForm] = useState({ code: '', title: '' });
   const [planForm, setPlanForm] = useState({ programId: '', name: '', entries: [{ courseUnitId: '', studyYear: 1, semesterNumber: 1, minGroupSize: 5, maxGroupSize: 10 }] });
   const initialYear = new Date().getUTCFullYear();
@@ -71,6 +72,20 @@ export default function AcademicPlanningPage() {
       await parseResponse(await fetch('/api/v1/admin/programs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(programForm) }));
       setProgramForm({ code: '', name: '', durationYears: 3 }); setNotice('Program added. Add its course units and recurring curriculum next.'); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not add the program.'); }
+    finally { setBusy(false); }
+  };
+
+  const updateProgramDuration = async (event: FormEvent, program: Program) => {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await parseResponse(await fetch(`/api/v1/admin/programs/${program.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ durationYears: programEdits[program.id] ?? program.durationYears }),
+      }));
+      setNotice(`New intakes in ${program.name} will use the updated duration. Existing cohorts retain their original duration.`);
+      await load();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the program duration.'); }
     finally { setBusy(false); }
   };
 
@@ -158,8 +173,14 @@ export default function AcademicPlanningPage() {
 
       <section aria-labelledby="programs-heading" className="ledger-panel" style={{ padding: '1.25rem' }}>
         <h2 id="programs-heading" style={{ marginTop: 0 }}>Programs</h2>
-        <p style={{ color: 'var(--color-text-secondary)' }}>A program defines the study duration and intake cohorts that move through the yearly plan.</p>
-        {programs.length > 0 && <ul style={{ paddingLeft: '1.25rem' }}>{programs.map(program => <li key={program.id}><strong>{program.code}</strong> — {program.name} · {program.durationYears} years{program.acceptsNewIntake ? ' · new intake enabled' : ''}</li>)}</ul>}
+        <p style={{ color: 'var(--color-text-secondary)' }}>Duration changes apply to new intakes. Existing cohorts keep the duration set when they entered, and their later study years remain available in the curriculum plan.</p>
+        {programs.length > 0 && <ul style={{ paddingLeft: '1.25rem' }}>{programs.map(program => <li key={program.id} style={{ marginBottom: '0.9rem' }}>
+          <div><strong>{program.code}</strong> — {program.name} · {program.durationYears} years for new intakes{program.curriculumDurationYears > program.durationYears ? ` · curriculum retains up to ${program.curriculumDurationYears} years for current cohorts` : ''}{program.acceptsNewIntake ? ' · new intake enabled' : ''}</div>
+          <form onSubmit={event => void updateProgramDuration(event, program)} style={{ display: 'flex', alignItems: 'end', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+            <label style={fieldStyle}><span>New intake duration for {program.code}</span><input aria-label={`New intake duration for ${program.name}`} type="number" min={1} max={12} required className="input" value={programEdits[program.id] ?? program.durationYears} onChange={event => setProgramEdits(current => ({ ...current, [program.id]: Number(event.target.value) }))} /></label>
+            <button className="btn-secondary" disabled={busy || (programEdits[program.id] ?? program.durationYears) === program.durationYears}>Update duration</button>
+          </form>
+        </li>)}</ul>}
         <form onSubmit={event => void createProgram(event)} style={{ ...gridStyle, alignItems: 'end', marginTop: '1rem' }}>
           <label style={fieldStyle}><span>Program code</span><input required minLength={2} maxLength={20} className="input" value={programForm.code} onChange={event => setProgramForm(current => ({ ...current, code: event.target.value }))} /></label>
           <label style={fieldStyle}><span>Program name</span><input required minLength={2} maxLength={120} className="input" value={programForm.name} onChange={event => setProgramForm(current => ({ ...current, name: event.target.value }))} /></label>
@@ -195,7 +216,7 @@ export default function AcademicPlanningPage() {
                 <legend className="sr-only">Course placement {index + 1}</legend>
                 <div style={gridStyle}>
                   <label style={fieldStyle}><span>Course unit</span><select required className="input" value={entry.courseUnitId} onChange={event => updateEntry(index, 'courseUnitId', event.target.value)}><option value="">Choose a course</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.code} — {unit.title}</option>)}</select></label>
-                  <label style={fieldStyle}><span>Study year</span><select required className="input" value={entry.studyYear} onChange={event => updateEntry(index, 'studyYear', event.target.value)}>{Array.from({ length: programs.find(program => program.id === planForm.programId)?.durationYears ?? 12 }, (_, year) => <option key={year + 1} value={year + 1}>Year {year + 1}</option>)}</select></label>
+                  <label style={fieldStyle}><span>Study year</span><select required className="input" value={entry.studyYear} onChange={event => updateEntry(index, 'studyYear', event.target.value)}>{Array.from({ length: programs.find(program => program.id === planForm.programId)?.curriculumDurationYears ?? 12 }, (_, year) => <option key={year + 1} value={year + 1}>Year {year + 1}</option>)}</select></label>
                   <label style={fieldStyle}><span>Semester</span><select className="input" value={entry.semesterNumber} onChange={event => updateEntry(index, 'semesterNumber', event.target.value)}>{[1, 2, 3, 4].map(semester => <option key={semester} value={semester}>Semester {semester}</option>)}</select></label>
                   <label style={fieldStyle}><span>Minimum group size</span><input type="number" min={1} max={100} className="input" value={entry.minGroupSize} onChange={event => updateEntry(index, 'minGroupSize', event.target.value)} /></label>
                   <label style={fieldStyle}><span>Maximum group size</span><input type="number" min={1} max={100} className="input" value={entry.maxGroupSize} onChange={event => updateEntry(index, 'maxGroupSize', event.target.value)} /></label>

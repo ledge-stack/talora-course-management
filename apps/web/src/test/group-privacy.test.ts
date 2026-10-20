@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as listMembers } from '../app/api/v1/groups/[id]/members/list/route';
 import { GET as leaderContact } from '../app/api/v1/groups/[id]/contact/route';
+import { GET as listOfferingGroups } from '../app/api/v1/offerings/[id]/groups/route';
 import { db } from '@talora/database';
 import { canManageOffering, canViewOffering, loadCurrentScope } from '@/lib/authorization';
 
 vi.mock('@talora/database', () => ({
   db: {
-    group: { findUnique: vi.fn() },
+    group: { findUnique: vi.fn(), findMany: vi.fn() },
     groupMembership: { findUnique: vi.fn(), findMany: vi.fn() },
+    groupChangeRequest: { findMany: vi.fn() },
     enrollment: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn() },
   },
 }));
 
@@ -34,6 +36,32 @@ beforeEach(() => {
 });
 
 describe('group privacy API', () => {
+  it('returns group join state without exposing student contact details', async () => {
+    vi.mocked(db.group.findMany).mockResolvedValue([
+      {
+        id: 'group-1', name: 'Group 1', sequenceNumber: 1, leaderId: 'leader-1',
+        status: 'FORMING', isOpen: false, isLocked: false,
+        offering: { maxGroupSize: 6 }, _count: { memberships: 2, placeholders: 1 },
+      },
+    ] as never);
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValue(null);
+    vi.mocked(db.groupChangeRequest.findMany).mockResolvedValue([{ groupId: 'group-1' }] as never);
+    vi.mocked(db.user.findMany).mockResolvedValue([{ id: 'leader-1', fullName: 'Group Leader' }] as never);
+
+    const response = await listOfferingGroups(request(), { params: Promise.resolve({ id: 'offering-1' }) });
+    const payload = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(payload.data).toEqual([{
+      id: 'group-1', name: 'Group 1', sequenceNumber: 1, leader: 'Group Leader',
+      members: 2, reservedSeats: 1, capacity: 6, status: 'FORMING', isOpen: false, isLocked: false,
+      isMember: false, hasPendingRequest: true,
+    }]);
+    expect(JSON.stringify(payload)).not.toContain('phoneNumber');
+    expect(JSON.stringify(payload)).not.toContain('studentNumber');
+    expect(JSON.stringify(payload)).not.toContain('registrationNumber');
+  });
+
   it('returns minimal member details to a member of their own group', async () => {
     vi.mocked(db.group.findUnique).mockResolvedValue({
       id: 'group-1', offeringId: 'offering-1', leaderId: 'student-2', offering: { classId: 'class-1' },

@@ -21,10 +21,10 @@ async function preview(institutionId: string, startYear: number, semesters: numb
     if (!version) { warnings.push(`${program.code} has no curriculum version effective for ${startYear}.`); continue; }
     const cohorts = [...program.cohorts];
     if (program.acceptsNewIntake && !cohorts.some(cohort => cohort.intakeYear === startYear)) {
-      cohorts.push({ id: 'new-intake', name: `${program.code} ${startYear} intake`, intakeYear: startYear, programId: program.id, isActive: true, createdAt: new Date() });
+      cohorts.push({ id: 'new-intake', name: `${program.code} ${startYear} intake`, intakeYear: startYear, durationYears: program.durationYears, programId: program.id, isActive: true, createdAt: new Date() });
     }
     for (const cohort of cohorts) {
-      const studyYear = studyYearForCohort(cohort.intakeYear, startYear, program.durationYears);
+      const studyYear = studyYearForCohort(cohort.intakeYear, startYear, cohort.durationYears);
       if (studyYear == null) continue;
       const entries = version.entries.filter(entry => entry.studyYear === studyYear);
       const missingSemesters = Array.from(new Set(entries.map(entry => entry.semesterNumber).filter(semester => !semesters.includes(semester))));

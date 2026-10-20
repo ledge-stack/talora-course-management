@@ -1,0 +1,41 @@
+import { db } from '@talora/database';
+import { getAcademicActor, isInstitutionAdmin, respondAcademicError } from '@/lib/academic-planning';
+import { NextRequest, NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
+
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const current = await getAcademicActor(request);
+    if (!('actor' in current)) return NextResponse.json({ error: current.response.error }, { status: current.response.status });
+    if (!isInstitutionAdmin(current.roles)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const raw: unknown = await request.json();
+    if (!raw || typeof raw !== 'object') return NextResponse.json({ error: 'Invalid program update.' }, { status: 400 });
+    const body = raw as Record<string, unknown>;
+    const hasDuration = Object.prototype.hasOwnProperty.call(body, 'durationYears');
+    const hasIntakeState = Object.prototype.hasOwnProperty.call(body, 'acceptsNewIntake');
+    if ((!hasDuration && !hasIntakeState) ||
+      (hasDuration && (!Number.isInteger(body.durationYears) || Number(body.durationYears) < 1 || Number(body.durationYears) > 12)) ||
+      (hasIntakeState && typeof body.acceptsNewIntake !== 'boolean')) {
+      return NextResponse.json({ error: 'Provide a duration from 1 to 12 years and/or a valid new-intake setting.' }, { status: 400 });
+    }
+    const result = await db.academicProgram.updateMany({
+      where: { id: (await params).id, institutionId: current.actor.institutionId },
+      data: {
+        ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
+        ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
+      },
+    });
+    if (result.count !== 1) return NextResponse.json({ error: 'Program not found.' }, { status: 404 });
+    const program = await db.academicProgram.findFirst({
+      where: { id: (await params).id, institutionId: current.actor.institutionId },
+      include: { cohorts: { select: { durationYears: true } } },
+    });
+    if (!program) return NextResponse.json({ error: 'Program not found.' }, { status: 404 });
+    const { cohorts, ...data } = program;
+    return NextResponse.json({ data: {
+      ...data,
+      curriculumDurationYears: Math.max(program.durationYears, ...cohorts.map(cohort => cohort.durationYears)),
+    } });
+  } catch (error) { return respondAcademicError(error); }
+}

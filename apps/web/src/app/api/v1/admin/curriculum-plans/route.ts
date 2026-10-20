@@ -14,11 +14,20 @@ export async function GET(request: NextRequest) {
       where: { institutionId: current.actor.institutionId },
       orderBy: { program: { code: 'asc' } },
       include: {
-        program: { select: { id: true, code: true, name: true, durationYears: true } },
+        program: { select: { id: true, code: true, name: true, durationYears: true, cohorts: { select: { durationYears: true } } } },
         versions: { orderBy: { version: 'desc' }, take: 5, include: { entries: { include: { courseUnit: { select: { id: true, code: true, title: true } } } } } },
       },
     });
-    return NextResponse.json({ data: plans });
+    return NextResponse.json({ data: plans.map(plan => ({
+      ...plan,
+      program: {
+        id: plan.program.id,
+        code: plan.program.code,
+        name: plan.program.name,
+        durationYears: plan.program.durationYears,
+        curriculumDurationYears: Math.max(plan.program.durationYears, ...plan.program.cohorts.map(cohort => cohort.durationYears)),
+      },
+    })) });
   } catch (error) { return respondAcademicError(error); }
 }
 
@@ -35,8 +44,9 @@ export async function POST(request: NextRequest) {
     if (!programId || name.length < 2 || name.length > 120 || !Array.isArray(body.entries) || body.entries.length > 500) {
       return NextResponse.json({ error: 'Choose a program, plan name, and up to 500 course entries.' }, { status: 400 });
     }
-    const program = await db.academicProgram.findFirst({ where: { id: programId, institutionId: current.actor.institutionId }, select: { id: true, durationYears: true } });
+    const program = await db.academicProgram.findFirst({ where: { id: programId, institutionId: current.actor.institutionId }, select: { id: true, durationYears: true, cohorts: { select: { durationYears: true } } } });
     if (!program) return NextResponse.json({ error: 'Program not found in this institution.' }, { status: 404 });
+    const curriculumDurationYears = Math.max(program.durationYears, ...program.cohorts.map(cohort => cohort.durationYears));
     const entries = body.entries.map((value): CurriculumEntryInput | null => {
       if (!value || typeof value !== 'object') return null;
       const row = value as Record<string, unknown>;
@@ -51,7 +61,7 @@ export async function POST(request: NextRequest) {
     });
     if (entries.some(entry => entry === null)) return NextResponse.json({ error: 'Every row must include a course, study year, and semester.' }, { status: 400 });
     const validEntries = entries as CurriculumEntryInput[];
-    const errors = validateCurriculumEntries(validEntries, program.durationYears, [1, 2, 3, 4]);
+    const errors = validateCurriculumEntries(validEntries, curriculumDurationYears, [1, 2, 3, 4]);
     if (errors.length) return NextResponse.json({ error: 'Fix the curriculum plan before saving.', details: errors }, { status: 400 });
     const unitIds = Array.from(new Set(validEntries.map(entry => entry.courseUnitId)));
     const units = await db.courseUnit.findMany({ where: { id: { in: unitIds }, institutionId: current.actor.institutionId }, select: { id: true } });

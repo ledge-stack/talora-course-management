@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
           academicYear: { select: { startYear: true } },
           cohort: {
             select: {
+              durationYears: true,
               program: {
                 select: {
                   code: true,
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
         name: item.name,
         studyYear: item.studyYear,
         programCode: item.cohort?.program.code ?? '',
-        durationYears: item.cohort?.program.durationYears ?? 1,
+        durationYears: item.cohort?.durationYears ?? item.cohort?.program.durationYears ?? 1,
         placements: currentVersion?.entries.map(entry => ({
           courseUnitId: entry.courseUnitId,
           studyYear: entry.studyYear,
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
     if (!classRecord || !program || !plan) return NextResponse.json({ error: 'This class does not have a curriculum plan to suggest changes to.' }, { status: 404 });
     const currentVersion = selectCurriculumVersion(plan.versions, classRecord.academicYear?.startYear ?? new Date().getUTCFullYear());
     if (!currentVersion) return NextResponse.json({ error: 'No curriculum version applies to this class year.' }, { status: 409 });
-    if (Number(studyYear) > program.durationYears || classRecord.studyYear !== Number(studyYear)) return NextResponse.json({ error: 'Suggestions must apply to the study year of your assigned class.' }, { status: 400 });
+    if (Number(studyYear) > classRecord.cohort!.durationYears || classRecord.studyYear !== Number(studyYear)) return NextResponse.json({ error: 'Suggestions must apply to the study year of your assigned class.' }, { status: 400 });
     const latestEntries = currentVersion.entries;
     const matchingEntries = latestEntries.filter(entry => entry.studyYear === Number(studyYear) && entry.courseUnitId === courseUnitId);
     if ((action === 'REMOVE' && !matchingEntries.some(entry => entry.semesterNumber === Number(semesterNumber))) ||

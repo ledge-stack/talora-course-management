@@ -84,12 +84,12 @@ export async function generateAcademicYear(tx: Prisma.TransactionClient, academi
       const cohort = await tx.cohort.upsert({
         where: { programId_intakeYear: { programId: program.id, intakeYear: academicYear.startYear } },
         update: {},
-        create: { programId: program.id, name: `${program.code} ${academicYear.startYear} intake`, intakeYear: academicYear.startYear },
+        create: { programId: program.id, name: `${program.code} ${academicYear.startYear} intake`, intakeYear: academicYear.startYear, durationYears: program.durationYears },
       });
       if (!cohorts.some(existing => existing.id === cohort.id)) cohorts.push(cohort);
     }
     for (const cohort of cohorts) {
-      const studyYear = studyYearForCohort(cohort.intakeYear, academicYear.startYear, program.durationYears);
+      const studyYear = studyYearForCohort(cohort.intakeYear, academicYear.startYear, cohort.durationYears);
       if (studyYear == null) continue;
       const previous = await tx.classCohort.findFirst({
         where: { cohortId: cohort.id, academicYear: { startYear: academicYear.startYear - 1 } },
