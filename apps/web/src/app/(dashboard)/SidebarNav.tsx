@@ -158,6 +158,8 @@ export default function SidebarNav({
       <nav className="sidebar-nav">
         <NavItem href="/"            icon={<Icon.Dashboard />}   label="Dashboard" />
         {isRepOrAdmin && <NavItem href="/roster"     icon={<Icon.Roster />}     label="Roster" />}
+        {isRepOrAdmin && <NavItem href="/offerings/new" icon={<Icon.Enroll />} label="Create offering" />}
+        {isRepOrAdmin && <NavItem href="/curriculum-suggestions" icon={<Icon.Institution />} label="Curriculum suggestions" />}
         <NavItem href="/timetable"   icon={<Icon.Timetable />}   label="Timetable" />
         <NavItem href="/enroll"      icon={<Icon.Enroll />}      label="Enroll" />
         <NavItem href="/groups"      icon={<Icon.Groups />}      label="Groups" />
@@ -196,6 +198,7 @@ export default function SidebarNav({
             <NavItem href="/admin/users"        icon={<Icon.Shield />}      label="Users & Roles" />
             <NavItem href="/admin/identifier-claims" icon={<Icon.Shield />} label="Identifier review" />
             <NavItem href="/admin/enrollment" icon={<Icon.Shield />} label="Enrollment policy" />
+            <NavItem href="/admin/academic-planning" icon={<Icon.Institution />} label="Academic planning" />
           </>
         )}
       </nav>
