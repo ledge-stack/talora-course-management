@@ -68,6 +68,18 @@ paths:
       summary: Get the current user
       responses:
         '200': { description: Safe user profile }
+  /users/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Update a profile or submit an academic identifier correction
+      description: A conflicting academic identifier correction is queued for institution administrator review and does not reveal the conflicting account.
+      responses:
+        '200': { description: Profile updated }
+        '202': { description: Identifier correction queued for review }
   /me/enrollments:
     post:
       summary: Enroll in an offering within the user's institution
@@ -97,6 +109,24 @@ paths:
       summary: Join an open group or request entry to a closed group
       responses:
         '200': { description: Joined or request sent }
+  /admin/identifier-claims:
+    get:
+      summary: List pending identifier claims for the administrator's institution
+      responses:
+        '200': { description: Institution-scoped pending identifier claims }
+        '403': { description: Institution administrator role required }
+  /admin/identifier-claims/{claimId}:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Approve or reject an identifier claim with an audit reason
+      responses:
+        '200': { description: Claim decision recorded }
+        '403': { description: Institution administrator role required }
+        '409': { description: Claim already reviewed or identifiers still conflict }
   /announcements:
     get:
       summary: List announcements for an accessible offering

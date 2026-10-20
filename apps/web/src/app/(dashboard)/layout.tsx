@@ -20,6 +20,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let unreadCount = 0;
   let userNeedsOnboarding = false;
   let currentUserId = '';
+  let currentPhoneNumber = '';
+  let acceptedTerms = false;
 
   let availableOfferings: any[] = [];
   const activeOfferingId: string | null = (await cookies()).get('active_offering_id')?.value || null;
@@ -32,7 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       const user = await db.user.findUnique({ where: { id: payload.userId } });
       if (user) {
         currentUserId = user.id;
-        userNeedsOnboarding = !user.phoneNumber || !user.acceptedTerms;
+        currentPhoneNumber = user.phoneNumber || '';
+        acceptedTerms = user.acceptedTerms;
+        userNeedsOnboarding = !user.phoneNumber || !user.phoneVerifiedAt || !user.acceptedTerms;
         userName = user.fullName;
         userInitials = user.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
         
@@ -105,7 +109,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (userNeedsOnboarding) {
     return (
       <div className="flex h-screen bg-bg-base overflow-hidden w-full items-center justify-center">
-        <PhoneOnboardingModal userId={currentUserId} />
+        <PhoneOnboardingModal userId={currentUserId} initialPhoneNumber={currentPhoneNumber} termsAlreadyAccepted={acceptedTerms} />
       </div>
     );
   }

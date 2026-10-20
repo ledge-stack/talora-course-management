@@ -48,6 +48,12 @@ enum MaterialSource {
   R2
 }
 
+enum IdentifierClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
@@ -58,6 +64,7 @@ model Institution {
 
   terms  AcademicTerm[]
   users  User[]
+  identifierClaims IdentifierClaim[]
 }
 
 model AcademicTerm {
@@ -157,9 +164,32 @@ model User {
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
+  identifierClaims IdentifierClaim[] @relation("IdentifierClaimant")
+  reviewedIdentifierClaims IdentifierClaim[] @relation("IdentifierClaimReviewer")
 
   @@unique([institutionId, studentNumber])
   @@unique([institutionId, registrationNumber])
+}
+
+model IdentifierClaim {
+  id                 String               @id @default(uuid())
+  institutionId      String
+  claimantId         String
+  studentNumber      String?
+  registrationNumber String?
+  status             IdentifierClaimStatus @default(PENDING)
+  decisionReason     String?
+  decidedAt          DateTime?
+  decidedById        String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  claimant    User        @relation("IdentifierClaimant", fields: [claimantId], references: [id], onDelete: Cascade)
+  decidedBy   User?       @relation("IdentifierClaimReviewer", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status, createdAt])
+  @@index([claimantId, status])
 }
 
 model CourseMaterial {

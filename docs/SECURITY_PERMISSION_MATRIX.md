@@ -12,10 +12,12 @@ Scope checks run on the server using the authenticated user, institution, offeri
 | Create, edit, or archive a group | Create a group only while enrolled and ungrouped; may manage own group settings | Own group settings | Assigned scope | Institution scope | Denied |
 | Read or export full roster | Denied | Denied | Assigned scope | Institution scope | Denied |
 | Import roster or identifiers | Denied | Denied | Assigned scope | Institution scope | Denied |
+| Correct own student or registration number | May update if no institution conflict; a conflict is queued without naming another account | Same as enrolled student | Same as student unless acting as institution admin | Review institution-scoped claims; approve/reject with reason and audit | Denied |
 
 ## Data and lifecycle rules
 
-- A student may enroll with a personal email, but server-side offering access requires the account's school webmail verification timestamp. Phone verification and student-entered identifiers do not satisfy this gate. School webmail domains come from the student's institution record.
+- A student may enroll with a personal email after phone verification, but server-side private offering access requires both a verified phone and the account's school webmail verification timestamp. Student-entered identifiers do not satisfy either gate. School webmail domains come from the student's institution record.
+- Student and registration number claims are institution-scoped. A collision does not disclose the other account to the claimant. The institution administrator reviews the requested values and records a decision reason; audit details contain the claim ID, not the claimed identifier values.
 - Group member responses do not expose student phone numbers or identifiers to classmates. The full roster fields are returned only to a representative with a matching class assignment or an institution administrator.
 - Group leader phone access is a narrow lookup for an enrolled student considering an active group. Group list responses never contain phone numbers.
 - Removal checks that the target membership exists before changing group state. The membership mutation, leader reassignment, group status recalculation, archival of an emptied group, pending-request closure, and audit record run in one serializable transaction.

@@ -2,14 +2,13 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import PhoneInput from 'react-phone-number-input';
-import 'react-phone-number-input/style.css';
 
 export default function ProfileForm({ user }: { user: any }) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   
   const [formData, setFormData] = useState({
     fullName: user.fullName,
@@ -22,6 +21,7 @@ export default function ProfileForm({ user }: { user: any }) {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       const res = await fetch(`/api/v1/users/${user.id}`, {
@@ -40,6 +40,10 @@ export default function ProfileForm({ user }: { user: any }) {
         // If email changed, they've been logged out. Redirect to login.
         router.push('/login');
         return;
+      }
+
+      if (res.status === 202) {
+        setSuccess(data.message || 'Your identifier change was sent to your institution administrator for review.');
       }
 
       setIsEditing(false);
@@ -63,7 +67,8 @@ export default function ProfileForm({ user }: { user: any }) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         </button>
         
-        <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Personal details</div>
+        <h2 style={{ marginTop: 0, marginBottom: '1.25rem' }}>Personal details</h2>
+        {success && <p role="status" aria-live="polite" style={{ padding: '0.75rem', background: 'var(--color-success-bg)', color: 'var(--color-success)', borderRadius: '8px' }}>{success}</p>}
         
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div>
@@ -93,7 +98,7 @@ export default function ProfileForm({ user }: { user: any }) {
 
   return (
     <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-      <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Edit profile</div>
+      <h2 style={{ marginTop: 0, marginBottom: '1.25rem' }}>Edit profile</h2>
       
       {error && (
         <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1rem' }}>
@@ -119,36 +124,29 @@ export default function ProfileForm({ user }: { user: any }) {
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>
-          <input 
+          <input
             type="text" 
             className="input" 
             value={formData.studentNumber}
-            readOnly
+            onChange={e => setFormData({...formData, studentNumber: e.target.value})}
+            required
           />
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Registration number</label>
-          <input 
+          <input
             type="text" 
             className="input" 
             value={formData.registrationNumber}
-            readOnly
+            onChange={e => setFormData({...formData, registrationNumber: e.target.value.toUpperCase()})}
+            required
           />
         </div>
-        <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>To correct a student or registration number, contact a platform administrator.</p>
+        <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', margin: 0 }}>If a number is already in use, your change will be sent to an institution administrator for review. School email verification confirms mailbox access only.</p>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Phone number</label>
-          <PhoneInput
-            international
-            defaultCountry="UG"
-            className="input phone-input"
-            value={formData.phoneNumber}
-            onChange={(value) => setFormData({...formData, phoneNumber: value || ''})}
-            style={{ 
-              '--PhoneInputCountryFlag-height': '16px',
-              '--PhoneInput-color--focus': 'var(--color-primary)'
-            } as any}
-          />
+          <span style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Phone number</span>
+          <p className="reg-number" style={{ margin: 0 }}>{formData.phoneNumber || 'Not set'}</p>
+          <small style={{ color: 'var(--color-text-secondary)' }}>Phone numbers are verified separately and required for student accounts.</small>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
           <button type="button" onClick={() => setIsEditing(false)} className="btn-secondary">Cancel</button>

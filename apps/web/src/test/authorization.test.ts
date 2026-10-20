@@ -64,9 +64,18 @@ describe('private offering access', () => {
   it('allows an enrolled student after school webmail verification', async () => {
     vi.mocked(db.user.findUnique)
       .mockResolvedValueOnce({ institutionId: 'institution' } as never)
-      .mockResolvedValueOnce({ institutionId: 'institution', schoolEmailVerifiedAt: new Date() } as never);
+      .mockResolvedValueOnce({ institutionId: 'institution', schoolEmailVerifiedAt: new Date(), phoneVerifiedAt: new Date() } as never);
 
     await expect(canViewOffering(studentScope, 'offering')).resolves.toBe(true);
     expect(db.enrollment.findUnique).toHaveBeenCalled();
+  });
+
+  it('requires a verified phone number before revealing private offering data', async () => {
+    vi.mocked(db.user.findUnique)
+      .mockResolvedValueOnce({ institutionId: 'institution' } as never)
+      .mockResolvedValueOnce({ institutionId: 'institution', schoolEmailVerifiedAt: new Date(), phoneVerifiedAt: null } as never);
+
+    await expect(canViewOffering(studentScope, 'offering')).resolves.toBe(false);
+    expect(db.enrollment.findUnique).not.toHaveBeenCalled();
   });
 });
