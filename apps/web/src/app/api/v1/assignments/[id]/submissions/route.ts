@@ -1,4 +1,4 @@
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -15,6 +15,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const assignment = await db.assignment.findUnique({ where: { id: (await params).id } });
     if (!assignment) {
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
+    }
+
+    if (!(await canViewOffering(scope, assignment.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     if (assignment.dueDate && new Date() > new Date(assignment.dueDate)) {
@@ -38,10 +42,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
 
     const body = await req.json();
-    const { fileUrl } = body;
-
-    if (!fileUrl) {
-      return NextResponse.json({ error: 'Submission URL is required' }, { status: 400 });
+    const fileUrl = typeof body?.fileUrl === 'string' ? body.fileUrl.trim() : '';
+    if (fileUrl.length > 2048) {
+      return NextResponse.json({ error: 'Submission link is too long.' }, { status: 400 });
+    }
+    let parsedFileUrl: URL;
+    try {
+      parsedFileUrl = new URL(fileUrl);
+    } catch {
+      return NextResponse.json({ error: 'Provide a valid HTTPS submission link.' }, { status: 400 });
+    }
+    if (parsedFileUrl.protocol !== 'https:' || !parsedFileUrl.hostname || parsedFileUrl.username || parsedFileUrl.password) {
+      return NextResponse.json({ error: 'Provide a valid HTTPS submission link without embedded credentials.' }, { status: 400 });
     }
 
     // Atomic upsert on the (assignmentId, groupId) unique constraint — avoids the

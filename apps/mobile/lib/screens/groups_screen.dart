@@ -60,13 +60,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
           .toSet();
       setState(() {
         _groups = data.cast<Map<String, dynamic>>();
-        _leaderPhones.removeWhere((groupId, _) => memberGroupIds.contains(groupId));
+        _leaderPhones
+            .removeWhere((groupId, _) => memberGroupIds.contains(groupId));
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'We couldn’t load groups. Check your connection and try again.';
+        _error =
+            'We couldn’t load groups. Check your connection and try again.';
         _loading = false;
       });
     }
@@ -97,7 +99,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
     try {
       final response = await ApiClient.post('/groups/${group['id']}/join', {});
       await _loadGroups();
-      _showMessage(response['message'] as String? ?? 'Your group request was sent.');
+      _showMessage(
+          response['message'] as String? ?? 'Your group request was sent.');
     } on ApiException catch (error) {
       await _loadGroups();
       _showMessage(error.statusCode == 409
@@ -120,7 +123,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
         _showMessage('The group leader has not verified a phone number yet.');
       }
     } catch (_) {
-      _showMessage('Leader contact is unavailable right now. Please try again.');
+      _showMessage(
+          'Leader contact is unavailable right now. Please try again.');
     }
   }
 
@@ -148,28 +152,46 @@ class _GroupsScreenState extends State<GroupsScreen> {
     return RefreshIndicator(
       onRefresh: _loadGroups,
       child: _loading
-          ? ListView(children: const [SizedBox(height: 220), Center(child: CircularProgressIndicator())])
+          ? ListView(children: const [
+              SizedBox(height: 220),
+              Center(child: CircularProgressIndicator())
+            ])
           : _error != null
               ? ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
                     const SizedBox(height: 90),
-                    const Icon(Icons.cloud_off_outlined, size: 40, color: AppTheme.textSecondary),
+                    const Icon(Icons.cloud_off_outlined,
+                        size: 40, color: AppTheme.textSecondary),
                     const SizedBox(height: 12),
-                    Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.textSecondary)),
+                    Text(_error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppTheme.textSecondary)),
                     const SizedBox(height: 16),
-                    Center(child: OutlinedButton.icon(onPressed: _loadGroups, icon: const Icon(Icons.refresh), label: const Text('Try again'))),
+                    Center(
+                        child: OutlinedButton.icon(
+                            onPressed: _loadGroups,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'))),
                   ],
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
                   children: [
-                    const Text('Find your group', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                    const Text('Find your group',
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary)),
                     const SizedBox(height: 6),
-                    const Text('Find a group for this course, or start one and invite classmates.', style: TextStyle(color: AppTheme.textSecondary, height: 1.4)),
+                    const Text(
+                        'Find a group for this course, or start one and invite classmates.',
+                        style: TextStyle(
+                            color: AppTheme.textSecondary, height: 1.4)),
                     const SizedBox(height: 18),
                     if (_groups.any((group) => group['isMember'] == true))
-                      _myGroupBanner(_groups.firstWhere((group) => group['isMember'] == true)),
+                      _myGroupBanner(_groups
+                          .firstWhere((group) => group['isMember'] == true)),
                     if (!_groups.any((group) => group['isMember'] == true)) ...[
                       FilledButton.icon(
                         onPressed: _working ? null : _createGroup,
@@ -177,13 +199,21 @@ class _GroupsScreenState extends State<GroupsScreen> {
                         label: const Text('Create a group'),
                       ),
                       const SizedBox(height: 8),
-                      const Text('Talora assigns the next available group number automatically.', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      const Text(
+                          'Talora assigns the next available group number automatically.',
+                          style: TextStyle(
+                              fontSize: 12, color: AppTheme.textSecondary)),
                     ],
                     const SizedBox(height: 20),
                     if (_groups.isEmpty)
                       _emptyGroups()
                     else ...[
-                      Text('${_groups.length} ${_groups.length == 1 ? 'group' : 'groups'}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                      Text(
+                          '${_groups.length} ${_groups.length == 1 ? 'group' : 'groups'}',
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary)),
                       const SizedBox(height: 10),
                       ..._groups.map(_groupCard),
                     ],
@@ -198,21 +228,30 @@ class _GroupsScreenState extends State<GroupsScreen> {
           SizedBox(height: 90),
           Icon(Icons.school_outlined, size: 42, color: AppTheme.textSecondary),
           SizedBox(height: 14),
-          Text('No course selected', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('No course selected',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           SizedBox(height: 8),
-          Text('Enroll in a course offering to view its groups.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.textSecondary)),
+          Text(
+              'Open Courses to find and enroll in a course offering before viewing groups.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textSecondary)),
         ],
       );
 
-  Widget _emptyGroups() => Card(
+  Widget _emptyGroups() => const Card(
         child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(children: const [
-            Icon(Icons.groups_outlined, size: 36, color: AppTheme.textSecondary),
+          padding: EdgeInsets.all(22),
+          child: Column(children: [
+            Icon(Icons.groups_outlined,
+                size: 36, color: AppTheme.textSecondary),
             SizedBox(height: 10),
-            Text('No groups yet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Text('No groups yet',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             SizedBox(height: 5),
-            Text('Start one for your classmates, or check back later.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.textSecondary)),
+            Text('Start one for your classmates, or check back later.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.textSecondary)),
           ]),
         ),
       );
@@ -225,18 +264,39 @@ class _GroupsScreenState extends State<GroupsScreen> {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: const [Icon(Icons.verified_outlined, color: AppTheme.primaryColor), SizedBox(width: 8), Text('You’re in this group', style: TextStyle(fontWeight: FontWeight.w700))]),
+          const Row(children: [
+            Icon(Icons.verified_outlined, color: AppTheme.primaryColor),
+            SizedBox(width: 8),
+            Text('You’re in this group',
+                style: TextStyle(fontWeight: FontWeight.w700))
+          ]),
           const SizedBox(height: 6),
-          Text('${group['name']} · ${group['members']} members', style: const TextStyle(color: AppTheme.textSecondary)),
+          Text('${group['name']} · ${group['members']} members',
+              style: const TextStyle(color: AppTheme.textSecondary)),
           TextButton.icon(
-            onPressed: members == null ? () => _loadMembers(groupId) : () => setState(() => _members.remove(groupId)),
-            icon: Icon(members == null ? Icons.people_outline : Icons.expand_less),
-            label: Text(members == null ? 'View my group members' : 'Hide members'),
+            onPressed: members == null
+                ? () => _loadMembers(groupId)
+                : () => setState(() => _members.remove(groupId)),
+            icon: Icon(
+                members == null ? Icons.people_outline : Icons.expand_less),
+            label: Text(
+                members == null ? 'View my group members' : 'Hide members'),
           ),
-          if (members != null) ...members.map((member) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(children: [Icon(member['isLeader'] == true ? Icons.star_outline : Icons.person_outline, size: 18, color: AppTheme.textSecondary), const SizedBox(width: 8), Text('${member['fullName']}${member['isLeader'] == true ? ' · leader' : ''}')]),
-              )),
+          if (members != null)
+            ...members.map((member) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Icon(
+                        member['isLeader'] == true
+                            ? Icons.star_outline
+                            : Icons.person_outline,
+                        size: 18,
+                        color: AppTheme.textSecondary),
+                    const SizedBox(width: 8),
+                    Text(
+                        '${member['fullName']}${member['isLeader'] == true ? ' · leader' : ''}')
+                  ]),
+                )),
         ]),
       ),
     );
@@ -250,7 +310,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final reservedSeats = group['reservedSeats'] as num? ?? 0;
     final capacity = group['capacity'] as num? ?? 0;
     final full = memberCount + reservedSeats >= capacity;
-    final openPlaces = (capacity - memberCount - reservedSeats).clamp(0, capacity);
+    final openPlaces =
+        (capacity - memberCount - reservedSeats).clamp(0, capacity);
     final closed = group['isOpen'] != true;
     final locked = group['isLocked'] == true;
     return Card(
@@ -259,39 +320,74 @@ class _GroupsScreenState extends State<GroupsScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(group['name'] as String? ?? 'Course group', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text('Led by ${group['leader'] ?? 'classmate'}', style: const TextStyle(color: AppTheme.textSecondary)),
-            ])),
-            _statusChip(joined ? 'Your group' : pending ? 'Request pending' : full ? 'Full' : closed ? 'Approval needed' : 'Open'),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(group['name'] as String? ?? 'Course group',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('Led by ${group['leader'] ?? 'classmate'}',
+                      style: const TextStyle(color: AppTheme.textSecondary)),
+                ])),
+            _statusChip(joined
+                ? 'Your group'
+                : pending
+                    ? 'Request pending'
+                    : full
+                        ? 'Full'
+                        : closed
+                            ? 'Approval needed'
+                            : 'Open'),
           ]),
           const SizedBox(height: 12),
-          Row(children: [const Icon(Icons.people_outline, size: 18, color: AppTheme.textSecondary), const SizedBox(width: 6), Expanded(child: Text(reservedSeats > 0 ? '$memberCount members · $reservedSeats reserved · $openPlaces places open' : '$memberCount of $capacity members', style: const TextStyle(color: AppTheme.textSecondary)))]),
+          Row(children: [
+            const Icon(Icons.people_outline,
+                size: 18, color: AppTheme.textSecondary),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text(
+                    reservedSeats > 0
+                        ? '$memberCount members · $reservedSeats reserved · $openPlaces places open'
+                        : '$memberCount of $capacity members',
+                    style: const TextStyle(color: AppTheme.textSecondary)))
+          ]),
           if (!joined && !pending && !full && !locked) ...[
             const SizedBox(height: 14),
             FilledButton(
               onPressed: _working ? null : () => _joinGroup(group),
               child: Text(closed ? 'Request to join' : 'Join group'),
             ),
-            if (closed) Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('This group requires the leader’s approval. You can view their verified number before requesting.', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-            ),
+            if (closed)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                    'This group requires the leader’s approval. You can view their verified number before requesting.',
+                    style:
+                        TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+              ),
           ],
-          if (!joined && closed && !locked && !full && (pending || _leaderPhones.containsKey(id))) ...[
+          if (!joined &&
+              closed &&
+              !locked &&
+              !full &&
+              (pending || _leaderPhones.containsKey(id))) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _showLeaderContact(id),
               icon: const Icon(Icons.phone_outlined, size: 18),
-              label: Text(pending ? 'Contact group leader' : 'View leader number'),
+              label:
+                  Text(pending ? 'Contact group leader' : 'View leader number'),
             ),
           ] else if (!joined && closed && !locked && !full && !pending) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _showLeaderContact(id),
               icon: const Icon(Icons.phone_outlined, size: 18),
-              label: Text(_leaderPhones.containsKey(id) ? 'Refresh leader number' : 'View leader number'),
+              label: Text(_leaderPhones.containsKey(id)
+                  ? 'Refresh leader number'
+                  : 'View leader number'),
             ),
           ],
           if (_leaderPhones.containsKey(id)) ...[
@@ -299,13 +395,21 @@ class _GroupsScreenState extends State<GroupsScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppTheme.backgroundBase, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                  color: AppTheme.backgroundBase,
+                  borderRadius: BorderRadius.circular(10)),
               child: Row(children: [
-                const Icon(Icons.phone, size: 18, color: AppTheme.textSecondary),
+                const Icon(Icons.phone,
+                    size: 18, color: AppTheme.textSecondary),
                 const SizedBox(width: 8),
-                Expanded(child: _leaderPhones[id] == null
-                    ? const Text('Leader has not verified a phone number.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13))
-                    : SelectableText(_leaderPhones[id]!, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(
+                    child: _leaderPhones[id] == null
+                        ? const Text('Leader has not verified a phone number.',
+                            style: TextStyle(
+                                color: AppTheme.textSecondary, fontSize: 13))
+                        : SelectableText(_leaderPhones[id]!,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600))),
               ]),
             ),
           ],
@@ -316,7 +420,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   Widget _statusChip(String label) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: .14), borderRadius: BorderRadius.circular(20)),
-        child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.primaryColor)),
+        decoration: BoxDecoration(
+            color: AppTheme.primaryColor.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(20)),
+        child: Text(label,
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.primaryColor)),
       );
 }

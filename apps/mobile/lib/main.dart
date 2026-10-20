@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 import 'package:talora_mobile/services/api_client.dart';
+import 'package:talora_mobile/services/firebase_setup.dart';
 import 'package:talora_mobile/screens/main_layout.dart';
 import 'package:talora_mobile/screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await FirebaseSetup.initialize();
   runApp(const TaloraMobileApp());
 }
 
@@ -36,7 +36,7 @@ class TaloraMobileApp extends StatelessWidget {
               ),
             );
           }
-          
+
           if (snapshot.hasData && snapshot.data != null) {
             return const MainLayout();
           } else {
@@ -47,4 +47,3 @@ class TaloraMobileApp extends StatelessWidget {
     );
   }
 }
-

@@ -21,6 +21,7 @@ class ApiClient {
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
+  static Future<void> Function()? onSessionExpired;
 
   static Uri get _baseUri {
     final value = _configuredBaseUrl.trim();
@@ -74,6 +75,11 @@ class ApiClient {
     await prefs.setString('active_offering_id', offeringId);
   }
 
+  static Future<void> clearActiveOfferingId() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('active_offering_id');
+  }
+
   static Future<Map<String, String>> _getHeaders() async {
     final token = await getToken();
     return {
@@ -101,9 +107,8 @@ class ApiClient {
     final basePath = base.path.endsWith('/') ? base.path : '${base.path}/';
     var uri = base.replace(path: '$basePath$suffix');
 
-    final activeOfferingId = endpoint.startsWith('/auth/')
-        ? null
-        : await getActiveOfferingId();
+    final activeOfferingId =
+        endpoint.startsWith('/auth/') ? null : await getActiveOfferingId();
     final query = Map<String, String>.from(uri.queryParameters);
     if (activeOfferingId != null &&
         activeOfferingId.isNotEmpty &&
@@ -117,6 +122,7 @@ class ApiClient {
   static Future<dynamic> _decodeResponse(http.Response response) async {
     if (response.statusCode == 401) {
       await clearToken();
+      await onSessionExpired?.call();
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       // Do not include server response bodies in exceptions: they can contain
@@ -134,9 +140,36 @@ class ApiClient {
     return _decodeResponse(response);
   }
 
-  static Future<dynamic> post(String endpoint, Map<String, dynamic> body) async {
+  static Future<dynamic> post(
+      String endpoint, Map<String, dynamic> body) async {
     final response = await http
         .post(
+          await _buildUri(endpoint),
+          headers: await _getHeaders(),
+          body: json.encode(body),
+        )
+        .timeout(_requestTimeout);
+    return _decodeResponse(response);
+  }
+
+  static Future<dynamic> patch(
+      String endpoint, Map<String, dynamic> body) async {
+    final response = await http
+        .patch(
+          await _buildUri(endpoint),
+          headers: await _getHeaders(),
+          body: json.encode(body),
+        )
+        .timeout(_requestTimeout);
+    return _decodeResponse(response);
+  }
+
+  static Future<dynamic> delete(
+    String endpoint, {
+    Map<String, dynamic> body = const {},
+  }) async {
+    final response = await http
+        .delete(
           await _buildUri(endpoint),
           headers: await _getHeaders(),
           body: json.encode(body),

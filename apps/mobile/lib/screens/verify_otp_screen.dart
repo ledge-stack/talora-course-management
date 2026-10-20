@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 import 'package:talora_mobile/services/api_client.dart';
+import 'package:talora_mobile/screens/main_layout.dart';
 import 'package:talora_mobile/widgets/otp_input.dart';
 
 class VerifyOtpScreen extends StatefulWidget {
@@ -9,7 +10,7 @@ class VerifyOtpScreen extends StatefulWidget {
   final bool isPasswordReset;
 
   const VerifyOtpScreen({
-    super.key, 
+    super.key,
     required this.email,
     this.isPasswordReset = false,
   });
@@ -22,7 +23,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   bool _isLoading = false;
   String? _error;
   bool _hasError = false;
-  
+
   // Resend timer state
   int _countdown = 60;
   Timer? _timer;
@@ -45,7 +46,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
       _countdown = 60;
       _canResend = false;
     });
-    
+
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_countdown > 0) {
@@ -75,19 +76,20 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
         throw Exception("Use ResetOtpScreen for password reset");
       }
 
-      await ApiClient.verifyRegistration({
+      final response = await ApiClient.verifyRegistration({
         'email': widget.email,
         'otp': code,
       });
 
-      if (!mounted) return;
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email verified successfully! Please sign in.')),
-      );
-      
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      if (response is Map && response['token'] is String) {
+        await ApiClient.setToken(response['token'] as String);
+      }
 
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MainLayout()),
+        (_) => false,
+      );
     } catch (e) {
       setState(() {
         _error = 'Invalid or expired code.';
@@ -113,13 +115,14 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
 
     try {
       // Assuming there's a resend endpoint. If not, fallback gracefully.
-      await ApiClient.post('/auth/resend-verification', {'email': widget.email});
-      
+      await ApiClient.post(
+          '/auth/resend-verification', {'email': widget.email});
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Verification code resent!')),
       );
-      
+
       _startResendTimer();
     } catch (e) {
       setState(() {
@@ -149,12 +152,14 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                 shape: BoxShape.circle,
                 color: AppTheme.primaryColor.withValues(alpha: 0.15),
                 boxShadow: [
-                  BoxShadow(color: AppTheme.primaryColor.withValues(alpha: 0.15), blurRadius: 100, spreadRadius: 50),
+                  BoxShadow(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                      blurRadius: 100,
+                      spreadRadius: 50),
                 ],
               ),
             ),
           ),
-          
           SafeArea(
             child: Column(
               children: [
@@ -168,7 +173,8 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24.0, vertical: 8.0),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -176,7 +182,8 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             width: 64,
                             height: 64,
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                              color:
+                                  AppTheme.primaryColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: const Icon(
@@ -186,7 +193,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          
+
                           const Text(
                             'Verify Your Email',
                             style: TextStyle(
@@ -225,13 +232,14 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                               }
                             },
                           ),
-                          
+
                           const SizedBox(height: 24),
-                          
+
                           if (_error != null) ...[
                             Text(
                               _error!,
-                              style: const TextStyle(color: AppTheme.danger, fontSize: 14),
+                              style: const TextStyle(
+                                  color: AppTheme.danger, fontSize: 14),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),
@@ -240,16 +248,20 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           if (_isLoading)
                             const CircularProgressIndicator()
                           else
-                            const SizedBox(height: 36), // placeholder for height
+                            const SizedBox(
+                                height: 36), // placeholder for height
 
                           const SizedBox(height: 24),
-                          
+
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                _canResend ? 'Didn\'t receive the code? ' : 'Resend code in $_countdown s',
-                                style: const TextStyle(color: AppTheme.textSecondary),
+                                _canResend
+                                    ? 'Didn\'t receive the code? '
+                                    : 'Resend code in $_countdown s',
+                                style: const TextStyle(
+                                    color: AppTheme.textSecondary),
                               ),
                               if (_canResend)
                                 TextButton(
