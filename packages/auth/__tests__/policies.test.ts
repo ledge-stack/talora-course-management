@@ -1,6 +1,21 @@
 import { isPlatformAdmin, canManageClass, canManageGroup, canViewOffering, UserScope } from '../src/index';
+import { parseBearerToken } from '../src/http';
 
 jest.mock('../src/jwt', () => ({}));
+
+describe('parseBearerToken', () => {
+  it('extracts one well-formed bearer JWT', () => {
+    expect(parseBearerToken('Bearer header.payload.signature')).toBe('header.payload.signature');
+    expect(parseBearerToken('bearer header.payload.signature')).toBe('header.payload.signature');
+  });
+
+  it('rejects missing, malformed, and ambiguous credentials', () => {
+    expect(parseBearerToken(null)).toBeNull();
+    expect(parseBearerToken('Basic header.payload.signature')).toBeNull();
+    expect(parseBearerToken('Bearer header.payload.signature extra')).toBeNull();
+    expect(parseBearerToken('Bearer token')).toBeNull();
+  });
+});
 
 describe('Authorization Policies', () => {
   const platformAdmin: UserScope = {

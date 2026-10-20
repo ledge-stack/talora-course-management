@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:talora_mobile/screens/home_screen.dart';
 import 'package:talora_mobile/screens/timetable_screen.dart';
 import 'package:talora_mobile/screens/groups_screen.dart';
@@ -80,12 +81,27 @@ class _MainLayoutState extends State<MainLayout> {
     );
 
     if (confirm == true) {
-      await ApiClient.clearToken();
+      var serverSessionRevoked = false;
+      try {
+        serverSessionRevoked = await ApiClient.logout();
+      } catch (_) {
+        // Local credentials are still cleared; the feedback below tells the
+        // student the server could not confirm remote revocation.
+        await ApiClient.clearToken();
+      }
+      await FirebaseAuth.instance.signOut();
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
+      if (!serverSessionRevoked) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Signed out on this device. Server revocation could not be confirmed; the session expires automatically.'),
+          ),
+        );
+      }
     }
   }
 

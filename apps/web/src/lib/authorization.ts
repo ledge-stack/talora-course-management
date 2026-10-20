@@ -10,16 +10,34 @@ export async function loadCurrentScope(scopeHeader: string): Promise<UserScope> 
   if (!claimed.userId || typeof claimed.userId !== 'string') throw new UnauthorizedError('Invalid session');
   const user = await db.user.findUnique({ where: { id: claimed.userId }, include: { roles: true } });
   if (!user?.isActive || user.sessionVersion !== (claimed.sessionVersion ?? 0)) throw new UnauthorizedError('Inactive or expired session');
+  if (claimed.mobileSessionId) {
+    const mobileSession = await db.mobileSession.findUnique({
+      where: { id: claimed.mobileSessionId },
+      select: { userId: true, sessionVersion: true, expiresAt: true, revokedAt: true },
+    });
+    if (!mobileSession ||
+        mobileSession.userId !== user.id ||
+        mobileSession.sessionVersion !== user.sessionVersion ||
+        mobileSession.revokedAt ||
+        mobileSession.expiresAt <= new Date()) {
+      throw new UnauthorizedError('Mobile session is revoked or expired');
+    }
+  }
   return {
     userId: user.id,
     sessionVersion: user.sessionVersion,
+    ...(claimed.mobileSessionId ? { mobileSessionId: claimed.mobileSessionId } : {}),
     roles: user.roles.map(r => ({ role: r.role as Role, classId: r.classId ?? undefined })),
   };
 }
 
 export async function scopeFromToken(token: string): Promise<UserScope> {
   const verified = await verifyJwt(token);
-  return loadCurrentScope(JSON.stringify({ userId: verified.userId, sessionVersion: verified.sessionVersion }));
+  return loadCurrentScope(JSON.stringify({
+    userId: verified.userId,
+    sessionVersion: verified.sessionVersion,
+    mobileSessionId: verified.mobileSessionId,
+  }));
 }
 
 export async function canManageOffering(scope: UserScope, offeringId: string): Promise<boolean> {

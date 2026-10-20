@@ -33,10 +33,14 @@ service-account keys, or production student data in build arguments or source.
 - Student registration collects both required roster identifiers, phone, account
   email, and an optional school webmail address. School mailbox access is a
   separate verification from the student-provided identifiers.
-- The current server middleware authenticates protected API routes with browser
-  cookies and does not yet accept the mobile client's bearer token. The mobile
-  authenticated flows therefore remain blocked until the dedicated mobile
-  session contract is implemented and tested. Do not use this prototype with
-  real student data.
+- Mobile login uses a 12-hour, server-revocable session and logout revokes that
+  device session. Password changes and account role/security changes also
+  invalidate existing session versions.
+- Authenticated API support now accepts bearer tokens only when requests identify
+  the Flutter client with `X-Talora-Client: mobile`; the web app keeps using its
+  existing cookie session.
+- Flutter analysis, widget/integration tests, platform Firebase configuration,
+  and end-to-end feature parity have not yet been validated. Do not use this
+  prototype with real student data.
 - Other mobile screens still contain demo data and placeholder actions. Treat
   them as unfinished, not as working student features.

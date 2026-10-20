@@ -79,8 +79,20 @@ class ApiClient {
     return {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
+      'X-Talora-Client': 'mobile',
       if (token != null) 'Authorization': 'Bearer $token',
     };
+  }
+
+  static Future<bool> logout() async {
+    var revoked = false;
+    try {
+      await post('/auth/logout', {});
+      revoked = true;
+    } finally {
+      await clearToken();
+    }
+    return revoked;
   }
 
   static Future<Uri> _buildUri(String endpoint) async {

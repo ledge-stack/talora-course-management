@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { parseBearerToken } from '@talora/auth/src/http';
 import { verifyJwt } from '@talora/auth/src/jwt';
 
 export async function middleware(request: NextRequest) {
@@ -10,7 +11,11 @@ export async function middleware(request: NextRequest) {
     '/api/v1/auth/verify', '/api/v1/auth/resend-verification', '/api/v1/auth/forgot-password',
     '/api/v1/auth/reset-password']);
   if (pathname.startsWith('/api/v1') && !publicApi.has(pathname)) {
-    const token = request.cookies.get('talora_token')?.value;
+    const authorization = request.headers.get('authorization');
+    const isMobileClient = request.headers.get('x-talora-client') === 'mobile';
+    const token = isMobileClient && authorization !== null
+      ? parseBearerToken(authorization)
+      : request.cookies.get('talora_token')?.value;
 
     if (!token) {
       return NextResponse.json(
@@ -34,8 +39,8 @@ export async function middleware(request: NextRequest) {
           headers: requestHeaders,
         },
       });
-    } catch (error) {
-      console.error('JWT verification failed in middleware:', error);
+    } catch {
+      // Never log bearer or cookie credentials or token verification details.
       return NextResponse.json(
         { code: 'UNAUTHORIZED', message: 'Invalid or expired token' },
         { status: 401 }

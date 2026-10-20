@@ -388,9 +388,24 @@ model User {
   curriculumSuggestions CurriculumSuggestion[] @relation("CurriculumSuggestionAuthor")
   reviewedCurriculumSuggestions CurriculumSuggestion[] @relation("CurriculumSuggestionReviewer")
   academicYearGenerations AcademicYearGeneration[]
+  mobileSessions MobileSession[]
 
   @@unique([institutionId, studentNumber])
   @@unique([institutionId, registrationNumber])
+}
+
+model MobileSession {
+  id              String   @id @default(uuid())
+  userId          String
+  sessionVersion  Int
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }
 
 model IdentifierClaim {
