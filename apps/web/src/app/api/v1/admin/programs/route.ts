@@ -12,9 +12,12 @@ export async function GET(request: NextRequest) {
     const programs = await db.academicProgram.findMany({
       where: { institutionId: current.actor.institutionId },
       orderBy: { code: 'asc' },
-      include: { _count: { select: { cohorts: true, plans: true } } },
+      include: { cohorts: { select: { durationYears: true } }, _count: { select: { cohorts: true, plans: true } } },
     });
-    return NextResponse.json({ data: programs });
+    return NextResponse.json({ data: programs.map(({ cohorts, ...program }) => ({
+      ...program,
+      curriculumDurationYears: Math.max(program.durationYears, ...cohorts.map(cohort => cohort.durationYears)),
+    })) });
   } catch (error) { return respondAcademicError(error); }
 }
 

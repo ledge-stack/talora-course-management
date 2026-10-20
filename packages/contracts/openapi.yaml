@@ -2,24 +2,35 @@ openapi: 3.0.3
 info:
   title: Talora API
   version: 1.1.0
-  description: Web and server-side API contract; routes require a Talora session cookie unless marked public.
+  description: "Protected routes accept a Talora session cookie for web or a short-lived bearer token with X-Talora-Client: mobile for Flutter clients. Public auth routes are marked separately."
 servers:
   - url: /api/v1
 security:
   - cookieAuth: []
+  - bearerAuth: []
 components:
   securitySchemes:
     cookieAuth:
       type: apiKey
       in: cookie
       name: talora_token
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
 paths:
   /auth/login:
     post:
       security: []
       summary: Log in using email and password
+      description: "Send X-Talora-Client: mobile to receive a 12-hour revocable mobile session token without setting a browser cookie. Browser login keeps its existing cookie behavior."
+      parameters:
+        - name: X-Talora-Client
+          in: header
+          required: false
+          schema: { type: string, enum: [mobile] }
       responses:
-        '200': { description: Sets the HttpOnly session cookie }
+        '200': { description: Sets the HttpOnly session cookie for web, or returns the mobile bearer token for Flutter }
   /auth/register:
     post:
       security: []
@@ -63,6 +74,11 @@ paths:
       summary: Change the current user's password
       responses:
         '200': { description: Password changed and prior sessions invalidated }
+  /auth/logout:
+    post:
+      summary: Revoke the current mobile session or clear the web session cookie
+      responses:
+        '200': { description: Current mobile session revoked or web cookie cleared }
   /me:
     get:
       summary: Get the current user

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:talora_mobile/screens/home_screen.dart';
 import 'package:talora_mobile/screens/timetable_screen.dart';
 import 'package:talora_mobile/screens/groups_screen.dart';
 import 'package:talora_mobile/screens/login_screen.dart';
+import 'package:talora_mobile/screens/offerings_screen.dart';
+import 'package:talora_mobile/screens/coursework_screen.dart';
+import 'package:talora_mobile/screens/school_email_verification_screen.dart';
 import 'package:talora_mobile/services/api_client.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 
@@ -15,48 +19,90 @@ class MainLayout extends StatefulWidget {
 
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
+  bool _handlingSessionExpiry = false;
   List<dynamic> _offerings = [];
   String? _activeOfferingId;
+  String? _offeringsError;
 
   @override
   void initState() {
     super.initState();
+    ApiClient.onSessionExpired = _handleSessionExpired;
     _loadOfferings();
   }
 
+  @override
+  void dispose() {
+    ApiClient.onSessionExpired = null;
+    super.dispose();
+  }
+
+  Future<void> _handleSessionExpired() async {
+    if (_handlingSessionExpiry || !mounted) return;
+    _handlingSessionExpiry = true;
+    await ApiClient.clearActiveOfferingId();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Your session expired. Sign in again to continue.')),
+    );
+  }
+
   Future<void> _loadOfferings() async {
+    if (mounted) setState(() => _offeringsError = null);
     try {
       final response = await ApiClient.get('/offerings');
       if (response['data'] != null) {
         final List<dynamic> offerings = response['data'];
         final storedActive = await ApiClient.getActiveOfferingId();
-        
+        final active = storedActive != null &&
+                offerings.any((o) => o['id'] == storedActive)
+            ? storedActive
+            : offerings.isNotEmpty
+                ? offerings[0]['id'] as String?
+                : null;
+        if (active == null) {
+          await ApiClient.clearActiveOfferingId();
+        } else if (storedActive != active) {
+          await ApiClient.setActiveOfferingId(active);
+        }
+        if (!mounted) return;
         setState(() {
           _offerings = offerings;
-          if (storedActive != null && offerings.any((o) => o['id'] == storedActive)) {
-            _activeOfferingId = storedActive;
-          } else if (offerings.isNotEmpty) {
-            _activeOfferingId = offerings[0]['id'];
-            ApiClient.setActiveOfferingId(_activeOfferingId!);
-          }
+          _activeOfferingId = active;
         });
       }
-    } catch (e) {
-      print('Failed to load offerings: $e');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() =>
+          _offeringsError = 'Course selection is temporarily unavailable.');
     }
   }
 
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    TimetableScreen(),
-    GroupsScreen(),
-  ];
+  String get _title => switch (_currentIndex) {
+        0 => 'Talora Dashboard',
+        1 => 'Course offerings',
+        2 => 'Timetable',
+        3 => 'Course groups',
+        _ => 'Course updates',
+      };
 
-  final List<String> _titles = const [
-    'Talora Dashboard',
-    'Timetable',
-    'Course Groups',
-  ];
+  Future<void> _selectOffering(String? offeringId) async {
+    if (offeringId == null || offeringId.isEmpty) {
+      await ApiClient.clearActiveOfferingId();
+      if (!mounted) return;
+      setState(() => _activeOfferingId = null);
+    } else {
+      await ApiClient.setActiveOfferingId(offeringId);
+      if (!mounted) return;
+      setState(() => _activeOfferingId = offeringId);
+    }
+    await _loadOfferings();
+  }
 
   Future<void> _handleLogout() async {
     final bool? confirm = await showDialog<bool>(
@@ -72,7 +118,8 @@ class _MainLayoutState extends State<MainLayout> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Logout', style: TextStyle(color: AppTheme.danger)),
+              child: const Text('Logout',
+                  style: TextStyle(color: AppTheme.danger)),
             ),
           ],
         );
@@ -80,13 +127,41 @@ class _MainLayoutState extends State<MainLayout> {
     );
 
     if (confirm == true) {
-      await ApiClient.clearToken();
+      var serverSessionRevoked = false;
+      try {
+        serverSessionRevoked = await ApiClient.logout();
+      } catch (_) {
+        // Local credentials are still cleared; the feedback below tells the
+        // student the server could not confirm remote revocation.
+        await ApiClient.clearToken();
+      }
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {
+        // Firebase may be absent in local or preview builds; the Talora session
+        // is still cleared below and the student can sign in again.
+      }
+      await ApiClient.clearActiveOfferingId();
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
+      if (!serverSessionRevoked) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Signed out on this device. Server revocation could not be confirmed; the session expires automatically.'),
+          ),
+        );
+      }
     }
+  }
+
+  void _verifySchoolEmail() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SchoolEmailVerificationScreen()),
+    );
   }
 
   @override
@@ -96,35 +171,35 @@ class _MainLayoutState extends State<MainLayout> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_titles[_currentIndex], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal)),
+            Text(_title,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.normal)),
+            if (_offeringsError != null)
+              Text(_offeringsError!,
+                  style:
+                      const TextStyle(fontSize: 11, color: AppTheme.warning)),
             if (_offerings.isNotEmpty)
               DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: _activeOfferingId,
                   isDense: true,
                   iconEnabledColor: Colors.white,
-                  dropdownColor: AppTheme.primary,
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                  onChanged: (String? newValue) {
+                  dropdownColor: AppTheme.surfaceColor,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                  onChanged: (String? newValue) async {
                     if (newValue != null && newValue != _activeOfferingId) {
-                      setState(() {
-                        _activeOfferingId = newValue;
-                      });
-                      ApiClient.setActiveOfferingId(newValue).then((_) {
-                        // Force a reload of the current page by navigating to it again
-                        // Or just let the page rebuild if it listens to something?
-                        // For a simple app, we can just replace the current route
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (context) => const MainLayout()),
-                        );
-                      });
+                      await _selectOffering(newValue);
                     }
                   },
-                  items: _offerings.map<DropdownMenuItem<String>>((dynamic value) {
+                  items:
+                      _offerings.map<DropdownMenuItem<String>>((dynamic value) {
                     return DropdownMenuItem<String>(
                       value: value['id'],
-                      child: Text('${value['unit']['code']} · ${value['class']['name']}'),
+                      child: Text(
+                          '${value['unit']['code']} · ${value['class']['name']}'),
                     );
                   }).toList(),
                 ),
@@ -140,7 +215,15 @@ class _MainLayoutState extends State<MainLayout> {
           ),
         ],
       ),
-      body: _pages[_currentIndex],
+      body: switch (_currentIndex) {
+        0 => HomeScreen(onVerifySchoolEmail: _verifySchoolEmail),
+        1 => OfferingsScreen(onSelectOffering: _selectOffering),
+        2 => TimetableScreen(key: ValueKey(_activeOfferingId)),
+        3 => GroupsScreen(
+            key: ValueKey(_activeOfferingId), offeringId: _activeOfferingId),
+        _ => CourseworkScreen(
+            key: ValueKey(_activeOfferingId), offeringId: _activeOfferingId),
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (int index) {
@@ -155,6 +238,11 @@ class _MainLayoutState extends State<MainLayout> {
             label: 'Home',
           ),
           NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: 'Courses',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.calendar_month_outlined),
             selectedIcon: Icon(Icons.calendar_month),
             label: 'Timetable',
@@ -163,6 +251,11 @@ class _MainLayoutState extends State<MainLayout> {
             icon: Icon(Icons.group_outlined),
             selectedIcon: Icon(Icons.group),
             label: 'Groups',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.campaign_outlined),
+            selectedIcon: Icon(Icons.campaign),
+            label: 'Updates',
           ),
         ],
       ),

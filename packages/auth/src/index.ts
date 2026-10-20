@@ -7,6 +7,7 @@ export type Role = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 
 export interface UserScope {
   userId: string;
   sessionVersion?: number;
+  mobileSessionId?: string;
   roles: Array<{
     role: Role;
     classId?: string;
@@ -41,4 +42,5 @@ export function canViewOffering(user: UserScope, offeringId: string, classId?: s
 }
 
 export * from './jwt';
+export * from './http';
 export * from './password';

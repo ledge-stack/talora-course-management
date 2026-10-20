@@ -1,18 +1,15 @@
-import { canManageOffering } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { scopeFromToken } from '@/lib/authorization';
-import { cookies } from 'next/headers';
 import { createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = (await cookies()).get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
     const offeringId = (await params).id;
     if (!(await canManageOffering(payload, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
@@ -123,6 +120,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
 
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     console.error('Error in bulk auto-assign:', error);
     return NextResponse.json({ message: error.message }, { status: 500 });
   }

@@ -76,7 +76,21 @@ export async function POST(req: NextRequest) {
       })),
     };
 
-    const token = await signJwt(payload, '7d');
+    const isMobileClient = req.headers.get('x-talora-client') === 'mobile';
+    const mobileSession = isMobileClient
+      ? await db.mobileSession.create({
+          data: {
+            userId: user.id,
+            sessionVersion: user.sessionVersion,
+            expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
+          },
+          select: { id: true },
+        })
+      : null;
+    const token = await signJwt({
+      ...payload,
+      ...(mobileSession ? { mobileSessionId: mobileSession.id } : {}),
+    }, isMobileClient ? '12h' : '7d');
 
     // Send "Successfully Registered" Welcome Email asynchronously
     sendEmail({
@@ -102,10 +116,11 @@ export async function POST(req: NextRequest) {
         isSchoolEmailAddress(user.email, user.institution.schoolEmailDomains)
       ),
       requiresSchoolEmailSetup: !user.schoolEmail,
+      ...(isMobileClient ? { token } : {}),
       user: { id: user.id, fullName: user.fullName }
     });
 
-    response.cookies.set({
+    if (!isMobileClient) response.cookies.set({
       name: 'talora_token',
       value: token,
       httpOnly: true,

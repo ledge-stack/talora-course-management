@@ -1,178 +1,215 @@
 import 'package:flutter/material.dart';
-import 'package:talora_mobile/theme/app_theme.dart';
 import 'package:talora_mobile/services/api_client.dart';
+import 'package:talora_mobile/services/mobile_api.dart';
+import 'package:talora_mobile/theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen(
+      {super.key,
+      this.api = const PlatformMobileApi(),
+      this.onVerifySchoolEmail});
+
+  final MobileApi api;
+  final VoidCallback? onVerifySchoolEmail;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _isLoading = true;
-  List<dynamic> _notifications = [];
+  bool _loading = true;
   String? _error;
+  List<Map<String, dynamic>> _notifications = [];
+  final Set<String> _readingIds = {};
 
   @override
   void initState() {
     super.initState();
-    _fetchDashboardData();
+    _loadNotifications();
   }
 
-  Future<void> _fetchDashboardData() async {
-    try {
-      final res = await ApiClient.get('/notifications');
+  Future<void> _loadNotifications() async {
+    if (mounted) {
       setState(() {
-        _notifications = res['data'];
-        _isLoading = false;
+        _loading = true;
+        _error = null;
       });
-    } catch (e) {
+    }
+    try {
+      final response = await widget.api.get('/notifications?limit=20');
+      final data = (response['data'] as List<dynamic>? ?? [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
-        _isLoading = false;
+        _notifications = data;
+        _loading = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.statusCode == 403
+            ? 'Verify your school webmail to view private course updates.'
+            : 'We couldn’t load notifications. Check your connection and try again.';
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error =
+            'We couldn’t load notifications. Check your connection and try again.';
+        _loading = false;
       });
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16.0),
-      children: [
-        const Text(
-          'Your Activity',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        
-        // Priority Card (Static for demo)
-        Card(
-          color: AppTheme.primaryColor.withValues(alpha: 0.1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppTheme.primaryColor.withValues(alpha: 0.3), width: 1),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.school, color: AppTheme.primaryColor, size: 20),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Semester Started',
-                      style: TextStyle(
-                        color: AppTheme.primaryColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Welcome back to Talora!',
-                  style: TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Check your timetable for upcoming classes.',
-                  style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        
-        const SizedBox(height: 24),
-        const Text(
-          'Recent Updates',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        if (_isLoading)
-          const Center(child: CircularProgressIndicator())
-        else if (_error != null)
-          Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-        else if (_notifications.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24.0),
-            child: Center(
-              child: Text('You are all caught up!', style: TextStyle(color: AppTheme.textSecondary)),
-            ),
-          )
-        else
-          ..._notifications.take(5).map((notif) => _buildActivityItem(
-            icon: Icons.notifications,
-            iconColor: notif['isRead'] ? AppTheme.textSecondary : AppTheme.primaryColor,
-            title: notif['title'],
-            subtitle: notif['message'],
-            time: 'Recent',
-          )),
-      ],
-    );
+  Future<void> _markRead(Map<String, dynamic> notification) async {
+    final id = notification['id'] as String?;
+    if (id == null ||
+        notification['isRead'] == true ||
+        _readingIds.contains(id)) {
+      return;
+    }
+    setState(() => _readingIds.add(id));
+    try {
+      await widget.api.patch('/notifications/$id/read', {});
+      if (!mounted) return;
+      setState(() {
+        notification['isRead'] = true;
+        _readingIds.remove(id);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _readingIds.remove(id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('We couldn’t mark this update as read. Try again.')),
+      );
+    }
   }
 
-  Widget _buildActivityItem({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required String time,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: iconColor),
-          ),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                time,
-                style: TextStyle(color: AppTheme.textSecondary.withValues(alpha: 0.7), fontSize: 11),
-              ),
-            ],
-          ),
+  String _time(dynamic raw) {
+    final date = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
+    if (date == null) return 'Date unavailable';
+    final now = DateTime.now();
+    final difference = now.difference(date);
+    if (difference.inMinutes < 1) return 'Just now';
+    if (difference.inHours < 1) return '${difference.inMinutes}m ago';
+    if (difference.inDays < 1) return '${difference.inHours}h ago';
+    return '${date.day}/${date.month}/${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+        onRefresh: _loadNotifications,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('Your notifications',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary)),
+            const SizedBox(height: 6),
+            const Text('Course announcements, assignments, and group activity.',
+                style: TextStyle(color: AppTheme.textSecondary)),
+            const SizedBox(height: 18),
+            if (_loading)
+              const Padding(
+                  padding: EdgeInsets.only(top: 80),
+                  child: Center(child: CircularProgressIndicator()))
+            else if (_error != null)
+              _errorState()
+            else if (_notifications.isEmpty)
+              _emptyState()
+            else
+              ..._notifications.map(_notificationTile),
+          ],
         ),
+      );
+
+  Widget _notificationTile(Map<String, dynamic> item) {
+    final id = item['id'] as String? ?? '';
+    final read = item['isRead'] == true;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        leading: Icon(
+            read
+                ? Icons.notifications_none
+                : Icons.notifications_active_outlined,
+            color: read ? AppTheme.textSecondary : AppTheme.primaryColor),
+        title: Text(item['title'] as String? ?? 'Course update',
+            style: TextStyle(
+                fontWeight: read ? FontWeight.w500 : FontWeight.w700)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item['message'] as String? ?? '',
+                style: const TextStyle(color: AppTheme.textSecondary)),
+            const SizedBox(height: 5),
+            Text(_time(item['createdAt']),
+                style: const TextStyle(
+                    fontSize: 12, color: AppTheme.textSecondary)),
+          ]),
+        ),
+        trailing: read
+            ? null
+            : IconButton(
+                tooltip: 'Mark as read',
+                onPressed:
+                    _readingIds.contains(id) ? null : () => _markRead(item),
+                icon: _readingIds.contains(id)
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.done),
+              ),
       ),
     );
   }
+
+  Widget _errorState() => Padding(
+        padding: const EdgeInsets.only(top: 70),
+        child: Column(children: [
+          const Icon(Icons.cloud_off_outlined,
+              size: 40, color: AppTheme.textSecondary),
+          const SizedBox(height: 12),
+          Text(_error!, textAlign: TextAlign.center),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+              onPressed: _loadNotifications,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again')),
+          if (_error!.contains('school webmail') &&
+              widget.onVerifySchoolEmail != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.icon(
+                onPressed: widget.onVerifySchoolEmail,
+                icon: const Icon(Icons.mark_email_read_outlined),
+                label: const Text('Verify school webmail'),
+              ),
+            ),
+        ]),
+      );
+
+  Widget _emptyState() => const Padding(
+        padding: EdgeInsets.only(top: 70),
+        child: Column(children: [
+          Icon(Icons.notifications_none,
+              size: 42, color: AppTheme.textSecondary),
+          SizedBox(height: 12),
+          Text('You’re all caught up.',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          SizedBox(height: 6),
+          Text('New course updates will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.textSecondary)),
+        ]),
+      );
 }

@@ -1,16 +1,14 @@
-import { canManageOffering, scopeFromToken } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = (await cookies()).get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
     const groupId = (await params).id;
     
     // Verify user is leader or admin
@@ -51,16 +49,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     
     return NextResponse.json({ message: 'Placeholder added', data: placeholder });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = (await cookies()).get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
     const groupId = (await params).id;
     
     const url = new URL(request.url);
@@ -79,6 +77,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     
     return NextResponse.json({ message: 'Placeholder removed' });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }
