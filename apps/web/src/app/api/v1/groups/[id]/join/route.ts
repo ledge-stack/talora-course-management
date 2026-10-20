@@ -29,7 +29,7 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ code: 'FORBIDDEN', message: 'Enroll in this course first' }, { status: 403 });
 
     // 2. Check if student is already in a group for this offering

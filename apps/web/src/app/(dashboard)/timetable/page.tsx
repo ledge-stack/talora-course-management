@@ -34,7 +34,7 @@ export default async function TimetablePage() {
               termId: offering.termId,
               term: { institutionId: offering.term.institutionId },
             }
-          : { termId: offering.termId, enrollments: { some: { studentId: scope.userId } } };
+          : { termId: offering.termId, enrollments: { some: { studentId: scope.userId, status: 'ACTIVE' } } };
         const authorizedOfferings = await db.courseOffering.findMany({
           where: offeringFilter,
           include: { unit: true },

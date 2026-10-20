@@ -14,8 +14,9 @@ export async function canReadPublishedMaterial(scope: UserScope, material: { off
   if (!source || user?.institutionId !== source.term.institutionId) return false;
   if (scope.roles.some(r => r.role === 'PLATFORM_ADMIN')) return true;
   const repClassIds = scope.roles.filter(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId).map(r => r.classId);
-  return !!await db.courseOffering.findFirst({ where: {
+  const currentOffering = await db.courseOffering.findFirst({ where: {
     unitId: source.unitId, term: { institutionId: user.institutionId },
-    OR: [{ enrollments: { some: { studentId: scope.userId } } }, { classId: { in: repClassIds as string[] } }],
+    OR: [{ enrollments: { some: { studentId: scope.userId, status: 'ACTIVE' } } }, { classId: { in: repClassIds as string[] } }],
   }, select: { id: true } });
+  return !!currentOffering && await canViewOffering(scope, currentOffering.id);
 }

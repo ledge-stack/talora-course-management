@@ -51,7 +51,7 @@ export async function POST(
 
     const student = await db.user.findUnique({ where: { id: studentId }, select: { institutionId: true } });
     if (!student || student.institutionId !== group.offering.term.institutionId) return NextResponse.json({ error: 'Student is outside this institution' }, { status: 403 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ error: 'Student must enroll before joining a group' }, { status: 403 });
     
     if (group.isLocked) {

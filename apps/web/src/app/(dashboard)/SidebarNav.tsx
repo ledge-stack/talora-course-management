@@ -195,6 +195,7 @@ export default function SidebarNav({
             <NavItem href="/admin/institutions" icon={<Icon.Institution />} label="Institutions" />
             <NavItem href="/admin/users"        icon={<Icon.Shield />}      label="Users & Roles" />
             <NavItem href="/admin/identifier-claims" icon={<Icon.Shield />} label="Identifier review" />
+            <NavItem href="/admin/enrollment" icon={<Icon.Shield />} label="Enrollment policy" />
           </>
         )}
       </nav>

@@ -64,7 +64,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
 
     // Fallback to the most recent enrollment if they have no groups
     const firstEnrollment = await db.enrollment.findFirst({
-      where: { studentId: scope.userId },
+      where: { studentId: scope.userId, status: 'ACTIVE' },
       orderBy: { createdAt: 'desc' },
       include: { offering: { include: includeRelations } },
     });

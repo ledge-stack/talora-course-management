@@ -81,10 +81,76 @@ paths:
         '200': { description: Profile updated }
         '202': { description: Identifier correction queued for review }
   /me/enrollments:
-    post:
-      summary: Enroll in an offering within the user's institution
+    get:
+      summary: List the current user's enrollment statuses
       responses:
-        '201': { description: Enrollment created }
+        '200': { description: Active, pending, and prior request status for the current user }
+    post:
+      summary: Enroll in or request enrollment in an offering within the user's institution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offeringId]
+              properties:
+                offeringId: { type: string }
+      responses:
+        '201': { description: Enrollment created and accepted automatically }
+        '202': { description: Enrollment request created and awaiting approval }
+        '403': { description: Phone verification is required or offering is outside the user's institution }
+  /me/enrollments/{offeringId}:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Withdraw from an active offering or pending request
+      responses:
+        '200': { description: Enrollment withdrawn and access revoked }
+        '404': { description: No active enrollment or pending request }
+  /institution/enrollment-policy:
+    get:
+      summary: Read the institution enrollment default (institution admins only)
+      responses:
+        '200': { description: Current default policy }
+        '403': { description: Institution administrator role required }
+    patch:
+      summary: Set the institution enrollment default (institution admins only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requiresApproval]
+              properties:
+                requiresApproval: { type: boolean }
+      responses:
+        '200': { description: Default saved }
+        '403': { description: Institution administrator role required }
+  /offerings/{offeringId}/enrollment-policy:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Override enrollment approval for an offering; null inherits the institution default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requiresApproval]
+              properties:
+                requiresApproval: { type: boolean, nullable: true }
+      responses:
+        '200': { description: Offering policy saved }
+        '403': { description: Assigned class representative or institution administrator required }
   /offerings/{offeringId}/groups:
     parameters:
       - name: offeringId
@@ -127,6 +193,46 @@ paths:
         '200': { description: Claim decision recorded }
         '403': { description: Institution administrator role required }
         '409': { description: Claim already reviewed or identifiers still conflict }
+  /offerings/{offeringId}/enrollments/{studentId}:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: studentId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Approve or deny a pending enrollment request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [APPROVE, DENY] }
+                reason: { type: string, maxLength: 500, description: Required for denial; optional for approval. }
+      responses:
+        '200': { description: Enrollment decision saved }
+        '403': { description: Assigned representative or institution administrator required }
+        '409': { description: Request is no longer pending }
+    delete:
+      summary: Remove an active student from an offering with a reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Enrollment access revoked and decision history retained }
+        '400': { description: A removal reason is required }
   /announcements:
     get:
       summary: List announcements for an accessible offering

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const rosterUsers = await db.user.findMany({
       where: {
         OR: [
-          { enrollments: { some: { offeringId: (await params).id } } },
+          { enrollments: { some: { offeringId: (await params).id, status: 'ACTIVE' } } },
           { memberships: { some: { offeringId: (await params).id } } }
         ]
       },

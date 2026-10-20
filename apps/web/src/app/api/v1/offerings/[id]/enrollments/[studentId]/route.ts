@@ -6,6 +6,64 @@ import { removeGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
+class EnrollmentStateConflictError extends Error {}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string, studentId: string }> }
+) {
+  try {
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+    const scope = await loadCurrentScope(scopeHeader);
+    const { id: offeringId, studentId } = await params;
+    if (!(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const body: unknown = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Provide a valid enrollment decision.' }, { status: 400 });
+    const action = 'action' in body ? body.action : null;
+    const reason = 'reason' in body && typeof body.reason === 'string' ? body.reason.trim() : '';
+    if ((action !== 'APPROVE' && action !== 'DENY') || reason.length > 500 || (action === 'DENY' && reason.length < 3))
+      return NextResponse.json({ error: 'Choose approve or deny. Denial requires a reason of 3–500 characters.' }, { status: 400 });
+
+    const nextStatus = action === 'APPROVE' ? 'ACTIVE' : 'DENIED';
+    const updated = await db.$transaction(async tx => {
+      const result = await tx.enrollment.updateMany({
+        where: { studentId, offeringId, status: 'PENDING' },
+        data: { status: nextStatus, decidedAt: new Date(), decidedById: scope.userId, decisionReason: reason },
+      });
+      if (result.count !== 1) return false;
+      const enrollment = await tx.enrollment.findUnique({
+        where: { studentId_offeringId: { studentId, offeringId } },
+        select: { id: true },
+      });
+      if (!enrollment) throw new Error('Enrollment disappeared during decision.');
+      await tx.enrollmentEvent.create({
+        data: { enrollmentId: enrollment.id, actorId: scope.userId, status: nextStatus, action: `ENROLLMENT_${action}`, reason },
+      });
+      await tx.auditLog.create({
+        data: { userId: scope.userId, action: `ENROLLMENT_${action}`, details: JSON.stringify({ offeringId, studentId }) },
+      });
+      await tx.notification.create({
+        data: {
+          userId: studentId,
+          title: action === 'APPROVE' ? 'Enrollment approved' : 'Enrollment request denied',
+          message: action === 'APPROVE' ? 'Your request to join this course was approved.' : `Your request was denied. ${reason}`,
+          referenceId: offeringId,
+          referenceType: 'ENROLLMENT',
+        },
+      });
+      return true;
+    }, { isolationLevel: 'Serializable' });
+
+    if (!updated) return NextResponse.json({ error: 'No pending enrollment request was found.' }, { status: 409 });
+    return NextResponse.json({ success: true, status: nextStatus });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if ((error as { code?: string }).code === 'P2034') return NextResponse.json({ error: 'Enrollment request changed while you were reviewing it. Reload and try again.' }, { status: 409 });
+    return NextResponse.json({ error: 'Unable to review enrollment request.' }, { status: 500 });
+  }
+}
+
 
 export async function DELETE(
   request: Request,
@@ -21,8 +79,11 @@ export async function DELETE(
       return NextResponse.json({ code: 'FORBIDDEN', message: 'You cannot unenroll yourself from the roster. Please contact an admin.' }, { status: 403 });
     }
 
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { id: true } });
-    if (!enrollment) return NextResponse.json({ error: 'Enrollment not found' }, { status: 404 });
+    const body = await request.json().catch(() => ({}));
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 3 || reason.length > 500) return NextResponse.json({ error: 'Provide a removal reason (3–500 characters).' }, { status: 400 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { id: true, status: true } });
+    if (!enrollment || enrollment.status !== 'ACTIVE') return NextResponse.json({ error: 'Active enrollment not found' }, { status: 404 });
     const membership = await db.groupMembership.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { groupId: true } });
     if (membership) {
       const result = await removeGroupMember(membership.groupId, studentId, scope.userId, {
@@ -31,20 +92,28 @@ export async function DELETE(
         allowArchived: true,
         onRemoved: async tx => {
           await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-          await tx.enrollment.delete({ where: { studentId_offeringId: { studentId, offeringId } } });
+          const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
+          if (changed.count !== 1) throw new EnrollmentStateConflictError();
+          await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
+          await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
         },
       });
       if (result.kind !== 'removed') return NextResponse.json({ error: 'Enrollment changed; reload and retry' }, { status: 409 });
     } else {
       await db.$transaction(async tx => {
         await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-        await tx.enrollment.delete({ where: { studentId_offeringId: { studentId, offeringId } } });
+        const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
+        if (changed.count !== 1) throw new EnrollmentStateConflictError();
+        await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
+        await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
       }, { isolationLevel: 'Serializable' });
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (error instanceof EnrollmentStateConflictError || (error as { code?: string }).code === 'P2034')
+      return NextResponse.json({ error: 'Enrollment changed while you were removing it. Reload and try again.' }, { status: 409 });
     console.error('Error removing student from offering:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

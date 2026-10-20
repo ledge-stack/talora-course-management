@@ -54,11 +54,20 @@ enum IdentifierClaimStatus {
   REJECTED
 }
 
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  DENIED
+  WITHDRAWN
+  REMOVED
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
   code      String   @unique
   schoolEmailDomains String[] @default([])
+  enrollmentRequiresApproval Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -109,6 +118,7 @@ model CourseOffering {
   classId      String
   minGroupSize Int      @default(5)
   maxGroupSize Int      @default(10)
+  enrollmentRequiresApproval Boolean?
   nextGroupSequence Int @default(1)
   createdAt    DateTime @default(now())
 
@@ -166,6 +176,8 @@ model User {
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
   identifierClaims IdentifierClaim[] @relation("IdentifierClaimant")
   reviewedIdentifierClaims IdentifierClaim[] @relation("IdentifierClaimReviewer")
+  enrollmentDecisions Enrollment[] @relation("EnrollmentDecisionActor")
+  enrollmentEvents EnrollmentEvent[]
 
   @@unique([institutionId, studentNumber])
   @@unique([institutionId, registrationNumber])
@@ -232,15 +244,41 @@ model Enrollment {
   id         String   @id @default(uuid())
   studentId  String
   offeringId String
+  status     EnrollmentStatus @default(ACTIVE)
+  requestedAt DateTime @default(now())
+  decidedAt DateTime?
+  decidedById String?
+  decisionReason String?
+  withdrawnAt DateTime?
+  removedAt DateTime?
   createdAt  DateTime @default(now())
 
   student    User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
   offering   CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
   memberships GroupMembership[]
+  decidedBy User? @relation("EnrollmentDecisionActor", fields: [decidedById], references: [id], onDelete: SetNull)
+  events EnrollmentEvent[]
 
   @@unique([studentId, offeringId])
   @@index([studentId])
   @@index([offeringId])
+  @@index([status, offeringId])
+}
+
+model EnrollmentEvent {
+  id String @id @default(uuid())
+  enrollmentId String
+  actorId String?
+  status EnrollmentStatus
+  action String
+  reason String?
+  createdAt DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([enrollmentId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model Group {

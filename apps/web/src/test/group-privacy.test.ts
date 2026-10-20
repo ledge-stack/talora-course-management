@@ -75,7 +75,7 @@ describe('group privacy API', () => {
     } as never);
     vi.mocked(db.enrollment.findUnique).mockResolvedValue({ studentId: 'student-1' } as never);
     vi.mocked(db.groupMembership.findUnique).mockResolvedValue(null);
-    vi.mocked(db.user.findUnique).mockResolvedValue({ phoneNumber: '+256700000002' } as never);
+    vi.mocked(db.user.findUnique).mockResolvedValue({ phoneNumber: '+256700000002', phoneVerifiedAt: new Date() } as never);
 
     const response = await leaderContact(request(), { params: Promise.resolve({ id: 'group-1' }) });
 
@@ -94,5 +94,19 @@ describe('group privacy API', () => {
 
     expect(response.status).toBe(409);
     expect(db.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal a leader phone number until the leader verifies it', async () => {
+    vi.mocked(db.group.findUnique).mockResolvedValue({
+      id: 'group-1', offeringId: 'offering-1', leaderId: 'student-2', isLocked: false, status: 'FORMING',
+    } as never);
+    vi.mocked(db.enrollment.findUnique).mockResolvedValue({ studentId: 'student-1' } as never);
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValue(null);
+    vi.mocked(db.user.findUnique).mockResolvedValue({ phoneNumber: '+256700000002', phoneVerifiedAt: null } as never);
+
+    const response = await leaderContact(request(), { params: Promise.resolve({ id: 'group-1' }) });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { phoneNumber: null } });
   });
 });

@@ -5,6 +5,8 @@ import { db } from '@talora/database';
 
 
 import RosterClient from './RosterClient';
+import EnrollmentPolicyControl from './EnrollmentPolicyControl';
+import EnrollmentRequestsPanel from './EnrollmentRequestsPanel';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import type { UserScope } from '@talora/auth';
 
@@ -20,6 +22,7 @@ export default async function RosterPage() {
   let offeringName = 'No Offering Selected';
   let canEdit = false;
   let offering: any = null;
+  let institutionEnrollmentRequiresApproval = false;
 
   if (scopeHeader) {
     try {
@@ -35,7 +38,7 @@ export default async function RosterPage() {
       
       if (!offering) {
         const firstEnrollment = await db.enrollment.findFirst({
-          where: { studentId: scope.userId },
+          where: { studentId: scope.userId, status: 'ACTIVE' },
           include: { offering: { include: { unit: true, term: true, class: true } } },
         });
         if (firstEnrollment) {
@@ -54,6 +57,8 @@ export default async function RosterPage() {
 
       if (offering) {
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
+        const institution = await db.institution.findUnique({ where: { id: offering.term.institutionId }, select: { enrollmentRequiresApproval: true } });
+        institutionEnrollmentRequiresApproval = institution?.enrollmentRequiresApproval || false;
         canEdit = scope.roles.some((role: any) =>
           role.role === 'PLATFORM_ADMIN' ||
           (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering.classId)
@@ -72,8 +77,8 @@ export default async function RosterPage() {
         const rosterUsers = await db.user.findMany({
           where: {
             OR: [
-              { enrollments: { some: { offeringId: offering.id } } },
-              { memberships: { some: { offeringId: offering.id } } }
+              { enrollments: { some: { offeringId: offering.id, status: 'ACTIVE' } } },
+              { memberships: { some: { offeringId: offering.id, enrollment: { status: 'ACTIVE' } } } }
             ]
           },
           include: {
@@ -153,6 +158,17 @@ export default async function RosterPage() {
       </div>
 
       {/* ── Roster table card ────────────────────────────── */}
+      {canEdit && offering && (
+        <>
+          <EnrollmentPolicyControl
+            offeringId={offering.id}
+            override={offering.enrollmentRequiresApproval}
+            institutionDefault={institutionEnrollmentRequiresApproval}
+          />
+          <EnrollmentRequestsPanel offeringId={offering.id} />
+        </>
+      )}
+
       <div className="ledger-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {canEdit ? (
           <RosterClient students={students} canEdit={canEdit} offeringId={offering?.id} />
