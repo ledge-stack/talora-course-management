@@ -1,4 +1,4 @@
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -16,21 +16,23 @@ export async function GET(
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const group = await db.group.findUnique({
       where: { id: (await params).id },
-      select: { offeringId: true, leaderId: true, offering: { select: { classId: true } } }
+      select: { id: true, offeringId: true, leaderId: true, isLocked: true, status: true }
     });
     if (!group) return NextResponse.json({ error: 'Group not found' }, { status: 404 });
-
-    const isPrivileged = scope.roles.some((role) =>
-      role.role === 'PLATFORM_ADMIN' ||
-      (role.role === 'CLASS_REPRESENTATIVE' && role.classId === group.offering.classId)
-    );
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Group not found' }, { status: 404 });
+    if (group.isLocked || group.status === 'ARCHIVED') return NextResponse.json({ error: 'This group is not accepting requests' }, { status: 409 });
     const isEnrolled = await db.enrollment.findUnique({
       where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
       select: { studentId: true }
     });
-    if (!isPrivileged && !isEnrolled) {
+    if (!isEnrolled) {
       return NextResponse.json({ error: 'Enroll in this course to view group contact details' }, { status: 403 });
     }
+    const existingMembership = await db.groupMembership.findUnique({
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
+      select: { groupId: true },
+    });
+    if (existingMembership) return NextResponse.json({ error: 'You are already in a group for this course' }, { status: 409 });
 
     const leader = await db.user.findUnique({
       where: { id: group.leaderId },

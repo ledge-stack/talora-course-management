@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
+    schoolEmail: '',
     studentNumber: '',
     registrationNumber: '',
     password: '',
@@ -113,7 +114,7 @@ export default function RegisterPage() {
       }
 
       // Navigate to login
-      router.push('/login?registered=true');
+      router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}`);
     } catch (err: any) {
       setError(err.message || 'Invalid verification code.');
     } finally {
@@ -215,8 +216,15 @@ export default function RegisterPage() {
                 <input type="text" style={lineInput} placeholder="e.g. Nakato Amina" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
               </div>
               <div>
-                <label style={mono6}>Email address</label>
+                <label style={mono6}>Email address for sign-in</label>
                 <input type="email" style={lineInput} placeholder="name@example.com" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+              </div>
+              <div>
+                <label style={mono6}>School webmail (optional)</label>
+                <input type="email" style={lineInput} placeholder="name@students.mak.ac.ug" value={formData.schoolEmail} onChange={e => setFormData({...formData, schoolEmail: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} />
+                <p style={{ margin: '0.45rem 0 0', color: 'var(--color-text-muted)', fontSize: '0.75rem', lineHeight: 1.5 }}>
+                  Verify your school mailbox to access private class, group, and assignment information. If unavailable, you can still enroll with your sign-in email. Email verification confirms mailbox access, not your student or registration numbers.
+                </p>
               </div>
               <div style={{ display: 'flex', gap: '1.25rem' }}>
                 <div style={{ flex: 1 }}>

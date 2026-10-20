@@ -25,9 +25,11 @@ export async function POST(req: NextRequest) {
     if (!offering) {
       return NextResponse.json({ error: 'Course offering not found.' }, { status: 404 });
     }
-    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true, phoneVerifiedAt: true } });
     if (!user || user.institutionId !== offering.term.institutionId)
       return NextResponse.json({ error: 'Offering is outside your institution' }, { status: 403 });
+    if (!user.phoneVerifiedAt)
+      return NextResponse.json({ code: 'PHONE_VERIFICATION_REQUIRED', error: 'Verify a phone number before enrolling.' }, { status: 403 });
 
     const existingEnrollment = await db.enrollment.findUnique({
       where: {

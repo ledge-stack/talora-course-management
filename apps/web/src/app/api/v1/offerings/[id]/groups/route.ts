@@ -2,6 +2,7 @@ import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/auth
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ export async function GET(
     if (!(await canViewOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const groups = await db.group.findMany({
-      where: { offeringId: (await params).id },
+      where: { offeringId: (await params).id, status: { not: 'ARCHIVED' } },
+      orderBy: { sequenceNumber: 'asc' },
       include: {
         offering: true,
         _count: {
@@ -30,17 +32,17 @@ export async function GET(
     const leaderIds = groups.map(g => g.leaderId);
     const leaders = await db.user.findMany({
       where: { id: { in: leaderIds } },
-      select: { id: true, fullName: true, phoneNumber: true },
+      select: { id: true, fullName: true },
     });
-    const leaderMap = new Map(leaders.map(l => [l.id, { name: l.fullName, phone: l.phoneNumber }]));
+    const leaderMap = new Map(leaders.map(l => [l.id, l.fullName]));
 
     const mapped = groups.map(g => {
-      const leaderInfo = leaderMap.get(g.leaderId) || { name: 'Unknown', phone: null };
+      const leaderName = leaderMap.get(g.leaderId) || 'Unknown';
       return {
         id: g.id,
         name: g.name,
-        leader: leaderInfo.name,
-        leaderPhone: leaderInfo.phone,
+        sequenceNumber: g.sequenceNumber,
+        leader: leaderName,
         members: g._count.memberships,
         capacity: g.offering.maxGroupSize,
         status: g.status,
@@ -96,34 +98,8 @@ export async function POST(
       }
     }
 
-    const existingGroups = await db.group.findMany({
-      where: { offeringId: offering.id },
-      select: { name: true }
-    });
-    let maxNumber = 0;
-    for (const g of existingGroups) {
-      const match = g.name.match(/Group (\d+)/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num > maxNumber) maxNumber = num;
-      }
-    }
-    const autoName = `Group ${maxNumber + 1}`;
-
-    const newGroup = await db.group.create({
-      data: {
-        name: autoName,
-        offeringId: offering.id,
-        leaderId: scope.userId,
-        status: 'FORMING',
-        ...(isStudent ? {
-          memberships: {
-            create: [
-              { studentId: scope.userId }
-            ]
-          }
-        } : {})
-      },
+    const newGroup = await createGroupWithNextNumber(offering.id, scope.userId, {
+      addLeaderAsMember: isStudent,
     });
 
     return NextResponse.json({ data: newGroup }, { status: 201 });

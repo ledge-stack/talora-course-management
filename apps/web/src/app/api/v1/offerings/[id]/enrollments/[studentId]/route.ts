@@ -2,6 +2,7 @@ import { canManageOffering } from '@/lib/authorization';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
+import { removeGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,32 +15,32 @@ export async function DELETE(
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-
-    const isRepOrAdmin = scope.roles.some((r: any) => 
-      r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN'
-    );
-
-    if (!isRepOrAdmin) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Only Class Reps or Admins can unenroll students' }, { status: 403 });
-    }
-
-    if (scope.userId === (await params).studentId) {
+    const { id: offeringId, studentId } = await params;
+    if (!(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (scope.userId === studentId) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'You cannot unenroll yourself from the roster. Please contact an admin.' }, { status: 403 });
     }
 
-    // Wrap in a transaction to ensure clean removal
-    await db.$transaction([
-      db.groupMembership.deleteMany({
-        where: { offeringId: (await params).id, studentId: (await params).studentId }
-      }),
-      db.groupChangeRequest.deleteMany({
-        where: { studentId: (await params).studentId, group: { offeringId: (await params).id } }
-      }),
-      db.enrollment.deleteMany({
-        where: { offeringId: (await params).id, studentId: (await params).studentId }
-      })
-    ]);
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { id: true } });
+    if (!enrollment) return NextResponse.json({ error: 'Enrollment not found' }, { status: 404 });
+    const membership = await db.groupMembership.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { groupId: true } });
+    if (membership) {
+      const result = await removeGroupMember(membership.groupId, studentId, scope.userId, {
+        allowLeaderRemoval: true,
+        allowLocked: true,
+        allowArchived: true,
+        onRemoved: async tx => {
+          await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
+          await tx.enrollment.delete({ where: { studentId_offeringId: { studentId, offeringId } } });
+        },
+      });
+      if (result.kind !== 'removed') return NextResponse.json({ error: 'Enrollment changed; reload and retry' }, { status: 409 });
+    } else {
+      await db.$transaction(async tx => {
+        await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
+        await tx.enrollment.delete({ where: { studentId_offeringId: { studentId, offeringId } } });
+      }, { isolationLevel: 'Serializable' });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

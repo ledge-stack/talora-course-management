@@ -15,6 +15,17 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const available = url.searchParams.get('available') === 'true';
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { id: true, institutionId: true } });
+    if (!user) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+    const isPlatformAdmin = scope.roles.some(role => role.role === 'PLATFORM_ADMIN');
+    const isRepresentative = scope.roles.some(role => role.role === 'CLASS_REPRESENTATIVE');
+    const representativeClassIds = scope.roles.flatMap(role =>
+      role.role === 'CLASS_REPRESENTATIVE' && role.classId ? [role.classId] : [],
+    );
+    const offeringScope = {
+      term: { institutionId: user.institutionId },
+      ...(!isPlatformAdmin && isRepresentative ? { classId: { in: representativeClassIds } } : {}),
+    };
 
     let offerings: any[] = [];
     if (available) {
@@ -26,20 +37,17 @@ export async function GET(request: Request) {
 
       offerings = await db.courseOffering.findMany({
         where: {
-          id: { notIn: enrolledIds }
+          ...offeringScope,
+          id: { notIn: enrolledIds },
         },
         include: { unit: true, class: true, term: true }
       });
     } else {
-      const user = await db.user.findUnique({ where: { id: scope.userId } });
-      
-      if (user) {
-        const enrollments = await db.enrollment.findMany({
-          where: { studentId: user.id },
-          include: { offering: { include: { unit: true, class: true, term: true } } }
-        });
-        offerings = enrollments.map(e => e.offering);
-      }
+      const enrollments = await db.enrollment.findMany({
+        where: { studentId: user.id, offering: offeringScope },
+        include: { offering: { include: { unit: true, class: true, term: true } } }
+      });
+      offerings = enrollments.map(e => e.offering);
     }
 
     return NextResponse.json({ data: offerings });

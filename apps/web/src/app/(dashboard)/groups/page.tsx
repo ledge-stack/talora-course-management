@@ -41,7 +41,8 @@ export default async function GroupsPage() {
         stats.maxGroupSize = offering.maxGroupSize;
         
         const dbGroups = await db.group.findMany({
-          where: { offeringId: offering.id },
+          where: { offeringId: offering.id, status: { not: 'ARCHIVED' } },
+          orderBy: { sequenceNumber: 'asc' },
           include: {
             _count: { select: { memberships: true } },
           },
@@ -59,6 +60,7 @@ export default async function GroupsPage() {
         groups = dbGroups.map(g => ({
           id: g.id,
           name: g.name,
+          sequenceNumber: g.sequenceNumber,
           leader: leaderMap.get(g.leaderId)?.fullName || 'Unknown',
           leaderId: g.leaderId,
           membersCount: g._count.memberships,

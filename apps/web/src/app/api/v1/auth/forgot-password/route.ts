@@ -21,22 +21,15 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const { identifier } = body;
 
-    if (!identifier) {
-      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Student Number or Email is required' }, { status: 400 });
+    if (typeof identifier !== 'string' || !identifier.trim()) {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Email is required' }, { status: 400 });
     }
-    if (!(await rateLimit(`forgot:${String(identifier).trim().toLowerCase()}`, 3, 60 * 60 * 1000)).success)
+    const email = identifier.trim().toLowerCase();
+    if (!(await rateLimit(`forgot:${email}`, 3, 60 * 60 * 1000)).success)
       return NextResponse.json({ message: 'If an account matches, a reset email has been sent.' });
 
-    // Find the user by email or student number or registration number
-    const user = await db.user.findFirst({
-      where: {
-        OR: [
-          { studentNumber: identifier },
-          { email: identifier },
-          { registrationNumber: identifier }
-        ]
-      }
-    });
+    // Recovery is email-only; student and registration numbers are not credentials.
+    const user = await db.user.findUnique({ where: { email } });
 
     if (!user) {
       // Return success anyway to prevent user enumeration
@@ -70,9 +63,8 @@ export async function POST(req: Request) {
         </div>
       `
     });
-    if (!delivery.success) return NextResponse.json({ code: 'EMAIL_UNAVAILABLE', message: 'Unable to deliver the reset code' }, { status: 503 });
-
-    return NextResponse.json({ success: true, email: user.email });
+    if (!delivery.success) console.error('Password reset email delivery failed');
+    return NextResponse.json({ message: 'If an account matches, a reset email has been sent.' });
   } catch (error) {
     console.error('Error in forgot-password:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'An error occurred while submitting the request' }, { status: 500 });

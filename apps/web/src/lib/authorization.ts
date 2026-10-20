@@ -36,10 +36,10 @@ export async function canManageOffering(scope: UserScope, offeringId: string): P
 export async function canViewOffering(scope: UserScope, offeringId: string): Promise<boolean> {
   if (await canManageOffering(scope, offeringId)) return true;
   const [user, offering] = await Promise.all([
-    db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } }),
+    db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true } }),
     db.courseOffering.findUnique({ where: { id: offeringId }, select: { term: { select: { institutionId: true } } } }),
   ]);
-  if (!user || !offering || user.institutionId !== offering.term.institutionId) return false;
+  if (!user || !offering || user.institutionId !== offering.term.institutionId || !user.schoolEmailVerifiedAt || !user.phoneVerifiedAt) return false;
   const enrollment = await db.enrollment.findUnique({
     where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
     select: { id: true },

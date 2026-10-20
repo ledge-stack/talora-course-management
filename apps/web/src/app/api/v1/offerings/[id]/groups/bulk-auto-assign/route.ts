@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { scopeFromToken } from '@/lib/authorization';
 import { cookies } from 'next/headers';
+import { createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,44 +101,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           openGroupsWithSpace.splice(randomIndex, 1);
         }
       } else {
-        // No open groups available, create a new one
-        const existingGroups = await db.group.findMany({
-          where: { offeringId },
-          select: { name: true }
-        });
-        
-        let maxNumber = 0;
-        for (const g of existingGroups) {
-          const match = g.name.match(/Group (\d+)/i);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (num > maxNumber) maxNumber = num;
-          }
-        }
-        const groupName = `Group ${maxNumber + 1}`;
-
-        const newGroup = await db.group.create({
-          data: {
-            name: groupName,
-            offeringId,
-            leaderId: student.id,
-            isOpen: true,
-            memberships: {
-              create: {
-                studentId: student.id
-              }
-            }
-          }
-        });
-        
-        // Also assign a GROUP_LEADER role
-        await db.userRole.create({
-          data: {
-            userId: student.id,
-            role: 'GROUP_LEADER',
-            classId: offering.classId
-          }
-        });
+        const newGroup = await createGroupWithNextNumber(offeringId, student.id, { addLeaderAsMember: true });
         
         assignedCount++;
         newGroupsCreated++;

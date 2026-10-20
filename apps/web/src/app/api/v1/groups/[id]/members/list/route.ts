@@ -1,4 +1,4 @@
-import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/authorization';
+import { loadCurrentScope, canManageOffering, canViewOffering, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -18,39 +18,36 @@ export async function GET(
 
     const group = await db.group.findUnique({
       where: { id: (await params).id },
-      include: {
-        memberships: {
-          include: {
-            student: {
-              select: {
-                id: true,
-                fullName: true,
-                studentNumber: true,
-                phoneNumber: true
-              }
-            }
-          }
-        }
-      }
+      select: { id: true, offeringId: true, leaderId: true, offering: { select: { classId: true } } },
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
 
-    const offering = await db.courseOffering.findUnique({ where: { id: group.offeringId }, select: { classId: true } });
-    const isPrivileged = scope.roles.some((role) =>
-      role.role === 'PLATFORM_ADMIN' ||
-      (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering?.classId)
-    );
-    const isMember = group.memberships.some((membership) => membership.studentId === scope.userId);
+    const isPrivileged = await canManageOffering(scope, group.offeringId);
+    const ownMembership = await db.groupMembership.findUnique({
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
+      select: { groupId: true },
+    });
+    const isMember = ownMembership?.groupId === group.id;
     if (!isPrivileged && !isMember) return NextResponse.json({ error: 'Join this group to view its members' }, { status: 403 });
-    
-    const members = group.memberships.map(m => ({
-      id: m.student.id,
-      fullName: m.student.fullName,
-      studentNumber: m.student.studentNumber,
-      phoneNumber: isPrivileged || m.student.id === group.leaderId ? m.student.phoneNumber : null,
-      isLeader: m.student.id === group.leaderId
+
+    const memberships = await db.groupMembership.findMany({
+      where: { groupId: group.id },
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        student: { select: { id: true, fullName: true, studentNumber: true, registrationNumber: true, phoneNumber: true } },
+      },
+    });
+    const members = memberships.map(({ student }) => ({
+      id: student.id,
+      fullName: student.fullName,
+      isLeader: student.id === group.leaderId,
+      ...(isPrivileged ? {
+        studentNumber: student.studentNumber,
+        registrationNumber: student.registrationNumber,
+        phoneNumber: student.phoneNumber,
+      } : {}),
     }));
 
     return NextResponse.json({ data: members });

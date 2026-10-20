@@ -33,6 +33,9 @@ export async function GET(request: Request) {
         studentNumber: user.studentNumber,
         registrationNumber: user.registrationNumber,
         phoneNumber: user.phoneNumber,
+        phoneVerified: !!user.phoneVerifiedAt,
+        schoolEmail: user.schoolEmail,
+        schoolEmailVerified: !!user.schoolEmailVerifiedAt,
         roles: scope.roles,
       },
     });

@@ -194,6 +194,7 @@ export default function SidebarNav({
             <span className="nav-section-label">Platform</span>
             <NavItem href="/admin/institutions" icon={<Icon.Institution />} label="Institutions" />
             <NavItem href="/admin/users"        icon={<Icon.Shield />}      label="Users & Roles" />
+            <NavItem href="/admin/identifier-claims" icon={<Icon.Shield />} label="Identifier review" />
           </>
         )}
       </nav>

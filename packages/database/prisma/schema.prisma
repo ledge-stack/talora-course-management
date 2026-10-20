@@ -48,15 +48,23 @@ enum MaterialSource {
   R2
 }
 
+enum IdentifierClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
   code      String   @unique
+  schoolEmailDomains String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   terms  AcademicTerm[]
   users  User[]
+  identifierClaims IdentifierClaim[]
 }
 
 model AcademicTerm {
@@ -101,6 +109,7 @@ model CourseOffering {
   classId      String
   minGroupSize Int      @default(5)
   maxGroupSize Int      @default(10)
+  nextGroupSequence Int @default(1)
   createdAt    DateTime @default(now())
 
   unit         CourseUnit   @relation(fields: [unitId], references: [id])
@@ -122,13 +131,18 @@ model User {
   email              String   @unique
   passwordHash       String
   fullName           String
-  studentNumber      String?  @unique
-  registrationNumber String?  @unique
-  phoneNumber        String?  @unique
+  studentNumber      String?
+  registrationNumber String?
+  phoneNumber        String?
   acceptedTerms      Boolean  @default(false)
   isActive           Boolean  @default(true)
   sessionVersion     Int      @default(0)
   isEmailVerified    Boolean  @default(false)
+  schoolEmail        String?  @unique
+  schoolEmailVerifiedAt DateTime?
+  schoolEmailVerificationToken String?
+  schoolEmailVerificationExpires DateTime?
+  phoneVerifiedAt DateTime?
   verificationToken  String?
   verificationTokenExpires DateTime?
   resetToken         String?
@@ -150,6 +164,32 @@ model User {
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
+  identifierClaims IdentifierClaim[] @relation("IdentifierClaimant")
+  reviewedIdentifierClaims IdentifierClaim[] @relation("IdentifierClaimReviewer")
+
+  @@unique([institutionId, studentNumber])
+  @@unique([institutionId, registrationNumber])
+}
+
+model IdentifierClaim {
+  id                 String               @id @default(uuid())
+  institutionId      String
+  claimantId         String
+  studentNumber      String?
+  registrationNumber String?
+  status             IdentifierClaimStatus @default(PENDING)
+  decisionReason     String?
+  decidedAt          DateTime?
+  decidedById        String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  claimant    User        @relation("IdentifierClaimant", fields: [claimantId], references: [id], onDelete: Cascade)
+  decidedBy   User?       @relation("IdentifierClaimReviewer", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status, createdAt])
+  @@index([claimantId, status])
 }
 
 model CourseMaterial {
@@ -206,6 +246,7 @@ model Enrollment {
 model Group {
   id          String      @id @default(uuid())
   offeringId  String
+  sequenceNumber Int
   name        String
   leaderId    String
   status      GroupStatus @default(FORMING)
@@ -223,6 +264,7 @@ model Group {
   @@index([offeringId])
   @@index([status])
   @@unique([id, offeringId])
+  @@unique([offeringId, sequenceNumber])
 }
 
 model GroupMembership {
