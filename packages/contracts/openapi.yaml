@@ -1,449 +1,455 @@
 openapi: 3.0.3
 info:
   title: Talora API
-  version: 1.2.0
-  description: >-
-    API served by the Talora web application. Unless an operation is marked public,
-    it requires the talora_token session cookie. Registration verifies a Firebase
-    phone token; password recovery uses an emailed code.
+  version: 1.1.0
+  description: "Protected routes accept a Talora session cookie for web or a short-lived bearer token with X-Talora-Client: mobile for Flutter clients. Public auth routes are marked separately."
 servers:
   - url: /api/v1
 security:
   - cookieAuth: []
-tags:
-  - name: Authentication
-  - name: Academic scope
-  - name: Groups
-  - name: Communications
-  - name: Roster
-  - name: Account
+  - bearerAuth: []
 components:
   securitySchemes:
     cookieAuth:
       type: apiKey
       in: cookie
       name: talora_token
-  parameters:
-    id:
-      name: id
-      in: path
-      required: true
-      schema: { type: string }
-    studentId:
-      name: studentId
-      in: path
-      required: true
-      schema: { type: string }
-  responses:
-    Ok:
-      description: Request completed successfully.
-    Created:
-      description: Resource created successfully.
-    NoContent:
-      description: Resource deleted successfully.
-    BadRequest:
-      description: Invalid input or request state.
-    Unauthorized:
-      description: Authentication is missing or invalid.
-    Forbidden:
-      description: The authenticated user lacks access to this resource.
-    NotFound:
-      description: The requested resource was not found.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
 paths:
-  /health:
-    get:
-      tags: [Account]
-      summary: Check API and database health
-      security: []
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
   /auth/login:
     post:
-      tags: [Authentication]
-      summary: Log in with email and password
       security: []
+      summary: Log in using email and password
+      description: "Send X-Talora-Client: mobile to receive a 12-hour revocable mobile session token without setting a browser cookie. Browser login keeps its existing cookie behavior."
+      parameters:
+        - name: X-Talora-Client
+          in: header
+          required: false
+          schema: { type: string, enum: [mobile] }
       responses:
-        '200': { description: Session cookie set. }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200': { description: Sets the HttpOnly session cookie for web, or returns the mobile bearer token for Flutter }
   /auth/register:
     post:
-      tags: [Authentication]
-      summary: Register with academic identifiers and a Firebase phone token
       security: []
+      summary: Register with student identifiers and a Firebase phone verification token
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-  /auth/verify:
+        '201': { description: Account created }
+  /auth/school-email:
     post:
-      tags: [Authentication]
-      summary: Verify an email code for legacy unverified accounts
-      security: []
+      summary: Attach a configured institutional webmail address and send a mailbox verification code
+      description: School domains are institution-configured. This verifies mailbox access only and does not verify student identifiers.
       responses:
-        '200': { description: Email verified and session cookie set. }
-        '400': { $ref: '#/components/responses/BadRequest' }
-  /auth/resend-verification:
+        '200': { description: Verification code sent }
+        '400': { description: Address does not match a trusted school domain }
+        '409': { description: Address is already attached to another account }
+  /auth/verify-school-email:
     post:
-      tags: [Authentication]
-      summary: Resend an email code for legacy unverified accounts
-      security: []
+      summary: Verify the current user's school webmail address
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: School mailbox access verified }
+        '400': { description: Code is invalid or expired }
+  /auth/resend-school-email:
+    post:
+      summary: Send a new school webmail verification code
+      responses:
+        '200': { description: Verification code sent }
+        '429': { description: Rate limit exceeded }
   /auth/forgot-password:
     post:
-      tags: [Authentication]
-      summary: Request an email password-reset code
       security: []
+      summary: Request a 15-minute email password-reset code
       responses:
-        '200': { description: Request processed without revealing account existence. }
+        '200': { description: Request processed }
   /auth/reset-password:
     post:
-      tags: [Authentication]
-      summary: Reset password with the emailed code and claim imported accounts
       security: []
+      summary: Reset password with emailed code; imported accounts are activated
       responses:
-        '200': { description: Password changed and existing sessions invalidated. }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '200': { description: Password changed and prior sessions invalidated }
   /auth/change-password:
     put:
-      tags: [Authentication]
       summary: Change the current user's password
       responses:
-        '200': { description: Password changed and existing sessions invalidated. }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '200': { description: Password changed and prior sessions invalidated }
   /auth/logout:
     post:
-      tags: [Authentication]
-      summary: Clear the current session cookie
+      summary: Revoke the current mobile session or clear the web session cookie
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
+        '200': { description: Current mobile session revoked or web cookie cleared }
   /me:
     get:
-      tags: [Account]
-      summary: Get the current user's profile and roles
+      summary: Get the current user
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /me/enrollments:
-    post:
-      tags: [Academic scope]
-      summary: Enroll the current student in an offering
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-  /active-offering:
-    post:
-      tags: [Academic scope]
-      summary: Set the current user's active course offering
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /offerings:
-    get:
-      tags: [Academic scope]
-      summary: List offerings visible to the user
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /offerings/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Academic scope]
-      summary: Update offering group settings
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /course-units/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Academic scope]
-      summary: Update course unit contact details
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
-  /offerings/{id}/enrollments:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    get:
-      tags: [Roster]
-      summary: List enrollments for a managed offering
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /offerings/{id}/enrollments/{studentId}:
+        '200': { description: Safe user profile }
+  /users/{userId}:
     parameters:
-      - { $ref: '#/components/parameters/id' }
-      - { $ref: '#/components/parameters/studentId' }
-    delete:
-      tags: [Roster]
-      summary: Remove a student's enrollment from an offering
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /offerings/{id}/export:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    get:
-      tags: [Roster]
-      summary: Export an offering roster as a spreadsheet
-      responses:
-        '200': { description: Spreadsheet download. }
-  /roster-import/preview:
-    post:
-      tags: [Roster]
-      summary: Validate a roster file and return a column mapping preview
-      description: External AI processing requires allowExternalAI=true in the request.
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-  /roster-import/execute:
-    post:
-      tags: [Roster]
-      summary: Dry-run or execute a roster import for a managed offering
-      responses:
-        '200': { description: Per-row preview or import results. }
-        '400': { $ref: '#/components/responses/BadRequest' }
-
-  /offerings/{id}/groups:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    get:
-      tags: [Groups]
-      summary: List groups in an offering
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    post:
-      tags: [Groups]
-      summary: Create a group in an offering
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /offerings/{id}/groups/bulk-auto-assign:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    post:
-      tags: [Groups]
-      summary: Assign enrolled ungrouped students across available groups
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /offerings/{id}/groups/export:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    get:
-      tags: [Groups]
-      summary: Export groups and memberships as a spreadsheet
-      responses:
-        '200': { description: Spreadsheet download. }
-  /offerings/{id}/students/ungrouped:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    get:
-      tags: [Groups]
-      summary: List enrolled students who are not assigned to a group
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/auto-assign:
-    post:
-      tags: [Groups]
-      summary: Assign one student to an available group
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
     patch:
-      tags: [Groups]
-      summary: Rename, lock, or transfer leadership for a group
+      summary: Update a profile or submit an academic identifier correction
+      description: A conflicting academic identifier correction is queued for institution administrator review and does not reveal the conflicting account.
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    delete:
-      tags: [Groups]
-      summary: Delete a group
+        '200': { description: Profile updated }
+        '202': { description: Identifier correction queued for review }
+  /me/enrollments:
+    get:
+      summary: List the current user's enrollment statuses
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/{id}/join:
-    parameters: [{ $ref: '#/components/parameters/id' }]
+        '200': { description: Active, pending, and prior request status for the current user }
     post:
-      tags: [Groups]
+      summary: Enroll in or request enrollment in an offering within the user's institution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offeringId]
+              properties:
+                offeringId: { type: string }
+      responses:
+        '201': { description: Enrollment created and accepted automatically }
+        '202': { description: Enrollment request created and awaiting approval }
+        '403': { description: Phone verification is required or offering is outside the user's institution }
+  /me/enrollments/{offeringId}:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Withdraw from an active offering or pending request
+      responses:
+        '200': { description: Enrollment withdrawn and access revoked }
+        '404': { description: No active enrollment or pending request }
+  /institution/enrollment-policy:
+    get:
+      summary: Read the institution enrollment default (institution admins only)
+      responses:
+        '200': { description: Current default policy }
+        '403': { description: Institution administrator role required }
+    patch:
+      summary: Set the institution enrollment default (institution admins only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requiresApproval]
+              properties:
+                requiresApproval: { type: boolean }
+      responses:
+        '200': { description: Default saved }
+        '403': { description: Institution administrator role required }
+  /offerings/{offeringId}/enrollment-policy:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Override enrollment approval for an offering; null inherits the institution default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requiresApproval]
+              properties:
+                requiresApproval: { type: boolean, nullable: true }
+      responses:
+        '200': { description: Offering policy saved }
+        '403': { description: Assigned class representative or institution administrator required }
+  /offerings/{offeringId}:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Edit group defaults or approval policy for an offering
+      description: Representatives are limited to assigned classes. Administrators may adjust current offerings only. Changes are audited and do not rewrite the recurring curriculum plan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                minGroupSize: { type: integer, minimum: 1, maximum: 200 }
+                maxGroupSize: { type: integer, minimum: 1, maximum: 200 }
+                enrollmentRequiresApproval: { type: boolean, nullable: true, description: Null inherits the institution default. }
+      responses:
+        '200': { description: Offering defaults updated }
+        '400': { description: Invalid offering changes }
+        '403': { description: Assigned class representative or institution administrator required }
+        '404': { description: Offering not found }
+        '409': { description: Offering is outside the allowed academic term }
+  /offerings:
+    post:
+      summary: Create a course offering for a class and academic term
+      description: Institution administrators can create offerings institution-wide. Class representatives are limited to their assigned classes. Existing course/class/term offerings are returned idempotently.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, termId, classId]
+              properties:
+                unitId: { type: string }
+                termId: { type: string }
+                classId: { type: string }
+                minGroupSize: { type: integer, minimum: 1, maximum: 200, default: 5 }
+                maxGroupSize: { type: integer, minimum: 1, maximum: 200, default: 10 }
+                enrollmentRequiresApproval: { type: boolean, nullable: true, description: Null inherits the institution default. }
+      responses:
+        '201': { description: Offering created }
+        '200': { description: Matching offering already exists }
+        '400': { description: Invalid offering details or mismatched class and term }
+        '403': { description: Assigned class representative or institution administrator required }
+        '404': { description: Course, class, or term is unavailable in this institution }
+  /offerings/options:
+    get:
+      summary: List classes, course units, and terms the current representative or administrator may use
+      responses:
+        '200': { description: Institution-scoped offering options }
+        '403': { description: Assigned class representative or institution administrator required }
+  /offerings/{offeringId}/groups:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List groups in an offering accessible to the user
+      responses:
+        '200': { description: Groups }
+    post:
+      summary: Create a group in an accessible offering
+      responses:
+        '201': { description: Group created }
+  /groups/{groupId}/join:
+    post:
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema: { type: string }
       summary: Join an open group or request entry to a closed group
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/{id}/members:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    post:
-      tags: [Groups]
-      summary: Add a member to a group
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /groups/{id}/members/list:
-    parameters: [{ $ref: '#/components/parameters/id' }]
+        '200': { description: Joined or request sent }
+  /admin/identifier-claims:
     get:
-      tags: [Groups]
-      summary: List a group's members
+      summary: List pending identifier claims for the administrator's institution
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/{id}/members/{studentId}:
+        '200': { description: Institution-scoped pending identifier claims }
+        '403': { description: Institution administrator role required }
+  /admin/identifier-claims/{claimId}:
     parameters:
-      - { $ref: '#/components/parameters/id' }
-      - { $ref: '#/components/parameters/studentId' }
-    delete:
-      tags: [Groups]
-      summary: Remove a member from a group
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /groups/{id}/placeholders:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    post:
-      tags: [Groups]
-      summary: Reserve a group place by student number
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-    delete:
-      tags: [Groups]
-      summary: Remove a reserved place
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /group-change-requests:
-    get:
-      tags: [Groups]
-      summary: List group change requests visible to the user
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    post:
-      tags: [Groups]
-      summary: Request a group change
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /group-change-requests/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string }
     patch:
-      tags: [Groups]
-      summary: Approve or reject a group change request
+      summary: Approve or reject an identifier claim with an audit reason
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
+        '200': { description: Claim decision recorded }
+        '403': { description: Institution administrator role required }
+        '409': { description: Claim already reviewed or identifiers still conflict }
+  /admin/programs:
+    get:
+      summary: List academic programs in the administrator's institution
+      responses:
+        '200': { description: Institution-scoped programs }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Create a program with its duration and new-intake setting
+      responses:
+        '201': { description: Program created }
+        '409': { description: Program code already exists in this institution }
+  /admin/course-units:
+    get:
+      summary: List course units for the administrator's institution
+      responses:
+        '200': { description: Institution-scoped course units }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Create an institution-scoped course unit
+      responses:
+        '201': { description: Course unit created }
+        '409': { description: Course code already exists in this institution }
+  /admin/curriculum-plans:
+    get:
+      summary: List versioned curriculum plans for the administrator's institution
+      responses:
+        '200': { description: Plans with recent immutable versions and course placements }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Create a curriculum plan version that applies only to future academic years
+      description: Entries are validated against program duration and institution-owned course units. Existing offerings are not rewritten.
+      responses:
+        '201': { description: New immutable version created }
+        '400': { description: Curriculum entries are invalid }
+        '403': { description: Institution administrator role required }
+  /admin/academic-years:
+    get:
+      summary: List academic years, generation status, and cohort counts
+      parameters:
+        - name: previewYear
+          in: query
+          schema: { type: integer }
+        - name: semester
+          in: query
+          description: Repeat for each semester included in the preview.
+          schema: { type: array, items: { type: integer, minimum: 1, maximum: 4 } }
+      responses:
+        '200': { description: Academic year history or curriculum generation preview }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Create an academic year and automatically generate cohort offerings
+      description: Generation uses the curriculum versions effective in that year and is idempotent. The preview must have no curriculum gaps.
+      responses:
+        '201': { description: Academic year and generation result, or a retryable failed generation }
+        '400': { description: Invalid dates, terms, or curriculum preview warnings }
+        '409': { description: Academic year already exists or dates overlap an existing year }
+  /admin/academic-years/{academicYearId}/generate:
+    parameters:
+      - name: academicYearId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Retry or idempotently re-run cohort offering generation
+      responses:
+        '200': { description: Generation result }
+        '403': { description: Institution administrator role required }
+        '404': { description: Academic year not found in this institution }
+        '409': { description: Generation already running }
+  /curriculum-suggestions:
+    get:
+      summary: List institution-scoped curriculum suggestions (institution admins only)
+      responses:
+        '200': { description: Suggestions with class and program context }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Submit a curriculum change suggestion as an assigned class representative
+      responses:
+        '201': { description: Suggestion queued for administrator review }
+        '403': { description: Assigned class representative required }
+  /curriculum-suggestions/{suggestionId}:
+    parameters:
+      - name: suggestionId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Accept or reject a curriculum suggestion with an audit note
+      description: Acceptance creates a future-effective curriculum version and preserves all existing offerings.
+      responses:
+        '200': { description: Suggestion decision recorded }
+        '403': { description: Institution administrator role required }
+        '404': { description: Pending suggestion not found }
+        '409': { description: Suggestion conflicts with the current plan }
+  /offerings/{offeringId}/enrollments/{studentId}:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: studentId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Approve or deny a pending enrollment request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [APPROVE, DENY] }
+                reason: { type: string, maxLength: 500, description: Required for denial; optional for approval. }
+      responses:
+        '200': { description: Enrollment decision saved }
+        '403': { description: Assigned representative or institution administrator required }
+        '409': { description: Request is no longer pending }
+    delete:
+      summary: Remove an active student from an offering with a reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Enrollment access revoked and decision history retained }
+        '400': { description: A removal reason is required }
   /announcements:
     get:
-      tags: [Communications]
       summary: List announcements for an accessible offering
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: Announcements }
     post:
-      tags: [Communications]
-      summary: Publish an announcement
+      summary: Publish an announcement as a representative of the offering's class
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /announcements/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Communications]
-      summary: Edit an announcement
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    delete:
-      tags: [Communications]
-      summary: Delete an announcement and its linked notifications
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '201': { description: Announcement created }
   /assignments:
     get:
-      tags: [Communications]
-      summary: List assignments in an accessible offering
+      summary: List assignments for an accessible offering
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: Assignments }
     post:
-      tags: [Communications]
-      summary: Create an assignment
+      summary: Create an assignment as a representative of the offering's class
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /assignments/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Communications]
-      summary: Edit an assignment
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    delete:
-      tags: [Communications]
-      summary: Delete an assignment
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '201': { description: Assignment created }
   /assignments/{id}/submissions:
-    parameters: [{ $ref: '#/components/parameters/id' }]
     post:
-      tags: [Communications]
-      summary: Submit or update the group's assignment URL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      summary: Submit a file URL for the current student's group
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '201': { description: Group submission created or updated }
   /issues:
     get:
-      tags: [Communications]
-      summary: List issues visible to the current user
+      summary: List relevant student issues
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: Issues }
     post:
-      tags: [Communications]
-      summary: Raise an issue for an enrolled offering
+      summary: Raise an issue for an offering in which the user is enrolled
       responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /issues/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Communications]
-      summary: Update issue status or representative response
+        '201': { description: Issue created }
+  /roster-import/preview:
+    post:
+      summary: Preview a spreadsheet for an offering the caller manages
+      description: External AI analysis of section-based files requires explicit allowExternalAI=true.
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: Preview and mapping suggestions }
+  /roster-import/execute:
+    post:
+      summary: Import a roster for an offering the caller manages
+      responses:
+        '200': { description: Per-row import results }
   /notifications:
     get:
-      tags: [Communications]
       summary: List the current user's notifications
       responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /notifications/{id}/read:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Communications]
-      summary: Mark a notification as read
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-
-  /timetable-events:
-    get:
-      tags: [Academic scope]
-      summary: List timetable events for accessible offerings
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    post:
-      tags: [Academic scope]
-      summary: Create a timetable event
-      responses:
-        '201': { $ref: '#/components/responses/Created' }
-  /timetable-events/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    delete:
-      tags: [Academic scope]
-      summary: Delete a timetable event
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /users:
-    get:
-      tags: [Account]
-      summary: Search and list users for platform administration
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /users/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Account]
-      summary: Update an account profile or phone onboarding details
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-    delete:
-      tags: [Account]
-      summary: Delete a user account
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /users/{id}/roles:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    put:
-      tags: [Account]
-      summary: Replace a user's role assignments
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
-  /users/{id}/gap-year:
-    parameters: [{ $ref: '#/components/parameters/id' }]
-    patch:
-      tags: [Account]
-      summary: Update a user's gap-year status
-      responses:
-        '200': { $ref: '#/components/responses/Ok' }
+        '200': { description: Notifications }

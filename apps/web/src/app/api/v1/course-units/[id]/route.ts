@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -14,7 +14,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     
     // Check if user is a rep or admin
     const caller = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
-    const offerings = await db.courseOffering.findMany({ where: { unitId: params.id }, select: { classId: true, term: { select: { institutionId: true } } } });
+    const offerings = await db.courseOffering.findMany({ where: { unitId: (await params).id }, select: { classId: true, term: { select: { institutionId: true } } } });
     const isAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
     if (!caller || offerings.length === 0 || offerings.some(o => o.term.institutionId !== caller.institutionId) ||
       (!isAdmin && !offerings.every(o => scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId === o.classId))))
@@ -24,7 +24,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const { title, lecturerName, lecturerEmail, lecturerPhone } = body;
 
     const updatedUnit = await db.courseUnit.update({
-      where: { id: params.id },
+      where: { id: (await params).id },
       data: {
         title,
         lecturerName,

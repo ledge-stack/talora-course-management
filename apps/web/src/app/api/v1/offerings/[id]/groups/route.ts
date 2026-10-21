@@ -2,48 +2,66 @@ import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/auth
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canViewOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const offeringId = (await params).id;
+    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    const groups = await db.group.findMany({
-      where: { offeringId: params.id },
-      include: {
-        offering: true,
-        _count: {
-          select: { memberships: true },
+    const [groups, membership, pendingRequests] = await Promise.all([
+      db.group.findMany({
+        where: { offeringId, status: { not: 'ARCHIVED' } },
+        orderBy: { sequenceNumber: 'asc' },
+        include: {
+          offering: true,
+          _count: {
+            select: { memberships: true, placeholders: true },
+          },
         },
-      },
-    });
+      }),
+      db.groupMembership.findUnique({
+        where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+        select: { groupId: true },
+      }),
+      db.groupChangeRequest.findMany({
+        where: { studentId: scope.userId, status: 'PENDING', group: { offeringId } },
+        select: { groupId: true },
+      }),
+    ]);
 
     // Need to fetch leader names
     const leaderIds = groups.map(g => g.leaderId);
     const leaders = await db.user.findMany({
       where: { id: { in: leaderIds } },
-      select: { id: true, fullName: true, phoneNumber: true },
+      select: { id: true, fullName: true },
     });
-    const leaderMap = new Map(leaders.map(l => [l.id, { name: l.fullName, phone: l.phoneNumber }]));
+    const leaderMap = new Map(leaders.map(l => [l.id, l.fullName]));
 
     const mapped = groups.map(g => {
-      const leaderInfo = leaderMap.get(g.leaderId) || { name: 'Unknown', phone: null };
+      const leaderName = leaderMap.get(g.leaderId) || 'Unknown';
       return {
         id: g.id,
         name: g.name,
-        leader: leaderInfo.name,
-        leaderPhone: leaderInfo.phone,
+        sequenceNumber: g.sequenceNumber,
+        leader: leaderName,
         members: g._count.memberships,
+        reservedSeats: g._count.placeholders,
         capacity: g.offering.maxGroupSize,
         status: g.status,
+        isOpen: g.isOpen,
+        isLocked: g.isLocked,
+        isMember: membership?.groupId === g.id,
+        hasPendingRequest: pendingRequests.some(request => request.groupId === g.id),
       };
     });
 
@@ -57,24 +75,24 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    if (!(await canViewOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const offering = await db.courseOffering.findUnique({
-      where: { id: params.id }
+      where: { id: (await params).id }
     });
 
     if (!offering) {
       return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
     }
     const enrolled = await db.enrollment.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } },
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id }, status: 'ACTIVE' },
     });
     if (!enrolled && !scope.roles.some(r => r.role === 'PLATFORM_ADMIN' ||
       (r.role === 'CLASS_REPRESENTATIVE' && r.classId === offering.classId)))
@@ -96,34 +114,8 @@ export async function POST(
       }
     }
 
-    const existingGroups = await db.group.findMany({
-      where: { offeringId: offering.id },
-      select: { name: true }
-    });
-    let maxNumber = 0;
-    for (const g of existingGroups) {
-      const match = g.name.match(/Group (\d+)/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num > maxNumber) maxNumber = num;
-      }
-    }
-    const autoName = `Group ${maxNumber + 1}`;
-
-    const newGroup = await db.group.create({
-      data: {
-        name: autoName,
-        offeringId: offering.id,
-        leaderId: scope.userId,
-        status: 'FORMING',
-        ...(isStudent ? {
-          memberships: {
-            create: [
-              { studentId: scope.userId }
-            ]
-          }
-        } : {})
-      },
+    const newGroup = await createGroupWithNextNumber(offering.id, scope.userId, {
+      addLeaderAsMember: isStudent,
     });
 
     return NextResponse.json({ data: newGroup }, { status: 201 });

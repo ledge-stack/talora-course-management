@@ -7,7 +7,7 @@ import CreateAssignmentButton from './CreateAssignmentButton';
 import AssignmentsListClient from './AssignmentsListClient';
 
 export default async function AssignmentsPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let assignments: any[] = [];
   let offeringName = 'No Offering Selected';
   let offeringId = '';
@@ -53,7 +53,7 @@ export default async function AssignmentsPage() {
     }
   }
 
-  const totalEnrolledForProps = offeringId ? await db.enrollment.count({ where: { offeringId } }) : 0;
+  const totalEnrolledForProps = offeringId ? await db.enrollment.count({ where: { offeringId, status: 'ACTIVE' } }) : 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>

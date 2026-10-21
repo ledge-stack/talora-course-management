@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -17,7 +17,7 @@ export async function POST(
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
     const studentId = scope.userId;
-    const targetGroupId = params.id;
+    const targetGroupId = (await params).id;
 
     // 1. Get the group
     const group = await db.group.findUnique({
@@ -29,7 +29,7 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ code: 'FORBIDDEN', message: 'Enroll in this course first' }, { status: 403 });
 
     // 2. Check if student is already in a group for this offering
@@ -56,7 +56,12 @@ export async function POST(
 
     // 4. If OPEN, join immediately
     if (group.isOpen) {
-      const membership = await addGroupMember(group.id, studentId);
+      const membership = await addGroupMember(group.id, studentId, async tx => {
+        await tx.groupChangeRequest.updateMany({
+          where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
+          data: { status: 'REJECTED' },
+        });
+      });
       return NextResponse.json({ data: membership, message: 'Successfully joined group' });
     } else {
       // 5. If CLOSED (Invite Only), create a join request

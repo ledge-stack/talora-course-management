@@ -4,8 +4,11 @@ on:
   push:
     branches: [master, develop]
   pull_request:
-    branches: [master, develop]
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 # Cancel in-progress runs on the same branch/PR when a new commit arrives
 concurrency:
@@ -17,11 +20,34 @@ env:
 
 jobs:
   # ─────────────────────────────────────────────
+  # JOB 0: Production dependency audit with expiring exceptions
+  # ─────────────────────────────────────────────
+  security-audit:
+    name: Production Dependency Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependency metadata without running package scripts
+        run: npm ci --ignore-scripts
+
+      - name: Fail on unapproved high or critical production advisories
+        run: npm run security:audit
+
+  # ─────────────────────────────────────────────
   # JOB 1: Type-check all TypeScript packages
   # ─────────────────────────────────────────────
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +87,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -76,12 +103,49 @@ jobs:
       - name: Run ESLint across monorepo
         run: npm run lint
 
+  # Validate the native student client independently from the web workspaces.
+  flutter-mobile:
+    name: Flutter Android Client
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+          cache-dependency-path: apps/mobile/pubspec.lock
+
+      - name: Resolve locked Flutter dependencies
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Flutter source
+        working-directory: apps/mobile
+        run: flutter analyze
+
+      - name: Run Flutter widget tests
+        working-directory: apps/mobile
+        run: flutter test
+
+      - name: Build unsigned release APK
+        working-directory: apps/mobile
+        run: flutter build apk --release --dart-define=TALORA_API_BASE_URL=https://api.example.invalid/api/v1
+
   # ─────────────────────────────────────────────
   # JOB 3: Unit tests with coverage
   # ─────────────────────────────────────────────
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -112,6 +176,7 @@ jobs:
   validate-db-schema:
     name: Validate Database Schema
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -154,13 +219,84 @@ jobs:
       - name: Check migrations match Prisma schema
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel packages/database/prisma/schema.prisma --exit-code
 
+      - name: Smoke-test the login database schema
+        run: node scripts/check-login-db-ready.cjs
+
+  # Test upgrading an existing installation as well as creating a fresh one.
+  # This database is disposable and contains synthetic data only.
+  validate-existing-db-upgrade:
+    name: Validate Existing Database Upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: talora
+          POSTGRES_PASSWORD: talorapassword
+          POSTGRES_DB: legacydb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://talora:talorapassword@localhost:5432/legacydb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Create a populated database without migration history
+        run: |
+          npx prisma db execute --schema=packages/database/prisma/schema.prisma --file=packages/database/prisma/migrations/20260812000000_init/migration.sql
+          npx prisma db execute --schema=packages/database/prisma/schema.prisma --file=tests/fixtures/legacy-membership.sql
+
+      - name: Catch missing baseline and orphan membership before migration
+        run: |
+          if node scripts/check-migration-readiness.cjs > /tmp/preflight.txt 2>&1; then
+            echo 'Preflight incorrectly accepted an unbaselined database' && exit 1
+          fi
+          cat /tmp/preflight.txt
+          grep -q BASELINE_MISSING /tmp/preflight.txt
+          grep -q MISSING_ENROLLMENTS /tmp/preflight.txt
+
+      - name: Baseline only the already-existing initial schema
+        run: npx prisma migrate resolve --applied 20260812000000_init --schema=packages/database/prisma/schema.prisma
+
+      - name: Still reject the invalid membership after baselining
+        run: |
+          if node scripts/check-migration-readiness.cjs > /tmp/preflight.txt 2>&1; then
+            echo 'Preflight incorrectly accepted an orphan membership' && exit 1
+          fi
+          grep -q MISSING_ENROLLMENTS /tmp/preflight.txt
+          if grep -q BASELINE_MISSING /tmp/preflight.txt; then exit 1; fi
+
+      - name: Reconcile synthetic enrollment without removing the group member
+        run: npx prisma db execute --schema=packages/database/prisma/schema.prisma --file=tests/fixtures/reconciled-enrollment.sql
+
+      - name: Upgrade and verify an existing installation
+        run: |
+          node scripts/check-migration-readiness.cjs
+          npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel packages/database/prisma/schema.prisma --exit-code
+          node scripts/check-login-db-ready.cjs
+
   # ─────────────────────────────────────────────
   # JOB 5: Build all apps and packages
   # ─────────────────────────────────────────────
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [typecheck, lint, unit-tests, validate-db-schema]
+    timeout-minutes: 30
+    needs: [security-audit, typecheck, lint, unit-tests, validate-db-schema, validate-existing-db-upgrade]
     steps:
       - uses: actions/checkout@v4
 
@@ -185,6 +321,7 @@ jobs:
   pr-checks:
     name: PR Hygiene Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: github.event_name == 'pull_request'
     steps:
       - name: Verify PR Title Follows Conventional Commits
@@ -198,6 +335,17 @@ jobs:
             echo "❌ PR title must follow conventional commits: type(scope): description"
             echo "   Examples: feat(auth): add JWT refresh endpoint"
             echo "             fix(domain): correct year prefix validation regex"
+            exit 1
+          fi
+
+      - name: Require a closing issue reference
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$PR_BODY" | grep -Eiq '(^|[[:space:]])(close[sd]?|fix(e[sd])?|resolv(e[sd])?)[[:space:]]+#[0-9]+'; then
+            echo "PR body includes a GitHub issue-closing keyword"
+          else
+            echo "PR body must include a closing reference such as 'Closes #123'"
             exit 1
           fi
 

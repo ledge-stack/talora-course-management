@@ -25,12 +25,21 @@ export async function GET(request: Request) {
     const scope = await loadCurrentScope(scopeHeader);
     if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
+    const membership = await db.groupMembership.findUnique({
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+      select: { groupId: true },
+    });
+
     const [assignments, total] = await Promise.all([
       db.assignment.findMany({
         where: { offeringId },
         orderBy: { dueDate: 'asc' },
         include: {
-          _count: { select: { submissions: true } }
+          _count: { select: { submissions: true } },
+          submissions: {
+            where: { groupId: membership?.groupId ?? '__no_group__' },
+            select: { fileUrl: true, submittedAt: true },
+          },
         },
         skip,
         take: limit,
@@ -81,7 +90,11 @@ export async function POST(request: Request) {
 
     // Notify all enrolled students
     const enrollments = await db.enrollment.findMany({ 
-      where: { offeringId },
+      where: {
+        offeringId,
+        status: 'ACTIVE',
+        student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
+      },
       include: { student: { select: { email: true } } }
     });
     

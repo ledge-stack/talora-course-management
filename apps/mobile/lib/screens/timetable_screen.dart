@@ -13,7 +13,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   bool _isLoading = true;
   List<dynamic> _events = [];
   String? _error;
-  int _selectedDay = DateTime.now().weekday; // 1 = Mon, 7 = Sun
+  int _selectedDay = DateTime.now().weekday > 5 ? 1 : DateTime.now().weekday;
 
   @override
   void initState() {
@@ -24,25 +24,34 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Future<void> _fetchEvents() async {
     try {
       final res = await ApiClient.get('/timetable-events');
+      if (!mounted) return;
       setState(() {
-        _events = res['data'];
+        _events = (res['data'] as List<dynamic>? ?? []);
+        _error = null;
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error =
+            'We couldn’t load the timetable. Check your connection and try again.';
         _isLoading = false;
       });
     }
   }
 
-  final List<String> _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  final List<String> _dayNames = const [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday'
+  ];
 
   @override
   Widget build(BuildContext context) {
-    if (_selectedDay > 5) _selectedDay = 1; // Default to Monday if weekend
-    
-    final dayEvents = _events.where((e) => e['dayOfWeek'] == _selectedDay).toList();
+    final dayEvents =
+        _events.where((e) => e['dayOfWeek'] == _selectedDay).toList();
 
     return Column(
       children: [
@@ -101,18 +110,42 @@ class _TimetableScreenState extends State<TimetableScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-                  ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+                  ? Center(
+                      child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.cloud_off_outlined,
+                            size: 40, color: AppTheme.textSecondary),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                            onPressed: _fetchEvents,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again')),
+                      ]),
+                    ))
                   : dayEvents.isEmpty
-                      ? const Center(child: Text('No classes today 🎉', style: TextStyle(color: AppTheme.textSecondary)))
+                      ? Center(
+                          child: Text(
+                              'No classes scheduled on ${_dayNames[_selectedDay - 1]}.',
+                              style: const TextStyle(
+                                  color: AppTheme.textSecondary)))
                       : ListView.builder(
                           padding: const EdgeInsets.all(16.0),
                           itemCount: dayEvents.length,
                           itemBuilder: (context, index) {
                             final event = dayEvents[index];
-                            final colors = [AppTheme.primaryColor, AppTheme.accentColor, AppTheme.success, Colors.orange];
+                            final colors = [
+                              AppTheme.primaryColor,
+                              AppTheme.accentColor,
+                              AppTheme.success,
+                              Colors.orange
+                            ];
                             return _buildTimelineItem(
-                              time: event['startTime'],
-                              title: event['title'],
+                              time: event['startTime']?.toString() ??
+                                  'Time unavailable',
+                              title: event['title']?.toString() ?? 'Class',
                               location: event['location'] ?? 'TBD',
                               type: 'Class',
                               color: colors[index % colors.length],
@@ -203,7 +236,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on, size: 14, color: AppTheme.textSecondary),
+                        const Icon(Icons.location_on,
+                            size: 14, color: AppTheme.textSecondary),
                         const SizedBox(width: 4),
                         Text(
                           location,

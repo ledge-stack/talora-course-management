@@ -30,15 +30,88 @@ enum IssueStatus {
   REJECTED
 }
 
+enum MaterialCategory {
+  NOTE
+  PAST_PAPER
+  SLIDES
+  BOOK_LINK
+}
+
+enum MaterialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MaterialSource {
+  LINK
+  R2
+}
+
+enum IdentifierClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  DENIED
+  WITHDRAWN
+  REMOVED
+}
+
+enum AcademicGenerationStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum CurriculumSuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
   code      String   @unique
+  schoolEmailDomains String[] @default([])
+  enrollmentRequiresApproval Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   terms  AcademicTerm[]
   users  User[]
+  identifierClaims IdentifierClaim[]
+  programs AcademicProgram[]
+  academicYears AcademicYear[]
+  curriculumPlans CurriculumPlan[]
+  curriculumSuggestions CurriculumSuggestion[]
+  classes ClassCohort[]
+  courseUnits CourseUnit[]
+}
+
+model AcademicYear {
+  id            String   @id @default(uuid())
+  institutionId String
+  name          String
+  startYear     Int
+  endYear       Int
+  startDate     DateTime
+  endDate       DateTime
+  isCurrent     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  terms AcademicTerm[]
+  classes ClassCohort[]
+  generation AcademicYearGeneration?
+
+  @@unique([institutionId, startYear])
+  @@index([institutionId, isCurrent])
 }
 
 model AcademicTerm {
@@ -48,32 +121,54 @@ model AcademicTerm {
   startDate     DateTime
   endDate       DateTime
   isCurrent     Boolean     @default(false)
+  academicYearId String?
+  semesterNumber Int?
   createdAt     DateTime    @default(now())
 
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
   offerings     CourseOffering[]
+
+  @@unique([academicYearId, semesterNumber])
 }
 
 model ClassCohort {
   id        String   @id @default(uuid())
   name      String
   year      Int
+  institutionId String?
+  cohortId String?
+  academicYearId String?
+  studyYear Int?
   createdAt DateTime @default(now())
 
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  cohort Cohort? @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
   offerings CourseOffering[]
   roles     UserRole[]
+  curriculumSuggestions CurriculumSuggestion[]
+
+  @@unique([cohortId, academicYearId])
+  @@index([institutionId, academicYearId])
 }
 
 model CourseUnit {
   id            String   @id @default(uuid())
-  code          String   @unique
+  institutionId String?
+  code          String
   title         String
   lecturerName  String?
   lecturerEmail String?
   lecturerPhone String?
   createdAt     DateTime @default(now())
 
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
   offerings CourseOffering[]
+  curriculumEntries CurriculumPlanEntry[]
+  curriculumSuggestions CurriculumSuggestion[]
+
+  @@unique([institutionId, code])
 }
 
 model CourseOffering {
@@ -83,6 +178,14 @@ model CourseOffering {
   classId      String
   minGroupSize Int      @default(5)
   maxGroupSize Int      @default(10)
+  enrollmentRequiresApproval Boolean?
+  sourcePlanVersionId String?
+  sourcePlanEntryId String?
+  generationId String?
+  studyYear Int?
+  generationKey String? @unique
+  creationKey String? @unique
+  nextGroupSequence Int @default(1)
   createdAt    DateTime @default(now())
 
   unit         CourseUnit   @relation(fields: [unitId], references: [id])
@@ -95,6 +198,148 @@ model CourseOffering {
   assignments  Assignment[]
   events       TimetableEvent[]
   issues       Issue[]
+  materials    CourseMaterial[]
+  sourcePlanVersion CurriculumPlanVersion? @relation(fields: [sourcePlanVersionId], references: [id], onDelete: SetNull)
+  sourcePlanEntry CurriculumPlanEntry? @relation(fields: [sourcePlanEntryId], references: [id], onDelete: SetNull)
+  generation AcademicYearGeneration? @relation(fields: [generationId], references: [id], onDelete: SetNull)
+}
+
+model AcademicProgram {
+  id            String   @id @default(uuid())
+  institutionId String
+  code          String
+  name          String
+  durationYears Int
+  acceptsNewIntake Boolean @default(true)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  cohorts Cohort[]
+  plans CurriculumPlan[]
+  suggestions CurriculumSuggestion[]
+
+  @@unique([institutionId, code])
+  @@index([institutionId, isActive])
+}
+
+model Cohort {
+  id          String   @id @default(uuid())
+  programId   String
+  name        String
+  intakeYear  Int
+  durationYears Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  program AcademicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  classes ClassCohort[]
+
+  @@unique([programId, intakeYear])
+  @@index([programId, isActive, intakeYear])
+}
+
+model CurriculumPlan {
+  id            String   @id @default(uuid())
+  institutionId String
+  programId     String
+  name          String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  program AcademicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  versions CurriculumPlanVersion[]
+  suggestions CurriculumSuggestion[]
+
+  @@unique([programId])
+  @@index([institutionId])
+}
+
+model CurriculumPlanVersion {
+  id            String   @id @default(uuid())
+  planId        String
+  version       Int
+  effectiveFromYear Int
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  plan CurriculumPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CurriculumVersionAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  entries CurriculumPlanEntry[]
+  offerings CourseOffering[]
+  suggestions CurriculumSuggestion[]
+
+  @@unique([planId, version])
+  @@index([planId, effectiveFromYear])
+}
+
+model CurriculumPlanEntry {
+  id String @id @default(uuid())
+  planVersionId String
+  courseUnitId String
+  studyYear Int
+  semesterNumber Int
+  minGroupSize Int @default(5)
+  maxGroupSize Int @default(10)
+  enrollmentRequiresApproval Boolean?
+
+  planVersion CurriculumPlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Cascade)
+  courseUnit CourseUnit @relation(fields: [courseUnitId], references: [id], onDelete: Restrict)
+  sourceOfferings CourseOffering[]
+
+  @@unique([planVersionId, courseUnitId, studyYear, semesterNumber])
+  @@index([planVersionId, studyYear, semesterNumber])
+}
+
+model AcademicYearGeneration {
+  id String @id @default(uuid())
+  academicYearId String @unique
+  status AcademicGenerationStatus @default(RUNNING)
+  actorId String?
+  planVersions Json
+  result Json?
+  errorSummary String?
+  startedAt DateTime @default(now())
+  completedAt DateTime?
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  offerings CourseOffering[]
+
+  @@index([status, startedAt])
+}
+
+model CurriculumSuggestion {
+  id String @id @default(uuid())
+  institutionId String
+  programId String
+  planId String
+  classId String
+  suggestedById String
+  sourcePlanVersionId String?
+  courseUnitId String?
+  studyYear Int
+  semesterNumber Int
+  action String
+  reason String
+  status CurriculumSuggestionStatus @default(PENDING)
+  decidedById String?
+  decisionReason String?
+  decidedAt DateTime?
+  createdAt DateTime @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  program AcademicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  plan CurriculumPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  class ClassCohort @relation(fields: [classId], references: [id], onDelete: Cascade)
+  suggestedBy User @relation("CurriculumSuggestionAuthor", fields: [suggestedById], references: [id], onDelete: Cascade)
+  sourcePlanVersion CurriculumPlanVersion? @relation(fields: [sourcePlanVersionId], references: [id], onDelete: SetNull)
+  decidedBy User? @relation("CurriculumSuggestionReviewer", fields: [decidedById], references: [id], onDelete: SetNull)
+  courseUnit CourseUnit? @relation(fields: [courseUnitId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status, createdAt])
 }
 
 model User {
@@ -103,13 +348,18 @@ model User {
   email              String   @unique
   passwordHash       String
   fullName           String
-  studentNumber      String?  @unique
-  registrationNumber String?  @unique
-  phoneNumber        String?  @unique
+  studentNumber      String?
+  registrationNumber String?
+  phoneNumber        String?
   acceptedTerms      Boolean  @default(false)
   isActive           Boolean  @default(true)
   sessionVersion     Int      @default(0)
   isEmailVerified    Boolean  @default(false)
+  schoolEmail        String?  @unique
+  schoolEmailVerifiedAt DateTime?
+  schoolEmailVerificationToken String?
+  schoolEmailVerificationExpires DateTime?
+  phoneVerifiedAt DateTime?
   verificationToken  String?
   verificationTokenExpires DateTime?
   resetToken         String?
@@ -125,10 +375,84 @@ model User {
   submissions        Submission[]
   issues             Issue[]
   notifications      Notification[]
+  uploadedMaterials  CourseMaterial[] @relation("MaterialUploader")
+  reviewedMaterials  CourseMaterial[] @relation("MaterialReviewer")
   auditLogs          AuditLog[]
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
+  identifierClaims IdentifierClaim[] @relation("IdentifierClaimant")
+  reviewedIdentifierClaims IdentifierClaim[] @relation("IdentifierClaimReviewer")
+  enrollmentDecisions Enrollment[] @relation("EnrollmentDecisionActor")
+  enrollmentEvents EnrollmentEvent[]
+  curriculumVersions CurriculumPlanVersion[] @relation("CurriculumVersionAuthor")
+  curriculumSuggestions CurriculumSuggestion[] @relation("CurriculumSuggestionAuthor")
+  reviewedCurriculumSuggestions CurriculumSuggestion[] @relation("CurriculumSuggestionReviewer")
+  academicYearGenerations AcademicYearGeneration[]
+  mobileSessions MobileSession[]
+
+  @@unique([institutionId, studentNumber])
+  @@unique([institutionId, registrationNumber])
+}
+
+model MobileSession {
+  id              String   @id @default(uuid())
+  userId          String
+  sessionVersion  Int
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model IdentifierClaim {
+  id                 String               @id @default(uuid())
+  institutionId      String
+  claimantId         String
+  studentNumber      String?
+  registrationNumber String?
+  status             IdentifierClaimStatus @default(PENDING)
+  decisionReason     String?
+  decidedAt          DateTime?
+  decidedById        String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  claimant    User        @relation("IdentifierClaimant", fields: [claimantId], references: [id], onDelete: Cascade)
+  decidedBy   User?       @relation("IdentifierClaimReviewer", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status, createdAt])
+  @@index([claimantId, status])
+}
+
+model CourseMaterial {
+  id          String           @id @default(uuid())
+  offeringId  String
+  uploaderId  String
+  reviewerId  String?
+  title       String
+  description String           @default("")
+  category    MaterialCategory
+  status      MaterialStatus   @default(PENDING)
+  source      MaterialSource
+  url         String?
+  storageKey  String?          @unique
+  sizeBytes   Int?
+  paperYear   Int?
+  createdAt   DateTime         @default(now())
+  reviewedAt  DateTime?
+
+  offering    CourseOffering   @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  uploader    User             @relation("MaterialUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  reviewer    User?            @relation("MaterialReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([offeringId, status, category])
+  @@index([uploaderId, status])
 }
 
 model UserRole {
@@ -146,20 +470,47 @@ model Enrollment {
   id         String   @id @default(uuid())
   studentId  String
   offeringId String
+  status     EnrollmentStatus @default(ACTIVE)
+  requestedAt DateTime @default(now())
+  decidedAt DateTime?
+  decidedById String?
+  decisionReason String?
+  withdrawnAt DateTime?
+  removedAt DateTime?
   createdAt  DateTime @default(now())
 
   student    User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
   offering   CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
   memberships GroupMembership[]
+  decidedBy User? @relation("EnrollmentDecisionActor", fields: [decidedById], references: [id], onDelete: SetNull)
+  events EnrollmentEvent[]
 
   @@unique([studentId, offeringId])
   @@index([studentId])
   @@index([offeringId])
+  @@index([status, offeringId])
+}
+
+model EnrollmentEvent {
+  id String @id @default(uuid())
+  enrollmentId String
+  actorId String?
+  status EnrollmentStatus
+  action String
+  reason String?
+  createdAt DateTime @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([enrollmentId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model Group {
   id          String      @id @default(uuid())
   offeringId  String
+  sequenceNumber Int
   name        String
   leaderId    String
   status      GroupStatus @default(FORMING)
@@ -177,6 +528,7 @@ model Group {
   @@index([offeringId])
   @@index([status])
   @@unique([id, offeringId])
+  @@unique([offeringId, sequenceNumber])
 }
 
 model GroupMembership {

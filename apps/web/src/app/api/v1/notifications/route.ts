@@ -13,6 +13,17 @@ export async function GET(request: Request) {
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
+    const verification = await db.user.findUnique({
+      where: { id: scope.userId },
+      select: { phoneVerifiedAt: true, schoolEmailVerifiedAt: true },
+    });
+    if (!verification?.phoneVerifiedAt || !verification.schoolEmailVerifiedAt) {
+      return NextResponse.json({
+        code: 'SCHOOL_EMAIL_VERIFICATION_REQUIRED',
+        message: 'Verify your phone and school email to view private course updates.',
+      }, { status: 403 });
+    }
+
     const url = new URL(request.url);
     const unreadOnly = url.searchParams.get('unread') === 'true';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10));

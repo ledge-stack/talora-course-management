@@ -5,13 +5,6 @@ import SidebarNav from './SidebarNav';
 import CourseSwitcher from '../../components/CourseSwitcher';
 import DashboardClientShell from './DashboardClientShell';
 import PhoneOnboardingModal from './PhoneOnboardingModal';
-import type { AcademicTerm, ClassCohort, CourseOffering, CourseUnit } from '@talora/database';
-
-type OfferingWithRelations = CourseOffering & {
-  unit: CourseUnit;
-  class: ClassCohort;
-  term: AcademicTerm;
-};
 
 export const metadata = {
   title: 'Talora — Class & Group Coordination Platform',
@@ -20,17 +13,19 @@ export const metadata = {
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const token = cookies().get('talora_token')?.value;
+  const token = (await cookies()).get('talora_token')?.value;
   let userInitials = 'U';
   let userName = 'Unknown User';
   let userRole = 'Student';
   let unreadCount = 0;
   let userNeedsOnboarding = false;
   let currentUserId = '';
+  let currentPhoneNumber = '';
+  let acceptedTerms = false;
 
-  let availableOfferings: OfferingWithRelations[] = [];
-  const activeOfferingId: string | null = cookies().get('active_offering_id')?.value || null;
-  const scopeHeader = headers().get('x-user-scope');
+  let availableOfferings: any[] = [];
+  const activeOfferingId: string | null = (await cookies()).get('active_offering_id')?.value || null;
+  const scopeHeader = (await headers()).get('x-user-scope');
 
   if (scopeHeader) {
     try {
@@ -39,45 +34,45 @@ export default async function DashboardLayout({ children }: { children: React.Re
       const user = await db.user.findUnique({ where: { id: payload.userId } });
       if (user) {
         currentUserId = user.id;
-        userNeedsOnboarding = !user.phoneNumber || !user.acceptedTerms;
+        currentPhoneNumber = user.phoneNumber || '';
+        acceptedTerms = user.acceptedTerms;
+        userNeedsOnboarding = !user.phoneNumber || !user.phoneVerifiedAt || !user.acceptedTerms;
         userName = user.fullName;
         userInitials = user.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-        
+
         // Prioritize showing the highest role
-        const topRole = payload.roles.find(r => r.role === 'PLATFORM_ADMIN')
-                     || payload.roles.find(r => r.role === 'CLASS_REPRESENTATIVE')
+        const topRole = payload.roles.find((r: any) => r.role === 'PLATFORM_ADMIN')
+                     || payload.roles.find((r: any) => r.role === 'CLASS_REPRESENTATIVE')
                      || payload.roles[0];
-                     
+
         userRole = topRole?.role?.replace('_', ' ')?.toLowerCase() || 'Student';
         unreadCount = await db.notification.count({ where: { userId: user.id, isRead: false } });
 
-        const isPlatformAdmin = payload.roles.some(role => role.role === 'PLATFORM_ADMIN');
-        const representativeClassIds = payload.roles.flatMap(role =>
-          role.role === 'CLASS_REPRESENTATIVE' && role.classId ? [role.classId] : []
-        );
+        // Fetch available offerings for this user
+        // We look at their enrollments
+        const canShowStudentCourses = !!user.schoolEmailVerifiedAt && !!user.phoneVerifiedAt;
+        const isOperationalRole = payload.roles.some(role => role.role === 'PLATFORM_ADMIN' || role.role === 'CLASS_REPRESENTATIVE');
+        const enrollments = canShowStudentCourses || isOperationalRole ? await db.enrollment.findMany({
+          where: { studentId: user.id, status: 'ACTIVE' },
+          include: { offering: { include: { unit: true, class: true, term: true } } }
+        }) : [];
+        availableOfferings = enrollments.map(e => ({
+          id: e.offering.id,
+          unit: { title: e.offering.unit.title },
+          class: { name: e.offering.class.name }
+        }));
 
-        if (isPlatformAdmin) {
-          availableOfferings = await db.courseOffering.findMany({
-            where: { term: { institutionId: user.institutionId } },
-            include: { unit: true, class: true, term: true },
-            orderBy: [{ term: { startDate: 'desc' } }, { unit: { code: 'asc' } }],
+        // Representatives need assigned courses even if they have no enrollment.
+        // Keep the course switcher scoped to this institution and assigned class.
+        const repClassIds = payload.roles.filter(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId).map(r => r.classId!);
+        if (repClassIds.length || payload.roles.some(r => r.role === 'PLATFORM_ADMIN')) {
+          const managed = await db.courseOffering.findMany({
+            where: { term: { institutionId: user.institutionId },
+              ...(payload.roles.some(r => r.role === 'PLATFORM_ADMIN') ? {} : { classId: { in: repClassIds } }) },
+            include: { unit: true, class: true }, orderBy: { createdAt: 'desc' }, take: 100,
           });
-        } else if (representativeClassIds.length > 0) {
-          availableOfferings = await db.courseOffering.findMany({
-            where: {
-              classId: { in: representativeClassIds },
-              term: { institutionId: user.institutionId },
-            },
-            include: { unit: true, class: true, term: true },
-            orderBy: [{ term: { startDate: 'desc' } }, { unit: { code: 'asc' } }],
-          });
-        } else {
-          const enrollments = await db.enrollment.findMany({
-            where: { studentId: user.id },
-            include: { offering: { include: { unit: true, class: true, term: true } } },
-            orderBy: { createdAt: 'desc' },
-          });
-          availableOfferings = enrollments.map(e => e.offering);
+          for (const o of managed) if (!availableOfferings.some((existing: any) => existing.id === o.id))
+            availableOfferings.push({ id: o.id, unit: { title: o.unit.title, code: o.unit.code }, class: { name: o.class.name } });
         }
       }
     } catch (e) {
@@ -86,7 +81,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   // Build course context label for sidebar
-  const activeOffering = availableOfferings.find(offering => offering.id === activeOfferingId) || availableOfferings[0];
+  const activeOffering = availableOfferings.find((o: any) => o.id === activeOfferingId) || availableOfferings[0];
   const courseContext = activeOffering
     ? `${activeOffering.class?.name} · ${activeOffering.unit?.title}`
     : '';
@@ -116,7 +111,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (userNeedsOnboarding) {
     return (
       <div className="flex h-screen bg-bg-base overflow-hidden w-full items-center justify-center">
-        <PhoneOnboardingModal userId={currentUserId} />
+        <PhoneOnboardingModal userId={currentUserId} initialPhoneNumber={currentPhoneNumber} termsAlreadyAccepted={acceptedTerms} />
       </div>
     );
   }

@@ -1,20 +1,19 @@
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
-import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import React from 'react';
 import { headers } from 'next/headers';
-import { db } from '@talora/database';
+import { db, Prisma } from '@talora/database';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import TimetableGrid from './TimetableGrid';
 import CourseContactsClient from './CourseContactsClient';
 import PrintButton from './PrintButton';
 import type { UserScope } from '@talora/auth';
-import type { CourseUnit, TimetableEvent } from '@talora/database';
 
 export const dynamic = 'force-dynamic';
 
 export default async function TimetablePage() {
-  const scopeHeader = headers().get('x-user-scope');
-  let events: TimetableEvent[] = [];
-  let courseUnits: Array<CourseUnit & { offeringId: string }> = [];
+  const scopeHeader = (await headers()).get('x-user-scope');
+  let events: any[] = [];
+  let courseUnits: any[] = [];
   let offeringName = 'No Offering Selected';
   let canEdit = false;
 
@@ -26,44 +25,34 @@ export default async function TimetablePage() {
       if (offering) {
         canEdit = await canManageOffering(scope, offering.id);
         offeringName = `${offering.term.name} · ${offering.class.name} Timetable`;
-
-        const isManagerForClass = scope.roles.some(
-          role => role.role === 'PLATFORM_ADMIN' ||
-            (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering.classId)
-        );
-        const accessibleOfferingIds = isManagerForClass
-          ? undefined
-          : (await db.enrollment.findMany({
-              where: {
-                studentId: scope.userId,
-                offering: { classId: offering.classId, termId: offering.termId },
-              },
-              select: { offeringId: true },
-            })).map(enrollment => enrollment.offeringId);
-
-        // Students see timetable and contact data only for courses they are enrolled in.
-        const offeringsForClass = await db.courseOffering.findMany({
-          where: {
-            classId: offering.classId,
-            termId: offering.termId,
-            ...(accessibleOfferingIds ? { id: { in: accessibleOfferingIds } } : {}),
-          },
-          include: { unit: true }
+        const isRepresentative = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+        const isPlatformAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
+        const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);
+        const offeringFilter: Prisma.CourseOfferingWhereInput = isRepresentative
+          ? {
+              ...(!isPlatformAdmin ? { classId: { in: repClassIds } } : {}),
+              termId: offering.termId,
+              term: { institutionId: offering.term.institutionId },
+            }
+          : { termId: offering.termId, enrollments: { some: { studentId: scope.userId, status: 'ACTIVE' } } };
+        const authorizedOfferings = await db.courseOffering.findMany({
+          where: offeringFilter,
+          include: { unit: true },
         });
         
-        courseUnits = offeringsForClass.map(o => ({
+        courseUnits = authorizedOfferings.map(o => ({
           ...o.unit,
           offeringId: o.id
         }));
 
         const dbEvents = await db.timetableEvent.findMany({
-          where: { offeringId: { in: offeringsForClass.map(o => o.id) } }
+          where: { offeringId: { in: authorizedOfferings.map(o => o.id) } }
         });
         events = dbEvents;
       }
-    } catch (error) {
-      offeringName = error instanceof Error ? `Error: ${error.message}` : 'Unable to load timetable';
-      console.error(error);
+    } catch (e: any) {
+      offeringName = 'Error: ' + e.message;
+      console.error(e);
     }
   }
 

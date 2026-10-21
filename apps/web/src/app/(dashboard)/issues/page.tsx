@@ -1,4 +1,4 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { Card } from '@/components/ui/Card';
@@ -9,7 +9,7 @@ import CreateIssueButton from './CreateIssueButton';
 import IssueActionButtons from './IssueActionButtons';
 
 export default async function IssuesPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let issues: any[] = [];
   let offeringName = 'No Offering Selected';
   let offeringId = '';
@@ -18,11 +18,10 @@ export default async function IssuesPage() {
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
-      isRep = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
-
       const offering = await resolveAuthorizedOffering(payload);
 
       if (offering) {
+        isRep = await canManageOffering(payload, offering.id);
         offeringId = offering.id;
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         

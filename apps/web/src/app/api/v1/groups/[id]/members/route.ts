@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
@@ -20,29 +20,38 @@ export async function POST(
     
     let studentId = scope.userId;
     const body = await request.json().catch(() => ({}));
-    
-    if (body.studentId) {
-      studentId = typeof body.studentId === 'string' ? body.studentId.trim() : body.studentId;
-    } else if (body.studentNumber) {
-      const trimmedStudentNumber = typeof body.studentNumber === 'string' ? body.studentNumber.trim() : body.studentNumber;
-      const student = await db.user.findFirst({ where: { studentNumber: trimmedStudentNumber } });
-      if (!student) return NextResponse.json({ code: 'NOT_FOUND', message: 'No student found with that student number' }, { status: 404 });
-      studentId = student.id;
-    }
 
     const group = await db.group.findUnique({
-      where: { id: params.id },
+      where: { id: (await params).id },
       include: {
-        offering: true,
+        offering: { include: { term: true } },
         _count: { select: { memberships: true } }
       }
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    const isRep = await canManageOffering(scope, group.offeringId);
+    const isLeader = group.leaderId === scope.userId;
+    if ((body.studentId || body.studentNumber) && !isRep && !isLeader) {
+      return NextResponse.json({ code: 'FORBIDDEN', message: 'Only the Group Leader or an assigned representative can add another member' }, { status: 403 });
+    }
+
+    if (body.studentId) {
+      studentId = typeof body.studentId === 'string' ? body.studentId.trim() : body.studentId;
+    } else if (body.studentNumber) {
+      const trimmedStudentNumber = typeof body.studentNumber === 'string' ? body.studentNumber.trim() : body.studentNumber;
+      const student = await db.user.findFirst({
+        where: { studentNumber: trimmedStudentNumber, institutionId: group.offering.term.institutionId },
+        select: { id: true },
+      });
+      if (!student) return NextResponse.json({ code: 'NOT_FOUND', message: 'No student found with that student number' }, { status: 404 });
+      studentId = student.id;
+    }
+
     const student = await db.user.findUnique({ where: { id: studentId }, select: { institutionId: true } });
-    if (!student || student.institutionId !== (await db.academicTerm.findUnique({ where: { id: group.offering.termId } }))?.institutionId) return NextResponse.json({ error: 'Student is outside this institution' }, { status: 403 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+    if (!student || student.institutionId !== group.offering.term.institutionId) return NextResponse.json({ error: 'Student is outside this institution' }, { status: 403 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ error: 'Student must enroll before joining a group' }, { status: 403 });
     
     if (group.isLocked) {
@@ -53,9 +62,6 @@ export async function POST(
     if (group._count.memberships + reservations >= group.offering.maxGroupSize) {
       return NextResponse.json({ code: 'CONFLICT', message: 'Group is full' }, { status: 409 });
     }
-
-    const isRep = await canManageOffering(scope, group.offeringId);
-    const isLeader = group.leaderId === scope.userId;
 
     if (studentId !== scope.userId) {
       // Trying to add someone else
@@ -69,21 +75,12 @@ export async function POST(
       }
     }
 
-    const membership = await addGroupMember(group.id, studentId);
-
-    const pendingReqs = await db.groupChangeRequest.findMany({
-      where: {
-        studentId: studentId,
-        status: 'PENDING',
-        group: { offeringId: group.offeringId }
-      }
-    });
-    if (pendingReqs.length > 0) {
-      await db.groupChangeRequest.updateMany({
-        where: { id: { in: pendingReqs.map(r => r.id) } },
-        data: { status: 'REJECTED' }
+    const membership = await addGroupMember(group.id, studentId, async tx => {
+      await tx.groupChangeRequest.updateMany({
+        where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
+        data: { status: 'REJECTED' },
       });
-    }
+    });
 
     return NextResponse.json({ data: membership }, { status: 201 });
   } catch (error: any) {

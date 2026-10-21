@@ -1,93 +1,48 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { removeGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
-
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string, studentId: string } }
+  { params }: { params: Promise<{ id: string; studentId: string }> },
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
-
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-
+    const { id: groupId, studentId } = await params;
     const group = await db.group.findUnique({
-      where: { id: params.id },
-      include: {
-        offering: true,
-        _count: { select: { memberships: true } }
-      }
+      where: { id: groupId },
+      select: { id: true, offeringId: true, leaderId: true, isLocked: true, status: true },
     });
-
-    if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!group || group.status === 'ARCHIVED') return NextResponse.json({ code: 'NOT_FOUND', message: 'Active group not found' }, { status: 404 });
+    const isSelf = studentId === scope.userId;
+    const isRepresentative = await canManageOffering(scope, group.offeringId);
+    const isLeader = group.leaderId === scope.userId;
+    if (!isSelf && !isRepresentative && !isLeader) {
+      return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    }
     if (group.isLocked) return NextResponse.json({ code: 'FORBIDDEN', message: 'Group is locked' }, { status: 403 });
 
-    // Only class reps or group leader (removing someone else or themselves), or student (removing themselves) can do this.
-    // For MVP, we'll allow it if they are the student themselves or a Class Rep.
-    const isSelf = params.studentId === scope.userId;
-    const isRep = await canManageOffering(scope, group.offeringId);
-    const isLeader = group.leaderId === scope.userId;
-
-    if (!isSelf && !isRep && !isLeader) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to remove this member' }, { status: 403 });
-    }
-
-    // Leader cannot leave without transferring leadership, unless they are the last member
-    if (isSelf && isLeader && group._count.memberships > 1) {
-      return NextResponse.json({ code: 'CONFLICT', message: 'Group leader must transfer leadership before leaving' }, { status: 409 });
-    }
-
-    await db.groupMembership.deleteMany({
-      where: {
-        groupId: params.id,
-        studentId: params.studentId
-      }
+    const result = await removeGroupMember(groupId, studentId, scope.userId, {
+      allowLeaderRemoval: isRepresentative && !isSelf,
     });
 
-    // Update status if it dropped below min size
-    if (group._count.memberships - 1 < group.offering.minGroupSize && group.status === 'COMPLETE') {
-      const { GroupStatus } = await import('@talora/database');
-      await db.group.update({
-        where: { id: group.id },
-        data: { status: GroupStatus.FORMING }
-      });
+    if (result.kind === 'missing') return NextResponse.json({ code: 'NOT_FOUND', message: 'Member not found in this group' }, { status: 404 });
+    if (result.kind === 'leader_transfer_required') {
+      return NextResponse.json({ code: 'CONFLICT', message: 'Group leader must transfer leadership before leaving' }, { status: 409 });
     }
-
-    // If last member leaves, delete the group?
-    if (group._count.memberships - 1 === 0) {
-      if (await db.submission.count({ where: { groupId: group.id } }) > 0) {
-        await db.group.update({ where: { id: group.id }, data: { status: 'ARCHIVED', isOpen: false } });
-      } else {
-        await db.group.delete({ where: { id: group.id } });
-      }
-
-      // Renumber remaining standard "Group N" groups
-      const allGroups = await db.group.findMany({
-        where: { offeringId: group.offeringId },
-        orderBy: { createdAt: 'asc' }
-      });
-
-      let number = 1;
-      for (const g of allGroups) {
-        if (/^Group \d+$/i.test(g.name)) {
-           await db.group.update({
-              where: { id: g.id },
-              data: { name: `Group ${number}` }
-           });
-           number++;
-        }
-      }
-    }
-
-    return NextResponse.json({ message: 'Member removed' });
+    if (result.kind === 'locked') return NextResponse.json({ code: 'FORBIDDEN', message: 'Group is locked' }, { status: 403 });
+    return NextResponse.json({ message: 'Member removed', archived: result.archived, remainingCount: result.remainingCount });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if ((error as { code?: string }).code === 'P2034') {
+      return NextResponse.json({ code: 'CONFLICT', message: 'Group changed concurrently; reload and retry' }, { status: 409 });
+    }
     console.error('Error removing member:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

@@ -1,7 +1,7 @@
 # Talora — System Architecture Document
 
-**Version:** 1.1
-**Last Updated:** October 2026
+**Version:** 1.2
+**Last Updated:** September 2026
 **Architecture Style:** API-first Modular Monolith
 **Primary Stack:** Next.js (Vercel), Flutter, Serverless PostgreSQL (Neon), Brevo SMTP
 
@@ -21,7 +21,8 @@ For the MVP, a **modular monolith** is used over independent microservices. It p
 - **Application:** Next.js API / Serverless Functions (deployed to Vercel)
 - **Data & Providers:**
   - Serverless PostgreSQL (System of Record) via Neon
-  - **Email:** Brevo SMTP relay (`smtp-relay.brevo.com:587`) for password-reset codes and account emails
+  - **Email:** SMTP relay for password-reset OTP
+  - **Optional object storage:** private Cloudflare R2 bucket for course PDFs; HTTPS links work without R2
 - **Security & Routing:** Next.js Middleware protects internal `/api/v1` routes and the dashboard, while explicitly whitelisting public auth routes (`/login`, `/register`, `/forgot-password`, `/verify`, `/reset-password`).
 
 ---
@@ -56,14 +57,14 @@ talora/
   - One active leader per group
   - Group capacity constraints enforced via atomic predicates / database locking
 - **Roster Composition:** Class rosters dynamically query and combine `Enrollment` and `GroupMembership` entities to guarantee consistent grouping data upon export. Ungrouped student counts are strictly filtered to enrolled students to prevent phantom counts.
-- **URL-based Submissions:** Eliminate the need for costly Object Storage systems.
+- **URL-based Assignment Submissions:** Coursework submissions remain links. The separate course-materials library can store PDFs in an optional private R2 bucket.
 
 ---
 
 ## 5. Authentication & Security
 
 - **JWT-based Auth:** Stateless JWTs stored in HTTP-only cookies (web).
-- **Verification:** Registration requires Firebase Phone Authentication. Password resets use six-digit codes delivered through Brevo SMTP; keyed digests and 15-minute expiry are stored on the `User` record as `resetToken` / `resetTokenExpires`.
+- **Verification:** Current web registration verifies a Firebase phone credential. Password resets use a 6-digit time-limited email OTP (`resetToken` / `resetTokenExpires` on `User`). Legacy verification fields remain in the schema.
 - **Rate Limiting:** Sensitive auth endpoints are protected by a configurable rate limiter (`@/lib/rateLimit`).
 - **RBAC:** Roles (`PLATFORM_ADMIN`, `CLASS_REPRESENTATIVE`, `GROUP_LEADER`, `STUDENT`) are scoped to institution/class/offering via the `UserRole` model.
 - **Middleware:** Whitelist-based Next.js middleware protects all dashboard and API routes.
@@ -82,6 +83,9 @@ Notifications are currently generated for:
 - **New Announcements** — fan-out to all enrolled students in the offering
 - **New Assignments** — fan-out to all enrolled students in the offering
 - **Issue Status Updates** — targeted to the student who raised the issue
+- **Approved Course Materials** — fan-out to students enrolled in the offering, once per publication
+
+The web notifications page links to the relevant destination and loads notifications in pages. Browser push and mobile push are not part of this branch.
 
 ---
 
@@ -118,5 +122,6 @@ Key models:
 | `Assignment` | Coursework tasks per offering with due dates |
 | `Submission` | URL-based student submission per assignment |
 | `Notification` | User-targeted alert, with `referenceId`/`referenceType` for lifecycle management |
+| `CourseMaterial` | Offering-scoped suggested resource, review status, optional R2 object key |
 | `AuditLog` | Immutable action trail (userId set to NULL on user deletion) |
 | `PasswordResetRequest` | Legacy model — superseded by the OTP reset flow. Retained for historical data. |

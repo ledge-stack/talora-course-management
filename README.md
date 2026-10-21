@@ -117,14 +117,27 @@ npm run format
 - [Product Requirements Document (PRD)](docs/PRODUCT_REQUIREMENTS.md)
 - [Entity Relationship Diagram](docs/ERD.md)
 - [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Talora Recovery and Product Delivery Plan](docs/TALORA_RECOVERY_PLAN.md)
+- [Impeccable UI/UX Design Standard](DESIGN.md)
 - [OpenAPI Specification](packages/contracts/openapi.yaml)
 - [Infrastructure & Deployment Guide](infrastructure/deployment/README.md)
+- [Course Materials & R2 Setup](docs/COURSE_MATERIALS.md)
 
 ---
 
 ## 🤝 Contributing
 
-Please see [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and branch policies.
+Please see [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and branch policies. Repository-wide coding, privacy, and security requirements are in [AGENTS.md](AGENTS.md).
+
+### UI/UX quality standard
+
+All interface and user-experience changes follow the repository's required [Impeccable skill](.agents/skills/impeccable/SKILL.md) and Talora-specific [design standard](DESIGN.md). The project hook checks UI edits. On a fresh checkout, install the pinned tool and enable its hook with:
+
+```bash
+bash scripts/setup-impeccable.sh
+```
+
+The tool downloads its platform engine only when needed and verifies the published SHA-256 checksum before running it.
 
 ---
 

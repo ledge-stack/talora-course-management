@@ -10,7 +10,7 @@ import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   let offeringName = 'No Offering Selected';
   let stats = {
     ungrouped: 0,

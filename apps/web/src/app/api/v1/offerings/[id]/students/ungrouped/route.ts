@@ -8,25 +8,25 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    if (!(await canManageOffering(scope, params.id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
 
     if (!isRep) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Only Class Reps can view ungrouped students' }, { status: 403 });
     }
 
-    const offeringId = params.id;
+    const offeringId = (await params).id;
 
     // Fetch all students enrolled in this offering
     const enrollments = await db.enrollment.findMany({
-      where: { offeringId },
+      where: { offeringId, status: 'ACTIVE' },
       include: {
         student: {
           select: {

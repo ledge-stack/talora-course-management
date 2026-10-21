@@ -4,7 +4,7 @@ import { db } from '@talora/database';
 import { loadCurrentScope } from '@/lib/authorization';
 
 export default async function InstitutionsPage() {
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   if (!scopeHeader) redirect('/');
 
   const scope = await loadCurrentScope(scopeHeader);

@@ -1,18 +1,16 @@
-import { canManageOffering } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { scopeFromToken } from '@/lib/authorization';
-import { cookies } from 'next/headers';
+import { createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
-    const offeringId = params.id;
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
+    const offeringId = (await params).id;
     if (!(await canManageOffering(payload, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     
     // Verify user is rep or admin
@@ -32,7 +30,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
     // Find all enrolled students who are NOT in a group for this offering
     const enrollments = await db.enrollment.findMany({
-      where: { offeringId },
+      where: { offeringId, status: 'ACTIVE' },
       include: { student: true }
     });
     
@@ -100,44 +98,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
           openGroupsWithSpace.splice(randomIndex, 1);
         }
       } else {
-        // No open groups available, create a new one
-        const existingGroups = await db.group.findMany({
-          where: { offeringId },
-          select: { name: true }
-        });
-        
-        let maxNumber = 0;
-        for (const g of existingGroups) {
-          const match = g.name.match(/Group (\d+)/i);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            if (num > maxNumber) maxNumber = num;
-          }
-        }
-        const groupName = `Group ${maxNumber + 1}`;
-
-        const newGroup = await db.group.create({
-          data: {
-            name: groupName,
-            offeringId,
-            leaderId: student.id,
-            isOpen: true,
-            memberships: {
-              create: {
-                studentId: student.id
-              }
-            }
-          }
-        });
-        
-        // Also assign a GROUP_LEADER role
-        await db.userRole.create({
-          data: {
-            userId: student.id,
-            role: 'GROUP_LEADER',
-            classId: offering.classId
-          }
-        });
+        const newGroup = await createGroupWithNextNumber(offeringId, student.id, { addLeaderAsMember: true });
         
         assignedCount++;
         newGroupsCreated++;
@@ -159,6 +120,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     });
 
   } catch (error: any) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     console.error('Error in bulk auto-assign:', error);
     return NextResponse.json({ message: error.message }, { status: 500 });
   }

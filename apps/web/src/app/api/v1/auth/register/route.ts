@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { hashPassword } from '@talora/auth';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { sendEmail } from '@/lib/email';
+import { sendEmail, escapeHtml } from '@/lib/email';
 import { rateLimit } from '@/lib/rateLimit';
 import { verifyFirebaseToken } from '@/lib/firebase-admin';
+import { createOtp, hashOtp } from '@/lib/otp';
+import { isSchoolEmailAddress } from '@/lib/school-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     // eslint-disable-next-line prefer-const
-    let { fullName, email, studentNumber, registrationNumber, phoneNumber, password } = body;
+    let { fullName, email, studentNumber, registrationNumber, phoneNumber, password, schoolEmail } = body;
 
     if (!fullName || !email || !studentNumber || !registrationNumber || !phoneNumber || !password) {
       return NextResponse.json({ error: 'All fields are required.' }, { status: 400 });
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
     studentNumber = studentNumber.replace(/\s+/g, '');
     registrationNumber = registrationNumber.replace(/\s+/g, '').toUpperCase();
     email = email.trim().toLowerCase();
+    schoolEmail = typeof schoolEmail === 'string' && schoolEmail.trim() ? schoolEmail.trim().toLowerCase() : null;
 
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password must be at least 8 characters long.' }, { status: 400 });
@@ -69,6 +71,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Platform configuration error: No institution found.' }, { status: 500 });
     }
 
+    if (!schoolEmail && isSchoolEmailAddress(email, institution.schoolEmailDomains)) schoolEmail = email;
+    if (schoolEmail && !isSchoolEmailAddress(schoolEmail, institution.schoolEmailDomains)) {
+      return NextResponse.json({ error: 'Use your institution’s school webmail address, or leave this field blank and continue with limited access.' }, { status: 400 });
+    }
+
     const { firebaseIdToken } = body;
     if (!firebaseIdToken) {
       return NextResponse.json({ error: 'Phone verification is required. Please verify your phone number first.' }, { status: 400 });
@@ -89,6 +96,9 @@ export async function POST(req: NextRequest) {
     }
 
     const hashedPassword = await hashPassword(password);
+    const emailOtp = createOtp();
+    const schoolEmailOtp = schoolEmail && schoolEmail !== email ? createOtp() : null;
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
     const newUser = await db.user.create({
       data: {
@@ -97,10 +107,16 @@ export async function POST(req: NextRequest) {
         studentNumber,
         registrationNumber,
         phoneNumber,
+        phoneVerifiedAt: new Date(),
+        schoolEmail,
+        schoolEmailVerificationToken: schoolEmailOtp ? hashOtp(schoolEmailOtp) : null,
+        schoolEmailVerificationExpires: schoolEmailOtp ? otpExpiresAt : null,
+        verificationToken: hashOtp(emailOtp),
+        verificationTokenExpires: otpExpiresAt,
         acceptedTerms: body.acceptedTerms,
         passwordHash: hashedPassword,
         institutionId: institution.id,
-        isEmailVerified: true, // Auto-verify since they verified phone
+        isEmailVerified: false,
       }
     });
 
@@ -112,7 +128,29 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return NextResponse.json({ success: true, userId: newUser.id, requiresVerification: false }, { status: 201 });
+    const emailVerification = await sendEmail({
+      to: email,
+      subject: 'Verify your Talora email address',
+      html: `<p>Hi ${escapeHtml(fullName)},</p><p>Your Talora email verification code is <strong>${emailOtp}</strong>. It expires in 15 minutes.</p>`,
+    });
+    let schoolEmailVerificationSent = false;
+    if (schoolEmail && schoolEmailOtp) {
+      const schoolVerification = await sendEmail({
+        to: schoolEmail,
+        subject: 'Verify your school webmail for Talora',
+        html: `<p>Hi ${escapeHtml(fullName)},</p><p>Your school webmail verification code is <strong>${schoolEmailOtp}</strong>. It expires in 15 minutes. This confirms access to the mailbox only; it does not verify your student or registration numbers.</p>`,
+      });
+      schoolEmailVerificationSent = schoolVerification.success;
+    }
+
+    return NextResponse.json({
+      success: true,
+      userId: newUser.id,
+      requiresVerification: true,
+      verificationEmailSent: emailVerification.success,
+      requiresSchoolEmailVerification: !!schoolEmail,
+      schoolEmailVerificationSent,
+    }, { status: 201 });
   } catch (err: any) {
     console.error('Registration Error:', err);
     if (err.code === 'P2002') {

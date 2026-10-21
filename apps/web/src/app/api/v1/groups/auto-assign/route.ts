@@ -1,8 +1,8 @@
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
-import { addGroupMember } from '@/lib/group-membership';
+import { addGroupMember, createGroupWithNextNumber } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,8 @@ export async function POST(request: Request) {
     });
 
     if (!offering) return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
-    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } } });
+    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Offering not found' }, { status: 404 });
+    const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ error: 'Enroll in this course first' }, { status: 403 });
 
     // Check if already in a group
@@ -61,46 +62,7 @@ export async function POST(request: Request) {
     }
 
     // No open groups available, create a new one
-    const student = await db.user.findUnique({ where: { id: studentId } });
-    const studentName = student?.fullName || 'Student';
-    
-    // Auto-generate a name
-    const existingGroups = await db.group.findMany({
-      where: { offeringId },
-      select: { name: true }
-    });
-    let maxNumber = 0;
-    for (const g of existingGroups) {
-      const match = g.name.match(/Group (\d+)/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num > maxNumber) maxNumber = num;
-      }
-    }
-    const groupName = `Group ${maxNumber + 1} (${studentName.split(' ')[0]})`;
-
-    const newGroup = await db.group.create({
-      data: {
-        name: groupName,
-        offeringId,
-        leaderId: studentId,
-        isOpen: true,
-        memberships: {
-          create: {
-            studentId
-          }
-        }
-      }
-    });
-
-    // Also assign a GROUP_LEADER role
-    await db.userRole.create({
-      data: {
-        userId: studentId,
-        role: 'GROUP_LEADER',
-        classId: offering.classId
-      }
-    });
+    const newGroup = await createGroupWithNextNumber(offeringId, studentId, { addLeaderAsMember: true });
 
     return NextResponse.json({ data: newGroup, message: 'Created a new group for you' });
 

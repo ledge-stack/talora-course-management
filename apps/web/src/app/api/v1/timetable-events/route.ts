@@ -1,5 +1,4 @@
-import { canManageOffering, canViewOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -22,8 +21,12 @@ export async function GET(request: Request) {
       whereClause.offeringId = offeringId;
     } else {
       // Fetch for all enrolled offerings
-      const enrollments = await db.enrollment.findMany({ where: { studentId: scope.userId }, select: { offeringId: true } });
-      const offeringIds = enrollments.map(e => e.offeringId);
+      const enrollments = await db.enrollment.findMany({ where: { studentId: scope.userId, status: 'ACTIVE' }, select: { offeringId: true } });
+      const access = await Promise.all(enrollments.map(async enrollment => ({
+        offeringId: enrollment.offeringId,
+        allowed: await canViewOffering(scope, enrollment.offeringId),
+      })));
+      const offeringIds = access.filter(enrollment => enrollment.allowed).map(enrollment => enrollment.offeringId);
       whereClause.offeringId = { in: offeringIds };
     }
 

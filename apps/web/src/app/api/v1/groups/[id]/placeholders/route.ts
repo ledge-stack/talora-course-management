@@ -1,17 +1,15 @@
-import { canManageOffering, scopeFromToken } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
-    const groupId = params.id;
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
+    const groupId = (await params).id;
     
     // Verify user is leader or admin
     const group = await db.group.findUnique({
@@ -51,17 +49,17 @@ export async function POST(request: Request, { params }: { params: { id: string 
     
     return NextResponse.json({ message: 'Placeholder added', data: placeholder });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const token = cookies().get('talora_token')?.value;
-    if (!token) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    
-    const payload = await scopeFromToken(token);
-    const groupId = params.id;
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const payload = await loadCurrentScope(scopeHeader);
+    const groupId = (await params).id;
     
     const url = new URL(request.url);
     const placeholderId = url.searchParams.get('placeholderId');
@@ -79,6 +77,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     
     return NextResponse.json({ message: 'Placeholder removed' });
   } catch (err: any) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     return NextResponse.json({ message: err.message }, { status: 500 });
   }
 }

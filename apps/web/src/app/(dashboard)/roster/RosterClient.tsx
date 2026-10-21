@@ -8,6 +8,8 @@ type Student = {
   id: string;
   userId: string;
   name: string;
+  studentNumber?: string | null;
+  registrationNumber?: string | null;
   email: string;
   phoneNumber?: string | null;
   group: string;
@@ -18,6 +20,9 @@ type Student = {
 export default function RosterClient({ students, canEdit, offeringId }: { students: Student[], canEdit: boolean, offeringId?: string }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
+  const [removal, setRemoval] = useState<{ id: string; name: string } | null>(null);
+  const [removalReason, setRemovalReason] = useState('');
+  const [removing, setRemoving] = useState(false);
 
   // Extract unique group names for the filter dropdown
   const uniqueGroups = Array.from(new Set(students.map(s => s.group))).filter(g => g !== 'Unassigned').sort();
@@ -26,7 +31,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
     const matchesSearch = 
       student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       student.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.id.toLowerCase().includes(searchTerm.toLowerCase());
+      (student.studentNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (student.registrationNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
       
     const matchesGroup = 
       groupFilter === 'all' ? true :
@@ -35,6 +41,26 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
 
     return matchesSearch && matchesGroup;
   });
+
+  const removeEnrollment = async () => {
+    if (!offeringId || !removal) return;
+    if (removalReason.trim().length < 3) return toast.error('Enter a reason for removing this enrollment.');
+    setRemoving(true);
+    try {
+      const response = await fetch(`/api/v1/offerings/${offeringId}/enrollments/${removal.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: removalReason.trim() }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Failed to remove enrollment.');
+      window.location.reload();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Failed to remove enrollment.');
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   return (
     <>
@@ -73,21 +99,37 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
         </div>
       </div>
 
+      {removal && (
+        <section className="ledger-panel" aria-labelledby="remove-enrollment-title" style={{ padding: '1rem 1.25rem' }}>
+          <h2 id="remove-enrollment-title" style={{ marginTop: 0, fontSize: '1rem' }}>Remove {removal.name} from this offering?</h2>
+          <p style={{ color: 'var(--color-text-secondary)' }}>This ends their course and group access. The enrollment record will remain in the history.</p>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <span>Reason (required)</span>
+            <textarea className="input" rows={2} maxLength={500} value={removalReason} onChange={event => setRemovalReason(event.target.value)} />
+          </label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.75rem' }}>
+            <button className="btn-secondary" disabled={removing} onClick={() => { setRemoval(null); setRemovalReason(''); }}>Cancel</button>
+            <button className="btn-primary" disabled={removing || removalReason.trim().length < 3} onClick={() => void removeEnrollment()}>{removing ? 'Removing…' : 'Remove enrollment'}</button>
+          </div>
+        </section>
+      )}
+
       <div className="ledger-panel hidden lg:block" style={{ overflowX: 'auto' }}>
         <table className="roster-table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th style={{ width: '16%' }}>Reg / Student ID</th>
-              <th style={{ width: '28%' }}>Name</th>
-              <th style={{ width: '26%' }}>Contact Info</th>
-              <th style={{ width: '15%' }}>Group Status</th>
-              <th style={{ width: '15%', textAlign: 'right' }}>Actions</th>
+              <th style={{ width: '14%' }}>Student number</th>
+              <th style={{ width: '14%' }}>Registration number</th>
+              <th style={{ width: '24%' }}>Name</th>
+              <th style={{ width: '22%' }}>Contact info</th>
+              <th style={{ width: '14%' }}>Group</th>
+              <th style={{ width: '12%', textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredStudents.length === 0 ? (
               <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
                   No students found in the register.
                 </td>
               </tr>
@@ -96,7 +138,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                 const isUnassigned = student.group === 'Unassigned';
                 return (
                   <tr key={student.id} className={isUnassigned ? 'highlight-row' : ''}>
-                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.id}</td>
+                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.studentNumber || 'Not provided'}</td>
+                    <td className="reg-number" style={{ color: 'var(--color-text-primary)' }}>{student.registrationNumber || 'Not provided'}</td>
                     
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
@@ -131,21 +174,7 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                           <button 
                             className="btn-ghost" 
                             style={{ padding: '0.4rem', color: 'var(--color-danger)' }}
-                            onClick={async () => {
-                              if (window.confirm(`Are you sure you want to completely strike ${student.name} from the class register?`)) {
-                                if (!offeringId) return toast.error('No offering selected');
-                                
-                                const res = await fetch(`/api/v1/offerings/${offeringId}/enrollments/${student.userId}`, {
-                                  method: 'DELETE'
-                                });
-                                if (res.ok) {
-                                  window.location.reload();
-                                } else {
-                                  const data = await res.json();
-                                  alert(data.message || 'Failed to remove student');
-                                }
-                              }
-                            }}
+                            onClick={() => { setRemoval({ id: student.userId, name: student.name }); setRemovalReason(''); }}
                             title="Strike from Register"
                           >
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -176,7 +205,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                       <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{student.name}</span>
-                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{student.id}</span>
+                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Student number: {student.studentNumber || 'Not provided'}</span>
+                      <span className="reg-number" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Registration number: {student.registrationNumber || 'Not provided'}</span>
                     </div>
                     <div>
                       {isUnassigned ? (
@@ -206,14 +236,7 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                       <button 
                         className="btn-ghost" 
                         style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}
-                        onClick={async () => {
-                          if (window.confirm(`Are you sure you want to completely strike ${student.name}?`)) {
-                            if (!offeringId) return toast.error('No offering selected');
-                            const res = await fetch(`/api/v1/offerings/${offeringId}/enrollments/${student.userId}`, { method: 'DELETE' });
-                            if (res.ok) window.location.reload();
-                            else alert('Failed to remove student');
-                          }
-                        }}
+                        onClick={() => { setRemoval({ id: student.userId, name: student.name }); setRemovalReason(''); }}
                       >
                         Remove
                       </button>

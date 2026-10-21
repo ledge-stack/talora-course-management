@@ -23,7 +23,7 @@ export default async function GroupsPage() {
   let userGroupId: string | null = null;
 
   let scope: any = null;
-  const scopeHeader = headers().get('x-user-scope');
+  const scopeHeader = (await headers()).get('x-user-scope');
   if (scopeHeader) {
     scope = await loadCurrentScope(scopeHeader);
     currentUserId = scope.userId;
@@ -41,7 +41,8 @@ export default async function GroupsPage() {
         stats.maxGroupSize = offering.maxGroupSize;
         
         const dbGroups = await db.group.findMany({
-          where: { offeringId: offering.id },
+          where: { offeringId: offering.id, status: { not: 'ARCHIVED' } },
+          orderBy: { sequenceNumber: 'asc' },
           include: {
             _count: { select: { memberships: true } },
           },
@@ -52,15 +53,15 @@ export default async function GroupsPage() {
         const leaderIds = dbGroups.map(g => g.leaderId);
         const leaders = await db.user.findMany({
           where: { id: { in: leaderIds } },
-          select: { id: true, fullName: true, phoneNumber: true },
+          select: { id: true, fullName: true },
         });
         const leaderMap = new Map(leaders.map(l => [l.id, l]));
 
         groups = dbGroups.map(g => ({
           id: g.id,
           name: g.name,
+          sequenceNumber: g.sequenceNumber,
           leader: leaderMap.get(g.leaderId)?.fullName || 'Unknown',
-          leaderPhone: leaderMap.get(g.leaderId)?.phoneNumber || null,
           leaderId: g.leaderId,
           membersCount: g._count.memberships,
           status: g.status,
@@ -68,11 +69,11 @@ export default async function GroupsPage() {
           isOpen: g.isOpen
         }));
 
-        stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id } });
+        stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id, status: 'ACTIVE' } });
         stats.studentsInGroups = await db.groupMembership.count({ 
           where: { 
             offeringId: offering.id,
-            student: { enrollments: { some: { offeringId: offering.id } } }
+            student: { enrollments: { some: { offeringId: offering.id, status: 'ACTIVE' } } }
           } 
         });
 

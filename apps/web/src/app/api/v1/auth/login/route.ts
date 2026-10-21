@@ -21,6 +21,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { email, password, rememberMe } = body;
+    const isMobileClient = request.headers.get('x-talora-client') === 'mobile';
 
     if (!email || !password) {
       return NextResponse.json(
@@ -68,7 +69,20 @@ export async function POST(request: Request) {
       })),
     };
 
-    const token = await signJwt(payload, rememberMe ? '30d' : '7d');
+    const mobileSession = isMobileClient
+      ? await db.mobileSession.create({
+          data: {
+            userId: user.id,
+            sessionVersion: user.sessionVersion,
+            expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
+          },
+          select: { id: true, expiresAt: true },
+        })
+      : null;
+    const token = await signJwt({
+      ...payload,
+      ...(mobileSession ? { mobileSessionId: mobileSession.id } : {}),
+    }, mobileSession ? '12h' : rememberMe ? '30d' : '7d');
 
     const response = NextResponse.json({
       message: 'Logged in successfully',
@@ -81,16 +95,18 @@ export async function POST(request: Request) {
       },
     });
 
-    // Set HttpOnly cookie
-    response.cookies.set({
-      name: 'talora_token',
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7, // 30 days if rememberMe, otherwise 7 days
-    });
+    if (!mobileSession) {
+      // Keep the existing browser session cookie behavior unchanged.
+      response.cookies.set({
+        name: 'talora_token',
+        value: token,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7,
+      });
+    }
 
     return response;
   } catch (error) {

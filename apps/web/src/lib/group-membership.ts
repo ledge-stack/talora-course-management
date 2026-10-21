@@ -1,5 +1,52 @@
 import { db, Prisma } from '@talora/database';
 
+/** Allocate a never-reused offering-local group number in the same transaction as creation. */
+export async function createGroupWithNextNumber(
+  offeringId: string,
+  leaderId: string,
+  options: { addLeaderAsMember?: boolean; isOpen?: boolean } = {},
+) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await db.$transaction(async tx => {
+        const offering = await tx.courseOffering.update({
+          where: { id: offeringId },
+          data: { nextGroupSequence: { increment: 1 } },
+          select: { nextGroupSequence: true, classId: true },
+        });
+        const sequenceNumber = offering.nextGroupSequence - 1;
+        const group = await tx.group.create({
+          data: {
+            offeringId,
+            sequenceNumber,
+            name: `Group ${sequenceNumber}`,
+            leaderId,
+            isOpen: options.isOpen ?? true,
+            status: 'FORMING',
+          },
+        });
+        if (options.addLeaderAsMember) {
+          await tx.groupMembership.create({ data: { groupId: group.id, studentId: leaderId, offeringId } });
+          const existingLeaderRole = await tx.userRole.findFirst({
+            where: { userId: leaderId, role: 'GROUP_LEADER', classId: offering.classId },
+            select: { id: true },
+          });
+          if (!existingLeaderRole) {
+            await tx.userRole.create({
+              data: { userId: leaderId, role: 'GROUP_LEADER', classId: offering.classId },
+            });
+          }
+        }
+        return group;
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2034' && attempt < 2) continue;
+      throw error;
+    }
+  }
+  throw new Error('Could not allocate a group number');
+}
+
 /** Final capacity and enrollment checks live in the same serializable transaction as the insert. */
 export async function addGroupMember(groupId: string, studentId: string, onAdded?: (tx: Prisma.TransactionClient) => Promise<unknown>) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -11,7 +58,7 @@ export async function addGroupMember(groupId: string, studentId: string, onAdded
         });
         if (!group || group.isLocked) throw new Error('Group unavailable');
         const enrollment = await tx.enrollment.findUnique({
-          where: { studentId_offeringId: { studentId, offeringId: group.offeringId } },
+          where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' },
         });
         if (!enrollment) throw new Error('Student is not enrolled in this offering');
         if (group._count.memberships + group._count.placeholders >= group.offering.maxGroupSize)
@@ -41,7 +88,120 @@ export async function addGroupMember(groupId: string, studentId: string, onAdded
   throw new Error('Could not complete group membership');
 }
 
-export async function transferGroupMember(sourceId: string, targetId: string, studentId: string, offeringId: string, onMoved?: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+export async function removeGroupMember(
+  groupId: string,
+  studentId: string,
+  actorId: string,
+  options: { allowLeaderRemoval?: boolean; allowLocked?: boolean; allowArchived?: boolean; onRemoved?: (tx: Prisma.TransactionClient) => Promise<unknown> } = {},
+) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await db.$transaction(async tx => {
+        const group = await tx.group.findUnique({
+          where: { id: groupId },
+          select: { id: true, offeringId: true, leaderId: true, isLocked: true, status: true, offering: { select: { minGroupSize: true } } },
+        });
+        if (!group || (group.status === 'ARCHIVED' && !options.allowArchived)) return { kind: 'missing' as const };
+        if (group.isLocked && !options.allowLocked) return { kind: 'locked' as const };
+
+        const membership = await tx.groupMembership.findUnique({
+          where: { studentId_offeringId: { studentId, offeringId: group.offeringId } },
+          select: { groupId: true },
+        });
+        if (!membership || membership.groupId !== groupId) return { kind: 'missing' as const };
+        const countBefore = await tx.groupMembership.count({ where: { groupId } });
+        if (group.leaderId === studentId && countBefore > 1 && !options.allowLeaderRemoval) {
+          return { kind: 'leader_transfer_required' as const };
+        }
+
+        await tx.groupMembership.delete({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId } } });
+        const remaining = await tx.groupMembership.findMany({
+          where: { groupId },
+          orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+          select: { studentId: true },
+        });
+
+        if (group.status === 'ARCHIVED') {
+          // Archived groups stay archived while their preserved membership is administratively reconciled.
+        } else if (remaining.length === 0) {
+          await tx.group.update({ where: { id: groupId }, data: { status: 'ARCHIVED', isOpen: false, isLocked: true } });
+          await tx.groupChangeRequest.updateMany({ where: { groupId, status: 'PENDING' }, data: { status: 'GROUP_ARCHIVED' } });
+        } else {
+          const nextLeaderId = group.leaderId === studentId ? remaining[0].studentId : group.leaderId;
+          const status = remaining.length >= group.offering.minGroupSize ? 'COMPLETE' : 'FORMING';
+          await tx.group.update({ where: { id: groupId }, data: { leaderId: nextLeaderId, status } });
+          await tx.groupChangeRequest.updateMany({
+            where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
+            data: { status: 'REJECTED' },
+          });
+        }
+
+        await tx.auditLog.create({
+          data: { userId: actorId, action: 'GROUP_MEMBER_REMOVED', details: JSON.stringify({ groupId, offeringId: group.offeringId, memberId: studentId, archived: remaining.length === 0 }) },
+        });
+        if (options.onRemoved) await options.onRemoved(tx);
+        return { kind: 'removed' as const, archived: remaining.length === 0, remainingCount: remaining.length };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2034' && attempt < 2) continue;
+      throw error;
+    }
+  }
+  throw new Error('Could not remove group member');
+}
+
+/** Transfer leadership without changing the current or next leader's group membership. */
+export async function transferGroupLeadership(groupId: string, actorId: string, newLeaderId: string) {
+  return db.$transaction(async tx => {
+    const group = await tx.group.findUnique({
+      where: { id: groupId },
+      select: { id: true, leaderId: true, status: true, offeringId: true, offering: { select: { classId: true } } },
+    });
+    if (!group || group.status === 'ARCHIVED') return { kind: 'missing' as const };
+    if (group.leaderId === newLeaderId) return { kind: 'unchanged' as const };
+
+    const [membership, activeLeader] = await Promise.all([
+      tx.groupMembership.findUnique({
+        where: { studentId_offeringId: { studentId: newLeaderId, offeringId: group.offeringId } },
+        select: { groupId: true },
+      }),
+      tx.user.findUnique({ where: { id: newLeaderId }, select: { isActive: true } }),
+    ]);
+    if (membership?.groupId !== groupId || !activeLeader?.isActive) return { kind: 'invalid_member' as const };
+
+    const changed = await tx.group.updateMany({
+      where: { id: groupId, leaderId: group.leaderId, status: { not: 'ARCHIVED' } },
+      data: { leaderId: newLeaderId },
+    });
+    if (changed.count !== 1) return { kind: 'conflict' as const };
+
+    const oldLeaderGroupsInClass = await tx.group.count({
+      where: { leaderId: group.leaderId, offering: { classId: group.offering.classId } },
+    });
+    if (oldLeaderGroupsInClass === 0) {
+      await tx.userRole.deleteMany({
+        where: { userId: group.leaderId, role: 'GROUP_LEADER', classId: group.offering.classId },
+      });
+    }
+    const nextLeaderRole = await tx.userRole.findFirst({
+      where: { userId: newLeaderId, role: 'GROUP_LEADER', classId: group.offering.classId },
+      select: { id: true },
+    });
+    if (!nextLeaderRole) {
+      await tx.userRole.create({ data: { userId: newLeaderId, role: 'GROUP_LEADER', classId: group.offering.classId } });
+    }
+    await tx.auditLog.create({
+      data: {
+        userId: actorId,
+        action: 'GROUP_LEADERSHIP_TRANSFERRED',
+        details: JSON.stringify({ groupId, offeringId: group.offeringId, previousLeaderId: group.leaderId, nextLeaderId: newLeaderId }),
+      },
+    });
+    return { kind: 'transferred' as const, previousLeaderId: group.leaderId, newLeaderId };
+  }, { isolationLevel: 'Serializable' });
+}
+
+export async function transferGroupMember(sourceId: string, targetId: string, studentId: string, offeringId: string, actorId: string, onMoved?: (tx: Prisma.TransactionClient) => Promise<unknown>) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await db.$transaction(async tx => {
@@ -59,14 +219,24 @@ export async function transferGroupMember(sourceId: string, targetId: string, st
         const moved = await tx.groupMembership.update({
           where: { studentId_offeringId: { studentId, offeringId } }, data: { groupId: targetId },
         });
-        if (source._count.memberships === 1)
-          await tx.group.update({ where: { id: sourceId }, data: { status: 'ARCHIVED', isOpen: false } });
-        else if (source.status === 'COMPLETE' && source._count.memberships - 1 < source.offering.minGroupSize)
-          await tx.group.update({ where: { id: sourceId }, data: { status: 'FORMING' } });
+        if (source._count.memberships === 1) {
+          await tx.group.update({ where: { id: sourceId }, data: { status: 'ARCHIVED', isOpen: false, isLocked: true } });
+          await tx.groupChangeRequest.updateMany({ where: { groupId: sourceId, status: 'PENDING' }, data: { status: 'GROUP_ARCHIVED' } });
+        } else {
+          const remainingCount = source._count.memberships - 1;
+          const remainingStatus = remainingCount >= source.offering.minGroupSize ? 'COMPLETE' : 'FORMING';
+          await tx.group.update({
+            where: { id: sourceId },
+            data: { status: remainingStatus, ...(source.leaderId === studentId ? { leaderId: (await tx.groupMembership.findFirst({ where: { groupId: sourceId }, orderBy: { joinedAt: 'asc' }, select: { studentId: true } }))?.studentId } : {}) },
+          });
+        }
         if (target.status === 'FORMING' && target._count.memberships + 1 >= source.offering.minGroupSize)
           await tx.group.update({ where: { id: targetId }, data: { status: 'COMPLETE' } });
         if (target._count.memberships === 0)
           await tx.group.update({ where: { id: targetId }, data: { leaderId: studentId } });
+        await tx.auditLog.create({
+          data: { userId: actorId, action: 'GROUP_MEMBERSHIP_TRANSFERRED', details: JSON.stringify({ studentId, sourceGroupId: sourceId, targetGroupId: targetId, offeringId }) },
+        });
         if (onMoved) await onMoved(tx);
         return moved;
       }, { isolationLevel: 'Serializable' });

@@ -1,4 +1,4 @@
-import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/authorization';
+import { loadCurrentScope, canManageOffering, canViewOffering, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -8,45 +8,46 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
 
     const group = await db.group.findUnique({
-      where: { id: params.id },
-      include: {
-        memberships: {
-          include: {
-            student: {
-              select: {
-                id: true,
-                fullName: true,
-                studentNumber: true,
-                phoneNumber: true
-              }
-            }
-          }
-        }
-      }
+      where: { id: (await params).id },
+      select: { id: true, offeringId: true, leaderId: true, offering: { select: { classId: true } } },
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
-    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
 
-    // Ensure the user is allowed to view members. For now, we'll assume any logged in user can see who is in a group
-    // This allows the transfer leadership modal and view members modal to work for the whole class.
-    
-    const members = group.memberships.map(m => ({
-      id: m.student.id,
-      fullName: m.student.fullName,
-      studentNumber: m.student.studentNumber,
-      phoneNumber: m.student.phoneNumber,
-      isLeader: m.student.id === group.leaderId
+    const isPrivileged = await canManageOffering(scope, group.offeringId);
+    const ownMembership = await db.groupMembership.findUnique({
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
+      select: { groupId: true },
+    });
+    const isMember = ownMembership?.groupId === group.id;
+    if (!isPrivileged && !isMember) return NextResponse.json({ error: 'Join this group to view its members' }, { status: 403 });
+
+    const memberships = await db.groupMembership.findMany({
+      where: { groupId: group.id },
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        student: { select: { id: true, fullName: true, studentNumber: true, registrationNumber: true, phoneNumber: true } },
+      },
+    });
+    const members = memberships.map(({ student }) => ({
+      id: student.id,
+      fullName: student.fullName,
+      isLeader: student.id === group.leaderId,
+      ...(isPrivileged ? {
+        studentNumber: student.studentNumber,
+        registrationNumber: student.registrationNumber,
+        phoneNumber: student.phoneNumber,
+      } : {}),
     }));
 
     return NextResponse.json({ data: members });
