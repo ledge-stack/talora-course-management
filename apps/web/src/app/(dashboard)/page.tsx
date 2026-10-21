@@ -6,6 +6,7 @@ import { db } from '@talora/database';
 import { getCachedOfferingKPIs } from '@/lib/cached-queries';
 import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import DashboardRetry from './DashboardRetry';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,7 @@ export default async function Dashboard() {
   let dbDeadlines: any[] = [];
   let myGroup: any = null;
   let latestAssignment: any = null;
+  let dashboardError = false;
 
   if (scopeHeader) {
     try {
@@ -111,7 +113,19 @@ export default async function Dashboard() {
 
     } catch (e) {
       console.error('Failed to load dashboard data:', e);
+      dashboardError = true;
     }
+  }
+
+  if (dashboardError) {
+    return <section className="ledger-panel" role="alert" style={{ padding: '2rem', maxWidth: '42rem' }}>
+      <div className="eyebrow" style={{ marginBottom: '0.75rem' }}>Dashboard unavailable</div>
+      <h1 style={{ marginTop: 0 }}>We couldn’t load your course data</h1>
+      <p style={{ color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>
+        Your counts and recent activity are unavailable right now. Try again in a moment; a failed load is not shown as zero.
+      </p>
+      <DashboardRetry />
+    </section>;
   }
 
   const kpis = [
