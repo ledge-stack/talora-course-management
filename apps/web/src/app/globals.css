@@ -1239,6 +1239,7 @@
 /* Auth page utility */
 .auth-input-line { border-bottom-color: var(--border-strong); }
 .auth-input-line:focus { border-bottom-color: var(--color-primary); }
+.terms-consent:focus-within { outline: 3px solid var(--color-primary); outline-offset: 3px; }
 
 } /* end @layer components */
 

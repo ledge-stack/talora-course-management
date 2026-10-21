@@ -123,7 +123,6 @@ export default function LoginPage() {
             borderRadius: '50%',
             background: 'var(--color-primary)',
             margin: '2rem auto 0',
-            boxShadow: '0 0 24px rgba(255,75,51,0.6)',
           }} />
         </div>
       </div>
@@ -141,16 +140,6 @@ export default function LoginPage() {
 
           {/* Header */}
           <div style={{ marginBottom: '3rem' }}>
-            <div style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.6875rem',
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              color: 'var(--color-primary)',
-              marginBottom: '0.75rem',
-            }}>
-              Sign in
-            </div>
             <h1 style={{
               fontFamily: 'var(--font-display)',
               fontStyle: 'italic',
@@ -174,8 +163,7 @@ export default function LoginPage() {
               color: 'var(--color-danger)',
               borderRadius: '6px',
               fontSize: '0.875rem',
-              borderLeft: '3px solid var(--color-danger)',
-            }}>
+            }} role="alert">
               {error}
             </div>
           )}
@@ -184,7 +172,7 @@ export default function LoginPage() {
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
             <div>
-              <label style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: '0.5rem' }}>
+              <label style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: '0.5rem' }}>
                 Email address
               </label>
               <input
@@ -200,7 +188,7 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: '0.5rem' }}>
+              <label style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: '0.5rem' }}>
                 Password
               </label>
               <div style={{ position: 'relative' }}>

@@ -137,8 +137,8 @@ export default function RegisterPage() {
 
   const mono6: React.CSSProperties = {
     fontFamily: 'var(--font-mono)',
-    fontSize: '0.625rem',
-    letterSpacing: '0.12em',
+    fontSize: '0.75rem',
+    letterSpacing: '0.08em',
     textTransform: 'uppercase' as const,
     color: 'var(--color-text-muted)',
     display: 'block',
@@ -173,12 +173,12 @@ export default function RegisterPage() {
           </div>
           <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem' }}>
             <div style={{ height: '1px', width: '32px', background: 'var(--border-strong)' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>
               Student Registration
             </span>
             <div style={{ height: '1px', width: '32px', background: 'var(--border-strong)' }} />
           </div>
-          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-primary)', margin: '2rem auto 0', boxShadow: '0 0 20px rgba(255,75,51,0.5)' }} />
+          <div aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-primary)', margin: '2rem auto 0' }} />
         </div>
       </div>
 
@@ -195,16 +195,13 @@ export default function RegisterPage() {
         <div style={{ width: '100%', maxWidth: '380px' }}>
 
           <div style={{ marginBottom: '2.5rem' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-primary)', marginBottom: '0.75rem' }}>
-              {otpSent ? 'Verify your number' : 'Create account'}
-            </div>
             <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.625rem', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.1, margin: 0 }}>
-              {otpSent ? 'Check your phone.' : 'Join the register.'}
+              {otpSent ? 'Check your phone.' : 'Create your account.'}
             </h1>
           </div>
 
           {error && (
-            <div style={{ padding: '0.75rem 1rem', marginBottom: '1.5rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '6px', fontSize: '0.875rem', borderLeft: '3px solid var(--color-danger)' }}>
+            <div role="alert" style={{ padding: '0.75rem 1rem', marginBottom: '1.5rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '6px', fontSize: '0.875rem' }}>
               {error}
             </div>
           )}
@@ -226,19 +223,23 @@ export default function RegisterPage() {
                   Verify your school mailbox to access private class, group, and assignment information. If unavailable, you can still enroll with your sign-in email. Email verification confirms mailbox access, not your student or registration numbers.
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: '1.25rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ flex: 1 }}>
-                  <label style={mono6}>Student number</label>
-                  <input type="text" style={lineInput} placeholder="21007…" value={formData.studentNumber} onChange={e => setFormData({...formData, studentNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                  <label style={mono6} htmlFor="register-student-number">Student number</label>
+                  <input id="register-student-number" type="text" style={lineInput} placeholder="21007…" value={formData.studentNumber} onChange={e => setFormData({...formData, studentNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={mono6}>Reg. number</label>
-                  <input type="text" style={lineInput} placeholder="21/U/…" value={formData.registrationNumber} onChange={e => setFormData({...formData, registrationNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                  <label style={mono6} htmlFor="register-registration-number">Registration number</label>
+                  <input id="register-registration-number" type="text" style={lineInput} placeholder="21/U/…" value={formData.registrationNumber} onChange={e => setFormData({...formData, registrationNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
               </div>
+              <p style={{ margin: '-1rem 0 0', color: 'var(--color-text-secondary)', fontSize: '0.8125rem', lineHeight: 1.5 }}>
+                Both identifiers are student-provided and may be reviewed by your institution. Email and phone verification confirm contact access, not these numbers.
+              </p>
               <div>
-                <label style={mono6}>Phone number</label>
+                <label style={mono6} htmlFor="register-phone">Phone number (required)</label>
                 <PhoneInput
+                  id="register-phone"
                   international
                   defaultCountry="UG"
                   className="input phone-input"
@@ -246,6 +247,9 @@ export default function RegisterPage() {
                   onChange={(value) => setFormData({...formData, phoneNumber: value || ''})}
                   style={{ '--PhoneInputCountryFlag-height': '14px', '--PhoneInput-color--focus': 'var(--color-primary)' } as any}
                 />
+                <p style={{ margin: '0.45rem 0 0', color: 'var(--color-text-secondary)', fontSize: '0.8125rem', lineHeight: 1.5 }}>
+                  We send a one-time code to confirm you control this number. This does not verify your student or registration numbers.
+                </p>
               </div>
               <div>
                 <label style={mono6}>Password</label>
@@ -257,7 +261,7 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <label htmlFor="accept-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', padding: '0.875rem', borderRadius: '8px', background: acceptedTerms ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.02)', border: `1.5px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-subtle)'}`, transition: 'all 0.2s ease' }}>
+              <label className="terms-consent" htmlFor="accept-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', padding: '0.875rem', borderRadius: '8px', background: acceptedTerms ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.02)', border: `1.5px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-subtle)'}`, transition: 'all 0.2s ease' }}>
                 <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }} />
                 <div style={{ flexShrink: 0, width: '18px', height: '18px', borderRadius: '4px', border: `2px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-strong)'}`, background: acceptedTerms ? 'var(--color-primary)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease', marginTop: '1px' }}>
                   {acceptedTerms && <svg width="10" height="10" viewBox="0 0 13 13" fill="none"><path d="M2 6.5L5 9.5L11 3.5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
@@ -276,13 +280,18 @@ export default function RegisterPage() {
           ) : (
             <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
               <div>
-                <label style={{ ...mono6, marginBottom: '0.75rem' }}>
+                <label htmlFor="register-phone-otp" style={{ ...mono6, marginBottom: '0.75rem' }}>
                   6-digit code sent to {formData.phoneNumber}
                 </label>
                 <input
+                  id="register-phone-otp"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
                   value={otpCode}
-                  onChange={e => setOtpCode(e.target.value)}
+                  onChange={e => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="· · · · · ·"
                   required
                   style={{
