@@ -1,8 +1,21 @@
 import { PrismaClient } from '@prisma/client';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { authorizeWrite, mayReadLocalPreview } = require('./safety.cjs');
 
 const prisma = new PrismaClient();
 
 async function main() {
+  if (!authorizeWrite('seed timetable')) {
+    if (mayReadLocalPreview()) {
+      const offering = await prisma.courseOffering.findFirst({ select: { id: true } });
+      const events = offering ? await prisma.timetableEvent.count({ where: { offeringId: offering.id } }) : 0;
+      console.log(`The timetable seed can replace events for one offering; matching rows: ${events}.`);
+    } else {
+      console.log('No row preview was read; configure a disposable localhost database to inspect affected counts.');
+    }
+    return;
+  }
+
   const offering = await prisma.courseOffering.findFirst({
     include: {
       class: true

@@ -1,15 +1,28 @@
 import { PrismaClient } from '@prisma/client';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { authorizeWrite, mayReadLocalPreview } = require('./safety.cjs');
 
 const prisma = new PrismaClient();
 
 async function main() {
+  if (!authorizeWrite('populate timetable')) {
+    if (mayReadLocalPreview()) {
+      const events = await prisma.timetableEvent.count();
+      console.log(`The CS-2 timetable operation can replace some existing events; total timetable rows (upper bound): ${events}.`);
+    } else {
+      console.log('No row preview was read; configure a disposable localhost database to inspect affected counts.');
+    }
+    return;
+  }
+
   console.log('Fetching CS-2 offering...');
   const offering = await prisma.courseOffering.findFirst({
     where: {
       class: { name: 'CS-2' }
     },
     include: {
-      unit: true
+      unit: true,
+      class: true,
     }
   });
 
@@ -20,6 +33,8 @@ async function main() {
   
   const classId = offering.classId;
   const termId = offering.termId;
+  const institutionId = offering.class.institutionId ?? offering.unit.institutionId;
+  if (!institutionId) throw new Error('The selected CS-2 offering has no institution scope.');
 
   console.log('Clearing existing timetable events for CS-2 class...');
   
@@ -52,9 +67,9 @@ async function main() {
   for (const u of units) {
     // Upsert the unit
     const unit = await prisma.courseUnit.upsert({
-      where: { code: u.code },
+      where: { institutionId_code: { institutionId, code: u.code } },
       update: { title: u.title, lecturerName: u.lecturerName },
-      create: { code: u.code, title: u.title, lecturerName: u.lecturerName, institutionId: offering.institutionId }
+      create: { code: u.code, title: u.title, lecturerName: u.lecturerName, institutionId }
     });
 
     // Ensure there's an offering for this class + term

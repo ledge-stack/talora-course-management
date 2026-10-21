@@ -1,9 +1,29 @@
 import { PrismaClient, RoleType, GroupStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { authorizeWrite, mayReadLocalPreview } = require('./safety.cjs');
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const writeAuthorized = authorizeWrite('database seed');
+  if (!writeAuthorized) {
+    if (mayReadLocalPreview()) {
+      const counts = await Promise.all([
+        prisma.notification.count(), prisma.issue.count(), prisma.announcement.count(),
+        prisma.submission.count(), prisma.assignment.count(), prisma.timetableEvent.count(),
+        prisma.groupChangeRequest.count(), prisma.groupMembership.count(), prisma.group.count(),
+        prisma.enrollment.count(), prisma.userRole.count(), prisma.user.count(),
+        prisma.courseOffering.count(), prisma.classCohort.count(), prisma.academicTerm.count(),
+        prisma.courseUnit.count(), prisma.institution.count(),
+      ]);
+      console.log('Rows that the seed would clear:', counts.reduce((total, count) => total + count, 0));
+    } else {
+      console.log('No row preview was read; configure a disposable localhost database to inspect affected counts.');
+    }
+    return;
+  }
+
   console.log('Clearing old data...');
   // Clear existing data due to cascading relations (run this with caution in production)
   await prisma.notification.deleteMany({});
@@ -172,8 +192,13 @@ async function main() {
   });
 
   // Groups for primary offering
+  const groupMembership = (studentId: string) => ({
+    student: { connect: { id: studentId } },
+    enrollment: { connect: { studentId_offeringId: { studentId, offeringId: primaryOffering.id } } },
+  });
+
   // Group 1: Complete (6 members)
-  await prisma.group.create({
+  const group1 = await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 1,
@@ -182,9 +207,9 @@ async function main() {
       status: GroupStatus.COMPLETE,
       memberships: {
         create: [
-          { studentId: leader.id, offeringId: primaryOffering.id },
-          { studentId: rep.id, offeringId: primaryOffering.id },
-          ...students.slice(1, 5).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          groupMembership(leader.id),
+          groupMembership(rep.id),
+          ...students.slice(1, 5).map(s => groupMembership(s.id))
         ],
       },
     },
@@ -192,7 +217,7 @@ async function main() {
 
   // Group 2: Incomplete (3 members)
   const group2Leader = students[5];
-  await prisma.group.create({
+  const group2 = await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 2,
@@ -201,7 +226,7 @@ async function main() {
       status: GroupStatus.INCOMPLETE,
       memberships: {
         create: [
-          ...students.slice(5, 8).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          ...students.slice(5, 8).map(s => groupMembership(s.id))
         ],
       },
     },
@@ -209,7 +234,7 @@ async function main() {
 
   // Group 3: Forming (2 members)
   const group3Leader = students[8];
-  await prisma.group.create({
+  const group3 = await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 3,
@@ -218,7 +243,7 @@ async function main() {
       status: GroupStatus.FORMING,
       memberships: {
         create: [
-          ...students.slice(8, 10).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          ...students.slice(8, 10).map(s => groupMembership(s.id))
         ],
       },
     },
@@ -226,7 +251,7 @@ async function main() {
 
   // Group 4: Forming (1 member)
   const group4Leader = students[10];
-  await prisma.group.create({
+  const group4 = await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 4,
@@ -235,7 +260,7 @@ async function main() {
       status: GroupStatus.FORMING,
       memberships: {
         create: [
-          { studentId: group4Leader.id, offeringId: primaryOffering.id }
+          groupMembership(group4Leader.id)
         ],
       },
     },
@@ -269,13 +294,14 @@ async function main() {
     },
   });
 
-  // Create Submissions (half of the class)
-  for (let i = 0; i < 10; i++) {
+  // Create one synthetic group submission per sample group.
+  for (const [group, student] of [[group1, leader], [group2, students[5]], [group3, students[8]], [group4, students[10]]] as const) {
     await prisma.submission.create({
       data: {
         assignmentId: assignment1.id,
-        studentId: students[i].id,
-        fileUrl: `https://storage.example.com/submission_${students[i].id}.pdf`,
+        groupId: group.id,
+        studentId: student.id,
+        fileUrl: `https://example.invalid/synthetic-submission-${group.sequenceNumber}.pdf`,
       }
     });
   }
