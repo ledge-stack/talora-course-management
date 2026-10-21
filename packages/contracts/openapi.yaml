@@ -30,7 +30,7 @@ paths:
           required: false
           schema: { type: string, enum: [mobile] }
       responses:
-        '200': { description: Sets the HttpOnly session cookie for web, or returns the mobile bearer token for Flutter }
+        '200': { description: "Sets the HttpOnly session cookie for web, or returns the mobile bearer token for Flutter" }
   /auth/register:
     post:
       security: []
@@ -137,7 +137,7 @@ paths:
     get:
       summary: List the current user's enrollment statuses
       responses:
-        '200': { description: Active, pending, and prior request status for the current user }
+        '200': { description: "Active, pending, and prior request status for the current user" }
     post:
       summary: Enroll in or request enrollment in an offering within the user's institution
       requestBody:
@@ -254,7 +254,7 @@ paths:
         '200': { description: Matching offering already exists }
         '400': { description: Invalid offering details or mismatched class and term }
         '403': { description: Assigned class representative or institution administrator required }
-        '404': { description: Course, class, or term is unavailable in this institution }
+        '404': { description: "Course, class, or term is unavailable in this institution" }
   /offerings/options:
     get:
       summary: List classes, course units, and terms the current representative or administrator may use
@@ -356,8 +356,8 @@ paths:
       summary: Create an academic year and automatically generate cohort offerings
       description: Generation uses the curriculum versions effective in that year and is idempotent. The preview must have no curriculum gaps.
       responses:
-        '201': { description: Academic year and generation result, or a retryable failed generation }
-        '400': { description: Invalid dates, terms, or curriculum preview warnings }
+        '201': { description: "Academic year and generation result, or a retryable failed generation" }
+        '400': { description: "Invalid dates, terms, or curriculum preview warnings" }
         '409': { description: Academic year already exists or dates overlap an existing year }
   /admin/academic-years/{academicYearId}/generate:
     parameters:
