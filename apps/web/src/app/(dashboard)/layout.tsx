@@ -5,6 +5,13 @@ import SidebarNav from './SidebarNav';
 import CourseSwitcher from '../../components/CourseSwitcher';
 import DashboardClientShell from './DashboardClientShell';
 import PhoneOnboardingModal from './PhoneOnboardingModal';
+import type { AcademicTerm, ClassCohort, CourseOffering, CourseUnit } from '@talora/database';
+
+type OfferingWithRelations = CourseOffering & {
+  unit: CourseUnit;
+  class: ClassCohort;
+  term: AcademicTerm;
+};
 
 export const metadata = {
   title: 'Talora — Class & Group Coordination Platform',
@@ -21,7 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let userNeedsOnboarding = false;
   let currentUserId = '';
 
-  let availableOfferings: any[] = [];
+  let availableOfferings: OfferingWithRelations[] = [];
   const activeOfferingId: string | null = cookies().get('active_offering_id')?.value || null;
   const scopeHeader = headers().get('x-user-scope');
 
@@ -37,35 +44,40 @@ export default async function DashboardLayout({ children }: { children: React.Re
         userInitials = user.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
         
         // Prioritize showing the highest role
-        const topRole = payload.roles.find((r: any) => r.role === 'PLATFORM_ADMIN') 
-                     || payload.roles.find((r: any) => r.role === 'CLASS_REPRESENTATIVE') 
+        const topRole = payload.roles.find(r => r.role === 'PLATFORM_ADMIN')
+                     || payload.roles.find(r => r.role === 'CLASS_REPRESENTATIVE')
                      || payload.roles[0];
                      
         userRole = topRole?.role?.replace('_', ' ')?.toLowerCase() || 'Student';
         unreadCount = await db.notification.count({ where: { userId: user.id, isRead: false } });
 
-        // Fetch available offerings for this user
-        // We look at their enrollments
-        const enrollments = await db.enrollment.findMany({
-          where: { studentId: user.id },
-          include: { offering: { include: { unit: true, class: true, term: true } } }
-        });
-        availableOfferings = enrollments.map(e => ({
-          id: e.offering.id,
-          unit: { title: e.offering.unit.title },
-          class: { name: e.offering.class.name }
-        }));
+        const isPlatformAdmin = payload.roles.some(role => role.role === 'PLATFORM_ADMIN');
+        const representativeClassIds = payload.roles.flatMap(role =>
+          role.role === 'CLASS_REPRESENTATIVE' && role.classId ? [role.classId] : []
+        );
 
-        if (availableOfferings.length === 0) {
-          const rawOfferings = await db.courseOffering.findMany({
+        if (isPlatformAdmin) {
+          availableOfferings = await db.courseOffering.findMany({
+            where: { term: { institutionId: user.institutionId } },
             include: { unit: true, class: true, term: true },
-            take: 10
+            orderBy: [{ term: { startDate: 'desc' } }, { unit: { code: 'asc' } }],
           });
-          availableOfferings = rawOfferings.map((o: any) => ({
-            id: o.id,
-            unit: { title: o.unit.title, code: o.unit.code },
-            class: { name: o.class.name }
-          }));
+        } else if (representativeClassIds.length > 0) {
+          availableOfferings = await db.courseOffering.findMany({
+            where: {
+              classId: { in: representativeClassIds },
+              term: { institutionId: user.institutionId },
+            },
+            include: { unit: true, class: true, term: true },
+            orderBy: [{ term: { startDate: 'desc' } }, { unit: { code: 'asc' } }],
+          });
+        } else {
+          const enrollments = await db.enrollment.findMany({
+            where: { studentId: user.id },
+            include: { offering: { include: { unit: true, class: true, term: true } } },
+            orderBy: { createdAt: 'desc' },
+          });
+          availableOfferings = enrollments.map(e => e.offering);
         }
       }
     } catch (e) {
@@ -74,7 +86,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   // Build course context label for sidebar
-  const activeOffering = availableOfferings.find((o: any) => o.id === activeOfferingId) || availableOfferings[0];
+  const activeOffering = availableOfferings.find(offering => offering.id === activeOfferingId) || availableOfferings[0];
   const courseContext = activeOffering
     ? `${activeOffering.class?.name} · ${activeOffering.unit?.title}`
     : '';

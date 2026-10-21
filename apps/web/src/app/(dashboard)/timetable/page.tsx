@@ -1,48 +1,53 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import React from 'react';
-import { headers, cookies } from 'next/headers';
+import { headers } from 'next/headers';
 import { db } from '@talora/database';
 import TimetableGrid from './TimetableGrid';
 import CourseContactsClient from './CourseContactsClient';
 import PrintButton from './PrintButton';
 import type { UserScope } from '@talora/auth';
+import type { CourseUnit, TimetableEvent } from '@talora/database';
 
 export const dynamic = 'force-dynamic';
 
 export default async function TimetablePage() {
   const scopeHeader = headers().get('x-user-scope');
-  let events: any[] = [];
-  let courseUnits: any[] = [];
+  let events: TimetableEvent[] = [];
+  let courseUnits: Array<CourseUnit & { offeringId: string }> = [];
   let offeringName = 'No Offering Selected';
   let canEdit = false;
 
   if (scopeHeader) {
     try {
       const scope = await loadCurrentScope(scopeHeader) as UserScope;
-      canEdit = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-
-      
-      let offering;
-      const activeOfferingId = cookies().get('active_offering_id')?.value;
-      if (activeOfferingId) {
-        offering = await db.courseOffering.findUnique({
-          where: { id: activeOfferingId },
-          include: { unit: true, term: true, class: true },
-        });
-      }
-      
-      if (!offering) {
-        offering = await db.courseOffering.findFirst({
-          include: { unit: true, term: true, class: true },
-        });
-      }
+      const offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
+        canEdit = await canManageOffering(scope, offering.id);
         offeringName = `${offering.term.name} · ${offering.class.name} Timetable`;
-        
-        // Fetch course units for this class
+
+        const isManagerForClass = scope.roles.some(
+          role => role.role === 'PLATFORM_ADMIN' ||
+            (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering.classId)
+        );
+        const accessibleOfferingIds = isManagerForClass
+          ? undefined
+          : (await db.enrollment.findMany({
+              where: {
+                studentId: scope.userId,
+                offering: { classId: offering.classId, termId: offering.termId },
+              },
+              select: { offeringId: true },
+            })).map(enrollment => enrollment.offeringId);
+
+        // Students see timetable and contact data only for courses they are enrolled in.
         const offeringsForClass = await db.courseOffering.findMany({
-          where: { classId: offering.classId, termId: offering.termId },
+          where: {
+            classId: offering.classId,
+            termId: offering.termId,
+            ...(accessibleOfferingIds ? { id: { in: accessibleOfferingIds } } : {}),
+          },
           include: { unit: true }
         });
         
@@ -56,9 +61,9 @@ export default async function TimetablePage() {
         });
         events = dbEvents;
       }
-    } catch (e: any) {
-      offeringName = 'Error: ' + e.message;
-      console.error(e);
+    } catch (error) {
+      offeringName = error instanceof Error ? `Error: ${error.message}` : 'Unable to load timetable';
+      console.error(error);
     }
   }
 

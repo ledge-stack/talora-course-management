@@ -1,132 +1,449 @@
 openapi: 3.0.3
 info:
   title: Talora API
-  version: 1.1.0
-  description: Web and server-side API contract; routes require a Talora session cookie unless marked public.
+  version: 1.2.0
+  description: >-
+    API served by the Talora web application. Unless an operation is marked public,
+    it requires the talora_token session cookie. Registration verifies a Firebase
+    phone token; password recovery uses an emailed code.
 servers:
   - url: /api/v1
 security:
   - cookieAuth: []
+tags:
+  - name: Authentication
+  - name: Academic scope
+  - name: Groups
+  - name: Communications
+  - name: Roster
+  - name: Account
 components:
   securitySchemes:
     cookieAuth:
       type: apiKey
       in: cookie
       name: talora_token
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    studentId:
+      name: studentId
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Ok:
+      description: Request completed successfully.
+    Created:
+      description: Resource created successfully.
+    NoContent:
+      description: Resource deleted successfully.
+    BadRequest:
+      description: Invalid input or request state.
+    Unauthorized:
+      description: Authentication is missing or invalid.
+    Forbidden:
+      description: The authenticated user lacks access to this resource.
+    NotFound:
+      description: The requested resource was not found.
 paths:
+  /health:
+    get:
+      tags: [Account]
+      summary: Check API and database health
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
   /auth/login:
     post:
+      tags: [Authentication]
+      summary: Log in with email and password
       security: []
-      summary: Log in using email and password
       responses:
-        '200': { description: Sets the HttpOnly session cookie }
+        '200': { description: Session cookie set. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/register:
     post:
+      tags: [Authentication]
+      summary: Register with academic identifiers and a Firebase phone token
       security: []
-      summary: Register with student identifiers and a Firebase phone verification token
       responses:
-        '201': { description: Account created }
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /auth/verify:
+    post:
+      tags: [Authentication]
+      summary: Verify an email code for legacy unverified accounts
+      security: []
+      responses:
+        '200': { description: Email verified and session cookie set. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /auth/resend-verification:
+    post:
+      tags: [Authentication]
+      summary: Resend an email code for legacy unverified accounts
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
   /auth/forgot-password:
     post:
+      tags: [Authentication]
+      summary: Request an email password-reset code
       security: []
-      summary: Request a 15-minute email password-reset code
       responses:
-        '200': { description: Request processed }
+        '200': { description: Request processed without revealing account existence. }
   /auth/reset-password:
     post:
+      tags: [Authentication]
+      summary: Reset password with the emailed code and claim imported accounts
       security: []
-      summary: Reset password with emailed code; imported accounts are activated
       responses:
-        '200': { description: Password changed and prior sessions invalidated }
+        '200': { description: Password changed and existing sessions invalidated. }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /auth/change-password:
     put:
+      tags: [Authentication]
       summary: Change the current user's password
       responses:
-        '200': { description: Password changed and prior sessions invalidated }
+        '200': { description: Password changed and existing sessions invalidated. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Clear the current session cookie
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
   /me:
     get:
-      summary: Get the current user
+      tags: [Account]
+      summary: Get the current user's profile and roles
       responses:
-        '200': { description: Safe user profile }
+        '200': { $ref: '#/components/responses/Ok' }
   /me/enrollments:
     post:
-      summary: Enroll in an offering within the user's institution
+      tags: [Academic scope]
+      summary: Enroll the current student in an offering
       responses:
-        '201': { description: Enrollment created }
-  /offerings/{offeringId}/groups:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /active-offering:
+    post:
+      tags: [Academic scope]
+      summary: Set the current user's active course offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /offerings:
+    get:
+      tags: [Academic scope]
+      summary: List offerings visible to the user
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /offerings/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Academic scope]
+      summary: Update offering group settings
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /course-units/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Academic scope]
+      summary: Update course unit contact details
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /offerings/{id}/enrollments:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Roster]
+      summary: List enrollments for a managed offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /offerings/{id}/enrollments/{studentId}:
     parameters:
-      - name: offeringId
-        in: path
-        required: true
-        schema: { type: string }
+      - { $ref: '#/components/parameters/id' }
+      - { $ref: '#/components/parameters/studentId' }
+    delete:
+      tags: [Roster]
+      summary: Remove a student's enrollment from an offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /offerings/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/id' }]
     get:
-      summary: List groups in an offering accessible to the user
+      tags: [Roster]
+      summary: Export an offering roster as a spreadsheet
       responses:
-        '200': { description: Groups }
-    post:
-      summary: Create a group in an accessible offering
-      responses:
-        '201': { description: Group created }
-  /groups/{groupId}/join:
-    post:
-      parameters:
-        - name: groupId
-          in: path
-          required: true
-          schema: { type: string }
-      summary: Join an open group or request entry to a closed group
-      responses:
-        '200': { description: Joined or request sent }
-  /announcements:
-    get:
-      summary: List announcements for an accessible offering
-      responses:
-        '200': { description: Announcements }
-    post:
-      summary: Publish an announcement as a representative of the offering's class
-      responses:
-        '201': { description: Announcement created }
-  /assignments:
-    get:
-      summary: List assignments for an accessible offering
-      responses:
-        '200': { description: Assignments }
-    post:
-      summary: Create an assignment as a representative of the offering's class
-      responses:
-        '201': { description: Assignment created }
-  /assignments/{id}/submissions:
-    post:
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string }
-      summary: Submit a file URL for the current student's group
-      responses:
-        '201': { description: Group submission created or updated }
-  /issues:
-    get:
-      summary: List relevant student issues
-      responses:
-        '200': { description: Issues }
-    post:
-      summary: Raise an issue for an offering in which the user is enrolled
-      responses:
-        '201': { description: Issue created }
+        '200': { description: Spreadsheet download. }
   /roster-import/preview:
     post:
-      summary: Preview a spreadsheet for an offering the caller manages
-      description: External AI analysis of section-based files requires explicit allowExternalAI=true.
+      tags: [Roster]
+      summary: Validate a roster file and return a column mapping preview
+      description: External AI processing requires allowExternalAI=true in the request.
       responses:
-        '200': { description: Preview and mapping suggestions }
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /roster-import/execute:
     post:
-      summary: Import a roster for an offering the caller manages
+      tags: [Roster]
+      summary: Dry-run or execute a roster import for a managed offering
       responses:
-        '200': { description: Per-row import results }
+        '200': { description: Per-row preview or import results. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /offerings/{id}/groups:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Groups]
+      summary: List groups in an offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Groups]
+      summary: Create a group in an offering
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /offerings/{id}/groups/bulk-auto-assign:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Groups]
+      summary: Assign enrolled ungrouped students across available groups
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /offerings/{id}/groups/export:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Groups]
+      summary: Export groups and memberships as a spreadsheet
+      responses:
+        '200': { description: Spreadsheet download. }
+  /offerings/{id}/students/ungrouped:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Groups]
+      summary: List enrolled students who are not assigned to a group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/auto-assign:
+    post:
+      tags: [Groups]
+      summary: Assign one student to an available group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Groups]
+      summary: Rename, lock, or transfer leadership for a group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    delete:
+      tags: [Groups]
+      summary: Delete a group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/{id}/join:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Groups]
+      summary: Join an open group or request entry to a closed group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/{id}/members:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Groups]
+      summary: Add a member to a group
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /groups/{id}/members/list:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Groups]
+      summary: List a group's members
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/{id}/members/{studentId}:
+    parameters:
+      - { $ref: '#/components/parameters/id' }
+      - { $ref: '#/components/parameters/studentId' }
+    delete:
+      tags: [Groups]
+      summary: Remove a member from a group
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /groups/{id}/placeholders:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Groups]
+      summary: Reserve a group place by student number
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+    delete:
+      tags: [Groups]
+      summary: Remove a reserved place
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /group-change-requests:
+    get:
+      tags: [Groups]
+      summary: List group change requests visible to the user
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Groups]
+      summary: Request a group change
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /group-change-requests/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Groups]
+      summary: Approve or reject a group change request
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /announcements:
+    get:
+      tags: [Communications]
+      summary: List announcements for an accessible offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Communications]
+      summary: Publish an announcement
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /announcements/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Communications]
+      summary: Edit an announcement
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    delete:
+      tags: [Communications]
+      summary: Delete an announcement and its linked notifications
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /assignments:
+    get:
+      tags: [Communications]
+      summary: List assignments in an accessible offering
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Communications]
+      summary: Create an assignment
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /assignments/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Communications]
+      summary: Edit an assignment
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    delete:
+      tags: [Communications]
+      summary: Delete an assignment
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /assignments/{id}/submissions:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Communications]
+      summary: Submit or update the group's assignment URL
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /issues:
+    get:
+      tags: [Communications]
+      summary: List issues visible to the current user
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Communications]
+      summary: Raise an issue for an enrolled offering
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /issues/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Communications]
+      summary: Update issue status or representative response
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
   /notifications:
     get:
+      tags: [Communications]
       summary: List the current user's notifications
       responses:
-        '200': { description: Notifications }
+        '200': { $ref: '#/components/responses/Ok' }
+  /notifications/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Communications]
+      summary: Mark a notification as read
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+
+  /timetable-events:
+    get:
+      tags: [Academic scope]
+      summary: List timetable events for accessible offerings
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    post:
+      tags: [Academic scope]
+      summary: Create a timetable event
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+  /timetable-events/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    delete:
+      tags: [Academic scope]
+      summary: Delete a timetable event
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /users:
+    get:
+      tags: [Account]
+      summary: Search and list users for platform administration
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Account]
+      summary: Update an account profile or phone onboarding details
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+    delete:
+      tags: [Account]
+      summary: Delete a user account
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /users/{id}/roles:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    put:
+      tags: [Account]
+      summary: Replace a user's role assignments
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /users/{id}/gap-year:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Account]
+      summary: Update a user's gap-year status
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }

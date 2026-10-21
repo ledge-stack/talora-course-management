@@ -1,6 +1,14 @@
 import { db } from '@talora/database';
+import type { AcademicTerm, ClassCohort, CourseOffering, CourseUnit } from '@talora/database';
 import { cookies } from 'next/headers';
 import type { UserScope } from '@talora/auth';
+import { canViewOffering } from '@/lib/authorization';
+
+type OfferingWithRelations = CourseOffering & {
+  unit: CourseUnit;
+  term: AcademicTerm;
+  class: ClassCohort;
+};
 
 export function getActiveOfferingId(): string | null {
   const cookieStore = cookies();
@@ -21,18 +29,16 @@ export function getActiveOfferingId(): string | null {
  * A Class Representative is only ever shown an offering for their specific
  * classId, preventing cross-class data leakage.
  */
-export async function resolveAuthorizedOffering(scope: UserScope): Promise<any | null> {
+export async function resolveAuthorizedOffering(scope: UserScope): Promise<OfferingWithRelations | null> {
   const includeRelations = { unit: true, term: true, class: true };
 
-  const isRep = scope.roles.some(
-    (r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN'
-  );
+  const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
 
   // Determine which classIds this user is authorized to access as a rep
-  const repClassIds = scope.roles
-    .filter((r: any) => r.role === 'CLASS_REPRESENTATIVE' && r.classId)
-    .map((r: any) => r.classId);
-  const isPlatformAdmin = scope.roles.some((r: any) => r.role === 'PLATFORM_ADMIN');
+  const repClassIds = scope.roles.flatMap(role =>
+    role.role === 'CLASS_REPRESENTATIVE' && role.classId ? [role.classId] : []
+  );
+  const isPlatformAdmin = scope.roles.some(role => role.role === 'PLATFORM_ADMIN');
 
   // Step 1: Try the cookie value, but validate it
   const cookieOfferingId = getActiveOfferingId();
@@ -42,21 +48,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
       include: includeRelations,
     });
 
-    if (offering) {
-      // Platform admins can see any offering
-      if (isPlatformAdmin) return offering;
-
-      // Reps can only see offerings for their assigned class
-      if (repClassIds.length > 0 && repClassIds.includes(offering.classId)) return offering;
-
-      // Students can only see offerings they are enrolled in
-      if (!isRep) {
-        const enrollment = await db.enrollment.findFirst({
-          where: { studentId: scope.userId, offeringId: offering.id },
-        });
-        if (enrollment) return offering;
-      }
-    }
+    if (offering && await canViewOffering(scope, offering.id)) return offering;
     // Cookie pointed to an unauthorized or deleted offering — fall through
   }
 
@@ -68,7 +60,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
       include: { group: { include: { offering: { include: includeRelations } } } }
     });
 
-    if (latestMembership?.group?.offering) {
+    if (latestMembership?.group?.offering && await canViewOffering(scope, latestMembership.group.offering.id)) {
       return latestMembership.group.offering;
     }
 
@@ -78,25 +70,33 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
       orderBy: { createdAt: 'desc' },
       include: { offering: { include: includeRelations } },
     });
-    if (firstEnrollment) return firstEnrollment.offering;
+    if (firstEnrollment && await canViewOffering(scope, firstEnrollment.offering.id)) return firstEnrollment.offering;
   }
 
   // Step 3: For reps — use first offering belonging to their class
   if (repClassIds.length > 0) {
-    const repOffering = await db.courseOffering.findFirst({
+    const repOfferings = await db.courseOffering.findMany({
       where: { classId: { in: repClassIds } },
       orderBy: { createdAt: 'desc' },
       include: includeRelations,
     });
-    if (repOffering) return repOffering;
+    for (const offering of repOfferings) {
+      if (await canViewOffering(scope, offering.id)) return offering;
+    }
   }
 
-  // Step 4: Platform admins fall back to the globally most-recent offering
+  // Step 4: Platform admins fall back to the latest offering in their institution
   if (isPlatformAdmin) {
-    return db.courseOffering.findFirst({
+    const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
+    if (!user) return null;
+    const offerings = await db.courseOffering.findMany({
+      where: { term: { institutionId: user.institutionId } },
       orderBy: { createdAt: 'desc' },
       include: includeRelations,
     });
+    for (const offering of offerings) {
+      if (await canViewOffering(scope, offering.id)) return offering;
+    }
   }
 
   return null;

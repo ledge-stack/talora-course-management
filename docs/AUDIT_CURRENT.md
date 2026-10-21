@@ -1,6 +1,6 @@
 # Talora implementation status
 
-Updated for the security and data-integrity branch (September 2026). This is a code status document, not a production security certification.
+Updated for the web implementation review (October 2026). This is a code status document, not a production security certification.
 
 ## Implemented
 
@@ -13,6 +13,7 @@ Updated for the security and data-integrity branch (September 2026). This is a c
 
 ## Deployment precautions and remaining work
 
+- The web institution page is a read-only, tenant-scoped summary. Institution creation and academic structure setup are not exposed as web workflows.
 - Apply the migration to a disposable copy of the real database before production. Old rows lacking announcement authors, submission groups, or issue offerings require explicit repair; the migration aborts rather than inventing their attribution. Installations previously changed through `prisma db push` need their migration history reconciled.
 - Rotate or disable any old worker-created accounts with the historical shared temporary password. A code change cannot invalidate already issued credentials without a database operation.
 - Roster import remains sequential per row. It reports failures but can partially import a file. A durable queued job with validated, resumable row results is a separate project.

@@ -1,77 +1,70 @@
-import React from 'react';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { db } from '@talora/database';
+import { loadCurrentScope } from '@/lib/authorization';
 
-export default function InstitutionsPage() {
-  const mockInstitutions = [
-    { id: 'INST-001', name: 'University of Technology', domain: 'ut.edu.ng', students: 15420, status: 'Active' },
-    { id: 'INST-002', name: 'National Science Academy', domain: 'nsa.edu', students: 8200, status: 'Active' },
-    { id: 'INST-003', name: 'City College', domain: 'citycollege.org', students: 3100, status: 'Inactive' },
-  ];
+export default async function InstitutionsPage() {
+  const scopeHeader = headers().get('x-user-scope');
+  if (!scopeHeader) redirect('/');
+
+  const scope = await loadCurrentScope(scopeHeader);
+  if (!scope.roles.some(role => role.role === 'PLATFORM_ADMIN')) redirect('/');
+
+  const user = await db.user.findUnique({
+    where: { id: scope.userId },
+    select: { institutionId: true },
+  });
+  const institution = user
+    ? await db.institution.findUnique({
+        where: { id: user.institutionId },
+        include: { _count: { select: { users: true, terms: true } } },
+      })
+    : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      {/* Header */}
-      <header className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <header className="page-header">
         <div>
-          <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>Platform admin</div>
-          <h1>Institutions</h1>
+          <h1>Institution</h1>
           <p style={{ color: 'var(--color-text-secondary)', margin: 0, fontSize: '0.875rem' }}>
-            Onboarded universities and schools on Talora.
+            Organization details for the institution assigned to your administrator account.
           </p>
-        </div>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button className="btn-primary">
-            + Onboard institution
-          </button>
         </div>
       </header>
 
-      {/* Toolbar */}
-      <div className="ledger-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flex: 1, maxWidth: '500px' }}>
-          <input 
-            type="text" 
-            placeholder="Search institutions" 
-            className="input"
-            style={{ flex: 1 }} 
-          />
-        </div>
-      </div>
-
-      {/* Data Table */}
-      <div className="ledger-panel" style={{ overflow: 'hidden' }}>
-        <table className="data-table" style={{ width: '100%' }}>
-          <thead>
-            <tr>
-              <th>Inst. ID</th>
-              <th>Name</th>
-              <th>Primary domain</th>
-              <th>Enrolled users</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mockInstitutions.map((inst, i) => (
-              <tr key={i}>
-                <td data-label="Inst. ID" className="reg-number">{inst.id}</td>
-                <td data-label="Name" style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>{inst.name}</td>
-                <td data-label="Primary domain" style={{ color: 'var(--color-text-secondary)' }}>{inst.domain}</td>
-                <td data-label="Enrolled users" style={{ color: 'var(--color-text-primary)' }}>{inst.students.toLocaleString()}</td>
-                <td data-label="Status">
-                  {inst.status === 'Active' ? (
-                    <span className="badge badge-success">Active</span>
-                  ) : (
-                    <span className="badge badge-subtle">Inactive</span>
-                  )}
-                </td>
-                <td data-label="Actions" style={{ textAlign: 'right' }}>
-                  <button className="btn-secondary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>Manage</button>
+      {institution ? (
+        <section className="ledger-panel" aria-labelledby="institution-details" style={{ overflowX: 'auto' }}>
+          <h2 id="institution-details" style={{ padding: '1.25rem 1.25rem 0', margin: 0, fontSize: '1rem' }}>
+            Institution details
+          </h2>
+          <table className="data-table" style={{ width: '100%' }}>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Accounts</th>
+                <th>Academic terms</th>
+                <th>Added</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Code" className="reg-number">{institution.code}</td>
+                <td data-label="Name" style={{ color: 'var(--color-text-primary)' }}>{institution.name}</td>
+                <td data-label="Accounts">{institution._count.users.toLocaleString()}</td>
+                <td data-label="Academic terms">{institution._count.terms.toLocaleString()}</td>
+                <td data-label="Added">
+                  {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(institution.createdAt)}
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </section>
+      ) : (
+        <div className="ledger-panel" role="status" style={{ padding: '1.5rem', color: 'var(--color-text-secondary)' }}>
+          No institution is assigned to this administrator account.
+        </div>
+      )}
     </div>
   );
 }

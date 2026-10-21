@@ -1,7 +1,7 @@
 # Talora — System Architecture Document
 
 **Version:** 1.1
-**Last Updated:** August 2026
+**Last Updated:** October 2026
 **Architecture Style:** API-first Modular Monolith
 **Primary Stack:** Next.js (Vercel), Flutter, Serverless PostgreSQL (Neon), Brevo SMTP
 
@@ -21,7 +21,7 @@ For the MVP, a **modular monolith** is used over independent microservices. It p
 - **Application:** Next.js API / Serverless Functions (deployed to Vercel)
 - **Data & Providers:**
   - Serverless PostgreSQL (System of Record) via Neon
-  - **Email:** Brevo SMTP relay (`smtp-relay.brevo.com:587`) for OTP verification codes and notification emails
+  - **Email:** Brevo SMTP relay (`smtp-relay.brevo.com:587`) for password-reset codes and account emails
 - **Security & Routing:** Next.js Middleware protects internal `/api/v1` routes and the dashboard, while explicitly whitelisting public auth routes (`/login`, `/register`, `/forgot-password`, `/verify`, `/reset-password`).
 
 ---
@@ -63,9 +63,7 @@ talora/
 ## 5. Authentication & Security
 
 - **JWT-based Auth:** Stateless JWTs stored in HTTP-only cookies (web).
-- **OTP Verification:** Registration and password resets are guarded by 6-digit time-limited One-Time Passwords delivered via Brevo SMTP. Tokens are stored (hashed) on the `User` model with a 15-minute expiry:
-  - `verificationToken` / `verificationTokenExpires` — for new registrations
-  - `resetToken` / `resetTokenExpires` — for password resets
+- **Verification:** Registration requires Firebase Phone Authentication. Password resets use six-digit codes delivered through Brevo SMTP; keyed digests and 15-minute expiry are stored on the `User` record as `resetToken` / `resetTokenExpires`.
 - **Rate Limiting:** Sensitive auth endpoints are protected by a configurable rate limiter (`@/lib/rateLimit`).
 - **RBAC:** Roles (`PLATFORM_ADMIN`, `CLASS_REPRESENTATIVE`, `GROUP_LEADER`, `STUDENT`) are scoped to institution/class/offering via the `UserRole` model.
 - **Middleware:** Whitelist-based Next.js middleware protects all dashboard and API routes.
