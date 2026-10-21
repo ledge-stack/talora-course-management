@@ -121,28 +121,29 @@ function VerifyForm() {
       </div>
 
       {error && (
-        <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+        <div role="alert" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
           {error}
         </div>
       )}
 
       {successMsg && (
-        <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--color-success)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+        <div role="status" aria-live="polite" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--color-success)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
           {successMsg}
         </div>
       )}
 
       {schoolEmailSetup ? <form onSubmit={handleSchoolEmailSetup} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label className="label">School webmail address</label>
-          <input type="email" className="input" placeholder="name@students.mak.ac.ug" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} required />
+          <label className="label" htmlFor="verify-school-email">School webmail address</label>
+          <input id="verify-school-email" type="email" className="input" placeholder="name@students.mak.ac.ug" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} required />
         </div>
         <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>{loading ? 'Sending code…' : 'Send verification code'}</button>
         <button type="button" className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} onClick={() => { window.location.href = '/'; }}>Continue with limited access</button>
       </form> : <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label className="label">{schoolEmailStep ? 'School webmail code' : 'Verification code'}</label>
+          <label className="label" htmlFor="verify-code">{schoolEmailStep ? 'School webmail code' : 'Verification code'}</label>
           <input 
+            id="verify-code"
             type="text" 
             className="input" 
             placeholder="e.g. 123456"

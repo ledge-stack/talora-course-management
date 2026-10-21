@@ -275,6 +275,7 @@ export default function AssignUngroupedDnD({
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [localGrouped, setLocalGrouped] = useState<Record<string, Student[]>>({});
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   // Default to list view on mobile, board view on desktop
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
@@ -347,14 +348,14 @@ export default function AssignUngroupedDnD({
     } catch (err) {
       setLocalUngrouped(prev => [student, ...prev]);
       setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: Math.max(0, g.membersCount - 1) } : g));
-      alert('Failed to assign student');
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to assign student. Try again.');
     } finally {
       setAssigningId(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm p-2 sm:p-4 lg:p-8">
+    <div role="dialog" aria-modal="true" aria-labelledby="assign-ungrouped-title" className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm p-2 sm:p-4 lg:p-8">
       <div className="bg-bg-base border border-border-strong rounded-2xl w-full h-full max-h-[96vh] sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-[fadeInUp_0.2s_ease-out]">
         
         {/* Header */}
@@ -362,7 +363,7 @@ export default function AssignUngroupedDnD({
           <div className="flex items-center justify-between sm:justify-start gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-display font-semibold text-text-primary">Assign Ungrouped</h2>
+                <h2 id="assign-ungrouped-title" className="text-base sm:text-lg font-display font-semibold text-text-primary">Assign Ungrouped</h2>
                 <span className="text-xs px-2 py-0.5 rounded-full font-mono font-medium bg-primary-transparent text-primary">
                   {localUngrouped.length} remaining
                 </span>
@@ -470,6 +471,7 @@ export default function AssignUngroupedDnD({
           </div>
         )}
       </div>
+      {errorMessage && <div role="alert" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] rounded-lg border border-danger/30 bg-bg-surface px-4 py-3 text-sm text-danger shadow-lg" style={{ maxWidth: 'min(90vw, 36rem)' }}>{errorMessage}</div>}
     </div>
   );
 }

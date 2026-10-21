@@ -66,6 +66,13 @@ export default function GroupsClient({
   const [showRequestsFor, setShowRequestsFor] = useState<string | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [actionMessage, setActionMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [confirmation, setConfirmation] = useState<{ message: string; action: () => Promise<void> } | null>(null);
+  const [joinRequestFor, setJoinRequestFor] = useState<string | null>(null);
+  const [joinRequestReason, setJoinRequestReason] = useState('');
+  const [addMemberGroupId, setAddMemberGroupId] = useState<string | null>(null);
+  const [addMemberNumber, setAddMemberNumber] = useState('');
+  const dialogReturnFocusRef = useRef<HTMLElement | null>(null);
   const [leaderContacts, setLeaderContacts] = useState<Record<string, string | null>>({});
   const [contactErrors, setContactErrors] = useState<Record<string, string>>({});
   const [loadingContactFor, setLoadingContactFor] = useState<string | null>(null);
@@ -86,6 +93,15 @@ export default function GroupsClient({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [selectedGroupForStudent, setSelectedGroupForStudent] = useState<Record<string, string>>({});
 
+  const askForConfirmation = (message: string, action: () => Promise<void>) => {
+    setConfirmation({ message, action });
+  };
+
+  const rememberGroupMenuFocus = (groupId: string) => {
+    dialogReturnFocusRef.current = Array.from(document.querySelectorAll<HTMLElement>('[data-group-menu-trigger]'))
+      .find(button => button.dataset.groupMenuTrigger === groupId) ?? null;
+  };
+
   // Close dropdown when user scrolls or clicks outside
   useEffect(() => {
     const close = () => { setOpenDropdownId(null); setDropdownPos(null); };
@@ -96,6 +112,45 @@ export default function GroupsClient({
       window.removeEventListener('resize', close);
     };
   }, []);
+
+  useEffect(() => {
+    const dialog = document.querySelector<HTMLElement>('[aria-modal="true"]');
+    if (!dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    ));
+    focusable()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (confirmation) setConfirmation(null);
+        else if (joinRequestFor) setJoinRequestFor(null);
+        else if (addMemberGroupId) setAddMemberGroupId(null);
+        else if (showRequestsFor) setShowRequestsFor(null);
+        else if (showRenameGroup) setShowRenameGroup(null);
+        else if (showMembersGroup) setShowMembersGroup(null);
+        else if (showTransferLeadership) setShowTransferLeadership(null);
+        else if (showReserveSpot) setShowReserveSpot(null);
+        else if (showSettingsModal) setShowSettingsModal(false);
+        else if (showUngrouped) setShowUngrouped(false);
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (items.length === 0) { event.preventDefault(); dialog.focus(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      const returnTarget = dialogReturnFocusRef.current;
+      if (returnTarget?.isConnected) returnTarget.focus();
+      else previousFocus?.focus();
+      dialogReturnFocusRef.current = null;
+    };
+  }, [confirmation, joinRequestFor, addMemberGroupId, showRequestsFor, showRenameGroup, showMembersGroup, showTransferLeadership, showReserveSpot, showSettingsModal, showUngrouped]);
 
   const filteredGroups = localGroups.filter(g => {
     const matchesSearch = 
@@ -133,14 +188,14 @@ export default function GroupsClient({
       setUngroupedStudents(data.data);
       setShowUngrouped(true);
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
   };
 
   const handleForceAssign = async (studentId: string, groupId: string) => {
-    if (!groupId) return alert('Select a group first');
+    if (!groupId) return setActionMessage({ text: 'Select a group first.', error: true });
     setLoading(true);
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members`, {
@@ -156,7 +211,7 @@ export default function GroupsClient({
       setUngroupedStudents(prev => prev.filter(s => s.id !== studentId));
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -173,10 +228,10 @@ export default function GroupsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to auto-assign');
-      alert(data.message);
+      setActionMessage({ text: data.message });
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -184,7 +239,6 @@ export default function GroupsClient({
 
   const handleBulkAutoAssign = async () => {
     if (!offeringId) return;
-    if (!confirm('Are you sure you want to randomly assign ALL ungrouped students? This action cannot be undone.')) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/v1/offerings/${offeringId}/groups/bulk-auto-assign`, {
@@ -192,11 +246,11 @@ export default function GroupsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to bulk assign');
-      alert(data.message);
+      setActionMessage({ text: data.message });
       setShowUngrouped(false);
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -206,34 +260,12 @@ export default function GroupsClient({
     e.stopPropagation();
     
     if (!isOpen) {
-      const reason = prompt("This group is Invite Only. Please provide a reason for requesting to join (or transfer):");
-      if (!reason) return;
-      
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/v1/group-change-requests`, { 
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            groupId: userGroupId ? userGroupId : groupId, 
-            targetGroupId: userGroupId ? groupId : null, 
-            reason 
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Failed to send request');
-        alert("Request sent successfully.");
-        router.refresh();
-      } catch (err: any) {
-        alert(err.message);
-      } finally {
-        setLoading(false);
-      }
+      setJoinRequestReason('');
+      setJoinRequestFor(groupId);
       return;
     }
 
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: g.membersCount + 1 } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members`, { 
         method: 'POST',
@@ -241,10 +273,10 @@ export default function GroupsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to join group');
-      alert('Joined group successfully.');
+      setActionMessage({ text: 'Joined group successfully.' });
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -252,7 +284,6 @@ export default function GroupsClient({
 
   const handleToggleOpen = async (groupId: string, currentIsOpen: boolean, e: React.MouseEvent) => {
     e.stopPropagation();
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, isOpen: !currentIsOpen } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}`, {
         method: 'PATCH',
@@ -262,27 +293,32 @@ export default function GroupsClient({
       if (!res.ok) throw new Error('Failed to toggle open status');
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     }
   };
 
   const handleAddByStudentNumber = async (groupId: string) => {
-    const studentNumber = prompt('Enter the student number to add to this group:')?.trim();
-    if (!studentNumber) return;
+    setAddMemberNumber('');
+    setAddMemberGroupId(groupId);
+  };
+
+  const handleAddMemberSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!addMemberGroupId || !addMemberNumber.trim()) return;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: g.membersCount + 1 } : g));
     try {
-      const res = await fetch(`/api/v1/groups/${groupId}/members`, {
+      const res = await fetch(`/api/v1/groups/${addMemberGroupId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentNumber })
+        body: JSON.stringify({ studentNumber: addMemberNumber.trim() })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to add student');
-      alert('Student added successfully!');
+      setAddMemberGroupId(null);
+      setActionMessage({ text: 'Student added successfully.' });
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -306,16 +342,15 @@ export default function GroupsClient({
       
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
   };
 
   const handleLeaveGroup = async (groupId: string) => {
-    if (!confirm('Are you sure you want to leave this group?')) return;
+    askForConfirmation('Leave this group? Your membership will end, but the group will remain active.', async () => {
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: Math.max(0, g.membersCount - 1) } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members/${currentUserId}`, {
         method: 'DELETE'
@@ -324,16 +359,16 @@ export default function GroupsClient({
       if (!res.ok) throw new Error(data.message || 'Failed to leave group');
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
+    });
   };
 
   const handleRemoveMember = async (groupId: string, memberId: string) => {
-    if (!confirm('Are you sure you want to remove this member from the group?')) return;
+    askForConfirmation('Remove this student from the group?', async () => {
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: Math.max(0, g.membersCount - 1) } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members/${memberId}`, {
         method: 'DELETE'
@@ -343,17 +378,17 @@ export default function GroupsClient({
       setGroupMembers(prev => prev.filter(m => m.id !== memberId));
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
+    });
   };
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!showRenameGroup || !newGroupName.trim()) return;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === showRenameGroup.id ? { ...g, name: newGroupName } : g));
     try {
       const res = await fetch(`/api/v1/groups/${showRenameGroup.id}`, {
         method: 'PATCH',
@@ -364,7 +399,7 @@ export default function GroupsClient({
       setShowRenameGroup(null);
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -374,7 +409,6 @@ export default function GroupsClient({
     e.preventDefault();
     if (!showReserveSpot || !reserveStudentNumber.trim()) return;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === showReserveSpot ? { ...g, membersCount: g.membersCount + 1 } : g));
     try {
       const res = await fetch(`/api/v1/groups/${showReserveSpot}/placeholders`, {
         method: 'POST',
@@ -387,16 +421,15 @@ export default function GroupsClient({
       setReserveStudentNumber('');
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
   };
 
   const handleLockGroup = async (groupId: string) => {
-    if (!confirm('Lock this group? Students will no longer be able to join.')) return;
+    askForConfirmation('Lock this group? Students will no longer be able to join.', async () => {
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, status: 'LOCKED' } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}`, {
         method: 'PATCH',
@@ -406,29 +439,30 @@ export default function GroupsClient({
       if (!res.ok) throw new Error('Failed to lock group');
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
+    });
   };
 
   const handleDeleteGroup = async (groupId: string) => {
-    if (!confirm('Are you sure you want to delete this group? All members will be removed and groups will be renumbered.')) return;
+    askForConfirmation('Archive this group? It will leave active group lists. Its number and membership, requests, and assignment history will be retained.', async () => {
     setLoading(true);
-    // Optimistic UI update
-    setLocalGroups(prev => prev.filter(g => g.id !== groupId));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}`, {
         method: 'DELETE'
       });
-      if (!res.ok) throw new Error('Failed to delete group');
+      if (!res.ok) throw new Error('Failed to archive group');
+      setActionMessage({ text: 'Group archived. Its number and history have been retained.' });
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
       router.refresh(); // Revert optimistic update on failure
     } finally {
       setLoading(false);
     }
+    });
   };
 
   const handleFetchMembers = async (groupId: string, mode: 'view' | 'transfer') => {
@@ -441,7 +475,7 @@ export default function GroupsClient({
       if (mode === 'view') setShowMembersGroup(groupId);
       if (mode === 'transfer') setShowTransferLeadership(groupId);
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -460,7 +494,7 @@ export default function GroupsClient({
       setShowTransferLeadership(null);
       router.refresh();
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -493,7 +527,33 @@ export default function GroupsClient({
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err: any) {
-      alert(err.message);
+      setActionMessage({ text: err.message, error: true });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJoinRequestSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!joinRequestFor || !joinRequestReason.trim()) return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v1/group-change-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          groupId: userGroupId || joinRequestFor,
+          targetGroupId: userGroupId ? joinRequestFor : null,
+          reason: joinRequestReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to send request');
+      setJoinRequestFor(null);
+      setActionMessage({ text: 'Your request has been sent.' });
+      router.refresh();
+    } catch (err: any) {
+      setActionMessage({ text: err.message, error: true });
     } finally {
       setLoading(false);
     }
@@ -501,6 +561,14 @@ export default function GroupsClient({
 
   return (
     <>
+      {actionMessage && (
+        <div role={actionMessage.error ? 'alert' : 'status'} aria-live={actionMessage.error ? 'assertive' : 'polite'} className="ledger-panel" style={{ padding: '0.875rem 1rem', color: actionMessage.error ? 'var(--color-danger)' : 'var(--color-success)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+            <span>{actionMessage.text}</span>
+            <button type="button" className="btn-ghost" aria-label="Dismiss message" onClick={() => setActionMessage(null)}>Dismiss</button>
+          </div>
+        </div>
+      )}
       <div className="ledger-panel groups-container-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
         <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
@@ -557,7 +625,7 @@ export default function GroupsClient({
               </div>
             )}
 
-            {!isUserInGroup && currentUserId && (
+            {!isRep && !isUserInGroup && currentUserId && (
               <button 
                 className="btn-primary" 
                 onClick={handleAutoAssign}
@@ -674,7 +742,7 @@ export default function GroupsClient({
                                 <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
                               ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
                             ) : (
-                              <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
+                              <button type="button" className="btn-ghost" style={{ minHeight: '44px', padding: '0.35rem 0.5rem', fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
                                 {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
                               </button>
                             )}
@@ -720,8 +788,8 @@ export default function GroupsClient({
                         )}
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right', position: 'relative' }}>
-                        {currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
-                          <button 
+                        {!isRep && currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
+                          <button
                             className="btn-secondary"
                             style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', marginRight: '0.5rem' }}
                             onClick={(e) => handleJoinGroup(group.id, e, group.isOpen)}
@@ -747,6 +815,10 @@ export default function GroupsClient({
                             <button 
                               className="btn-ghost" 
                               style={{ padding: '0.4rem', color: 'var(--color-text-muted)' }}
+                              aria-label={`Actions for ${group.name}`}
+                              aria-haspopup="menu"
+                              aria-expanded={openDropdownId === group.id}
+                              data-group-menu-trigger={group.id}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (openDropdownId === group.id) {
@@ -870,6 +942,10 @@ export default function GroupsClient({
                     <button
                       className="btn-ghost"
                       style={{ padding: '0.4rem', color: 'var(--color-text-muted)', flexShrink: 0 }}
+                      aria-label={`Actions for ${group.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openDropdownId === group.id}
+                      data-group-menu-trigger={group.id}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (openDropdownId === group.id) {
@@ -903,7 +979,7 @@ export default function GroupsClient({
                             <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
                           ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
                         ) : (
-                          <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
+                          <button type="button" className="btn-ghost" style={{ minHeight: '44px', padding: '0.35rem 0.5rem', fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
                             {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
                           </button>
                         )}
@@ -951,7 +1027,7 @@ export default function GroupsClient({
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    {currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
+                    {!isRep && currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
                       <button
                         className="btn-secondary"
                         style={{ padding: '0.25rem 0.625rem', fontSize: '0.75rem' }}
@@ -1011,40 +1087,40 @@ export default function GroupsClient({
           >
             {groupRequests.length > 0 && (
               <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start', color: 'var(--color-primary)' }}
-                onClick={() => { setShowRequestsFor(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
+                onClick={() => { rememberGroupMenuFocus(group.id); setShowRequestsFor(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
                 View join requests
               </button>
             )}
             <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start' }}
-              onClick={() => { handleFetchMembers(group.id, 'view'); setOpenDropdownId(null); setDropdownPos(null); }}>
+              onClick={() => { rememberGroupMenuFocus(group.id); handleFetchMembers(group.id, 'view'); setOpenDropdownId(null); setDropdownPos(null); }}>
               View members
             </button>
             <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start' }}
-              onClick={() => { handleFetchMembers(group.id, 'transfer'); setOpenDropdownId(null); setDropdownPos(null); }}>
+              onClick={() => { rememberGroupMenuFocus(group.id); handleFetchMembers(group.id, 'transfer'); setOpenDropdownId(null); setDropdownPos(null); }}>
               Transfer leadership
             </button>
             {group.status !== 'LOCKED' && group.membersCount < group.capacity && (
               <>
                 <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start' }}
-                  onClick={() => { handleAddByStudentNumber(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
-                  Add member by ID
+                  onClick={() => { rememberGroupMenuFocus(group.id); handleAddByStudentNumber(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
+                  Add member by student number
                 </button>
                 <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start' }}
-                  onClick={() => { setShowReserveSpot(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
+                  onClick={() => { rememberGroupMenuFocus(group.id); setShowReserveSpot(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
                   Reserve spot
                 </button>
               </>
             )}
             {group.status !== 'LOCKED' && (
               <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start', color: 'var(--color-warning)' }}
-                onClick={() => { handleLockGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
+                onClick={() => { rememberGroupMenuFocus(group.id); handleLockGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
                 Lock group
               </button>
             )}
             {(isRep || group.leaderId === currentUserId) && (
               <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start', color: 'var(--color-danger)' }}
-                onClick={() => { handleDeleteGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
-                Delete group
+                onClick={() => { rememberGroupMenuFocus(group.id); handleDeleteGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
+                Archive group
               </button>
             )}
           </div>,
@@ -1054,6 +1130,49 @@ export default function GroupsClient({
 
       {typeof document !== 'undefined' && createPortal(
         <>
+          {confirmation && (
+            <div role="presentation" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120 }}>
+              <section role="alertdialog" aria-modal="true" aria-labelledby="group-confirmation-title" aria-describedby="group-confirmation-description" className="modal-content" style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: 'min(90vw, 440px)', borderRadius: '12px' }}>
+                <h2 id="group-confirmation-title" style={{ margin: '0 0 0.75rem', color: 'var(--color-text-primary)', fontSize: '1.125rem' }}>Confirm group change</h2>
+                <p id="group-confirmation-description" style={{ color: 'var(--color-text-secondary)', margin: '0 0 1.5rem' }}>{confirmation.message}</p>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                  <button type="button" className="btn-secondary" onClick={() => setConfirmation(null)} disabled={loading}>Cancel</button>
+                  <button type="button" className="btn-primary" onClick={async () => { const pending = confirmation; setConfirmation(null); await pending.action(); }} disabled={loading}>Confirm</button>
+                </div>
+              </section>
+            </div>
+          )}
+          {joinRequestFor && (
+            <div role="presentation" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 }}>
+              <section role="dialog" aria-modal="true" aria-labelledby="join-request-title" className="modal-content" style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: 'min(90vw, 440px)', borderRadius: '12px' }}>
+                <h2 id="join-request-title" style={{ margin: '0 0 0.5rem', color: 'var(--color-text-primary)', fontSize: '1.125rem' }}>{userGroupId ? 'Request a group transfer' : 'Request to join this group'}</h2>
+                <p style={{ color: 'var(--color-text-secondary)', margin: '0 0 1rem' }}>This group is invite only. Add a short reason for the group leader to review.</p>
+                <form onSubmit={handleJoinRequestSubmit}>
+                  <label className="label" htmlFor="join-request-reason">Reason</label>
+                  <textarea id="join-request-reason" className="input" value={joinRequestReason} onChange={event => setJoinRequestReason(event.target.value)} required maxLength={500} rows={4} autoFocus />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+                    <button type="button" className="btn-secondary" onClick={() => setJoinRequestFor(null)}>Cancel</button>
+                    <button type="submit" className="btn-primary" disabled={loading}>Send request</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
+          {addMemberGroupId && (
+            <div role="presentation" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110 }}>
+              <section role="dialog" aria-modal="true" aria-labelledby="add-member-title" className="modal-content" style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: 'min(90vw, 400px)', borderRadius: '12px' }}>
+                <h2 id="add-member-title" style={{ margin: '0 0 1rem', color: 'var(--color-text-primary)', fontSize: '1.125rem' }}>Add student to group</h2>
+                <form onSubmit={handleAddMemberSubmit}>
+                  <label className="label" htmlFor="add-member-student-number">Student number</label>
+                  <input id="add-member-student-number" className="input" type="text" value={addMemberNumber} onChange={event => setAddMemberNumber(event.target.value)} required autoFocus />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+                    <button type="button" className="btn-secondary" onClick={() => setAddMemberGroupId(null)}>Cancel</button>
+                    <button type="submit" className="btn-primary" disabled={loading}>Add student</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          )}
           {showRequestsFor && (
             <div 
               style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}
@@ -1061,6 +1180,7 @@ export default function GroupsClient({
             >
               <div 
                 className="modal-content"
+                role="dialog" aria-modal="true" aria-label="Pending join requests"
                 style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: '90%', maxWidth: '500px', borderRadius: '12px', maxHeight: '90dvh', display: 'flex', flexDirection: 'column' }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -1112,6 +1232,7 @@ export default function GroupsClient({
             >
               <div 
                 className="modal-content"
+                role="dialog" aria-modal="true" aria-label="Rename group"
                 style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: '90%', maxWidth: '400px', borderRadius: '12px', maxHeight: '90dvh', overflowY: 'auto' }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -1148,6 +1269,7 @@ export default function GroupsClient({
               >
                 <div 
                   className="modal-content"
+                  role="dialog" aria-modal="true" aria-label="Group members"
                   style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: '90%', maxWidth: '400px', borderRadius: '12px', maxHeight: '90dvh', overflowY: 'auto' }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -1171,7 +1293,8 @@ export default function GroupsClient({
                                 style={{ padding: '0.25rem', color: 'var(--color-error)' }}
                                 onClick={() => handleRemoveMember(showMembersGroup, m.id)}
                                 disabled={loading}
-                                title="Remove Member"
+                                title="Remove member"
+                                aria-label={`Remove ${m.fullName} from this group`}
                               >
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                               </button>
@@ -1196,6 +1319,7 @@ export default function GroupsClient({
             >
               <div 
                 className="modal-content"
+                role="dialog" aria-modal="true" aria-label="Transfer leadership"
                 style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: '90%', maxWidth: '400px', borderRadius: '12px', maxHeight: '90dvh', overflowY: 'auto' }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -1232,6 +1356,7 @@ export default function GroupsClient({
             >
               <div 
                 className="modal-content"
+                role="dialog" aria-modal="true" aria-label="Reserve group spot"
                 style={{ background: 'var(--color-bg-surface)', padding: '1.5rem', width: '90%', maxWidth: '400px', borderRadius: '12px', maxHeight: '90dvh', overflowY: 'auto' }}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -1274,7 +1399,7 @@ export default function GroupsClient({
               groups={groups.filter(g => g.status !== 'LOCKED')}
               loading={loading}
               onClose={() => setShowUngrouped(false)}
-              onBulkAssign={handleBulkAutoAssign}
+              onBulkAssign={() => askForConfirmation('Assign all currently ungrouped students across the available groups?', handleBulkAutoAssign)}
               onAssign={async (studentId, groupId) => {
                 await handleForceAssign(studentId, groupId);
               }}

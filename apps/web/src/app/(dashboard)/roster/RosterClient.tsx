@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { GapYearToggle } from './GapYearToggle';
 import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
 
 type Student = {
   id: string;
@@ -18,11 +19,15 @@ type Student = {
 };
 
 export default function RosterClient({ students, canEdit, offeringId }: { students: Student[], canEdit: boolean, offeringId?: string }) {
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [removal, setRemoval] = useState<{ id: string; name: string } | null>(null);
   const [removalReason, setRemovalReason] = useState('');
   const [removing, setRemoving] = useState(false);
+  const [identifierEdit, setIdentifierEdit] = useState<{ userId: string; name: string; studentNumber: string; registrationNumber: string } | null>(null);
+  const [identifierReason, setIdentifierReason] = useState('');
+  const [savingIdentifiers, setSavingIdentifiers] = useState(false);
 
   // Extract unique group names for the filter dropdown
   const uniqueGroups = Array.from(new Set(students.map(s => s.group))).filter(g => g !== 'Unassigned').sort();
@@ -62,6 +67,33 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
     }
   };
 
+  const saveIdentifiers = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!offeringId || !identifierEdit) return;
+    setSavingIdentifiers(true);
+    try {
+      const response = await fetch(`/api/v1/offerings/${offeringId}/students/${identifierEdit.userId}/identifiers`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentNumber: identifierEdit.studentNumber,
+          registrationNumber: identifierEdit.registrationNumber,
+          reason: identifierReason,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Could not save identifiers.');
+      toast.success(payload.unchanged ? 'Identifiers are unchanged.' : 'Student identifiers updated.');
+      setIdentifierEdit(null);
+      setIdentifierReason('');
+      router.refresh();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Could not save identifiers.');
+    } finally {
+      setSavingIdentifiers(false);
+    }
+  };
+
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem', padding: '1.25rem 1.5rem' }}>
@@ -72,7 +104,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
             <svg style={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input 
               type="text" 
-              placeholder="Search register by name or ID..." 
+              aria-label="Search roster by name, student number, or registration number"
+              placeholder="Search name, student number, or registration number..."
               className="input-line"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -82,7 +115,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
           
           {/* Filter — ruled style */}
           <div style={{ position: 'relative', width: '160px' }}>
-            <select 
+            <select
+              aria-label="Filter roster by group"
               className="input-line" 
               value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
@@ -111,6 +145,31 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
             <button className="btn-secondary" disabled={removing} onClick={() => { setRemoval(null); setRemovalReason(''); }}>Cancel</button>
             <button className="btn-primary" disabled={removing || removalReason.trim().length < 3} onClick={() => void removeEnrollment()}>{removing ? 'Removing…' : 'Remove enrollment'}</button>
           </div>
+        </section>
+      )}
+
+      {identifierEdit && (
+        <section className="ledger-panel" aria-labelledby="edit-identifiers-title" style={{ padding: '1rem 1.25rem' }}>
+          <h2 id="edit-identifiers-title" style={{ marginTop: 0, fontSize: '1rem' }}>Correct identifiers for {identifierEdit.name}</h2>
+          <p style={{ color: 'var(--color-text-secondary)' }}>Both values remain student-provided. This change is recorded for the institution; email or phone verification does not verify these identifiers.</p>
+          <form onSubmit={saveIdentifiers} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              Student number
+              <input className="input" value={identifierEdit.studentNumber} onChange={event => setIdentifierEdit({ ...identifierEdit, studentNumber: event.target.value })} required />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              Registration number
+              <input className="input" value={identifierEdit.registrationNumber} onChange={event => setIdentifierEdit({ ...identifierEdit, registrationNumber: event.target.value })} required />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', gridColumn: '1 / -1' }}>
+              Correction reason (required)
+              <textarea className="input" rows={2} minLength={3} maxLength={500} value={identifierReason} onChange={event => setIdentifierReason(event.target.value)} required />
+            </label>
+            <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button type="button" className="btn-secondary" disabled={savingIdentifiers} onClick={() => { setIdentifierEdit(null); setIdentifierReason(''); }}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingIdentifiers}>{savingIdentifiers ? 'Saving…' : 'Save identifiers'}</button>
+            </div>
+          </form>
         </section>
       )}
 
@@ -170,6 +229,16 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', alignItems: 'center' }}>
                         <GapYearToggle userId={student.userId} isGapYear={student.tookGapYear} canEdit={canEdit} />
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '0.4rem 0.625rem', fontSize: '0.75rem' }}
+                            onClick={() => { setIdentifierEdit({ userId: student.userId, name: student.name, studentNumber: student.studentNumber || '', registrationNumber: student.registrationNumber || '' }); setIdentifierReason(''); }}
+                          >
+                            Edit identifiers
+                          </button>
+                        )}
                         {canEdit && (
                           <button 
                             className="btn-ghost" 
@@ -233,6 +302,14 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                   {canEdit && (
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--border-subtle)', gap: '0.5rem' }}>
                       <GapYearToggle userId={student.userId} isGapYear={student.tookGapYear} canEdit={canEdit} />
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                        onClick={() => { setIdentifierEdit({ userId: student.userId, name: student.name, studentNumber: student.studentNumber || '', registrationNumber: student.registrationNumber || '' }); setIdentifierReason(''); }}
+                      >
+                        Edit identifiers
+                      </button>
                       <button 
                         className="btn-ghost" 
                         style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}

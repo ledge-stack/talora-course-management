@@ -1,12 +1,14 @@
 import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { db } from '@talora/database';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 
 
 import RosterClient from './RosterClient';
 import EnrollmentPolicyControl from './EnrollmentPolicyControl';
 import EnrollmentRequestsPanel from './EnrollmentRequestsPanel';
+import DashboardRetry from '../DashboardRetry';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import type { UserScope } from '@talora/auth';
 
@@ -23,37 +25,13 @@ export default async function RosterPage() {
   let canEdit = false;
   let offering: any = null;
   let institutionEnrollmentRequiresApproval = false;
+  let pageError = '';
 
   if (scopeHeader) {
     try {
       const scope = await loadCurrentScope(scopeHeader);
       
-      const activeOfferingId = (await cookies()).get('active_offering_id')?.value;
-      if (activeOfferingId) {
-        offering = await db.courseOffering.findUnique({
-          where: { id: activeOfferingId },
-          include: { unit: true, term: true, class: true },
-        });
-      }
-      
-      if (!offering) {
-        const firstEnrollment = await db.enrollment.findFirst({
-          where: { studentId: scope.userId, status: 'ACTIVE' },
-          include: { offering: { include: { unit: true, term: true, class: true } } },
-        });
-        if (firstEnrollment) {
-          offering = firstEnrollment.offering;
-        } else {
-          // If not enrolled but they are a Class Rep, find an offering for their class
-          const repRole = scope.roles.find((r: any) => r.role === 'CLASS_REPRESENTATIVE');
-          if (repRole?.classId) {
-            offering = await db.courseOffering.findFirst({
-              where: { classId: repRole.classId },
-              include: { unit: true, term: true, class: true },
-            });
-          }
-        }
-      }
+      offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
@@ -111,6 +89,7 @@ export default async function RosterPage() {
       }
     } catch (e) {
       console.error(e);
+      pageError = 'Roster data could not be loaded. Check your connection and try again.';
     }
   }
 
@@ -170,8 +149,18 @@ export default async function RosterPage() {
       )}
 
       <div className="ledger-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {canEdit ? (
+        {pageError ? (
+          <div role="alert" style={{ padding: '1.5rem' }}>
+            <p style={{ color: 'var(--color-danger)', margin: '0 0 1rem' }}>{pageError}</p>
+            <DashboardRetry />
+          </div>
+        ) : canEdit ? (
           <RosterClient students={students} canEdit={canEdit} offeringId={offering?.id} />
+        ) : !offering ? (
+          <div role="status" style={{ padding: '1.5rem', color: 'var(--color-text-secondary)' }}>
+            <p style={{ margin: '0 0 1rem' }}>Choose or enroll in a course offering to view its roster.</p>
+            <a href="/enroll" className="btn-primary" style={{ textDecoration: 'none' }}>View course offerings</a>
+          </div>
         ) : (
           <p role="status" style={{ padding: '1.5rem', color: 'var(--color-text-secondary)' }}>
             The full class roster is available to the assigned class representatives and institution administrators.

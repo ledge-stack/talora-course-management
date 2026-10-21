@@ -130,7 +130,6 @@ export default function RegisterPage() {
     color: 'var(--color-text-primary)',
     padding: '0.5rem 0',
     fontSize: '0.9375rem',
-    outline: 'none',
     fontFamily: 'var(--font-sans)',
     transition: 'border-color 0.2s',
   };
@@ -209,16 +208,16 @@ export default function RegisterPage() {
           {!otpSent ? (
             <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
               <div>
-                <label style={mono6}>Full name</label>
-                <input type="text" style={lineInput} placeholder="e.g. Nakato Amina" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                <label style={mono6} htmlFor="register-full-name">Full name</label>
+                <input id="register-full-name" type="text" autoComplete="name" style={lineInput} placeholder="e.g. Nakato Amina" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
               </div>
               <div>
-                <label style={mono6}>Email address for sign-in</label>
-                <input type="email" style={lineInput} placeholder="name@example.com" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                <label style={mono6} htmlFor="register-email">Email address for sign-in</label>
+                <input id="register-email" type="email" autoComplete="email" style={lineInput} placeholder="name@example.com" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
               </div>
               <div>
-                <label style={mono6}>School webmail (optional)</label>
-                <input type="email" style={lineInput} placeholder="name@students.mak.ac.ug" value={formData.schoolEmail} onChange={e => setFormData({...formData, schoolEmail: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} />
+                <label style={mono6} htmlFor="register-school-email">School webmail (optional)</label>
+                <input id="register-school-email" type="email" autoComplete="email" style={lineInput} placeholder="name@students.mak.ac.ug" value={formData.schoolEmail} onChange={e => setFormData({...formData, schoolEmail: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} />
                 <p style={{ margin: '0.45rem 0 0', color: 'var(--color-text-muted)', fontSize: '0.75rem', lineHeight: 1.5 }}>
                   Verify your school mailbox to access private class, group, and assignment information. If unavailable, you can still enroll with your sign-in email. Email verification confirms mailbox access, not your student or registration numbers.
                 </p>
@@ -252,10 +251,10 @@ export default function RegisterPage() {
                 </p>
               </div>
               <div>
-                <label style={mono6}>Password</label>
+                <label style={mono6} htmlFor="register-password">Password</label>
                 <div style={{ position: 'relative' }}>
-                  <input type={showPassword ? 'text' : 'password'} style={{ ...lineInput, paddingRight: '2rem' }} placeholder="Create a strong password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required minLength={8} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}>
+                  <input id="register-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" style={{ ...lineInput, paddingRight: '2rem' }} placeholder="Create a strong password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required minLength={8} />
+                  <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}>
                     {showPassword ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>}
                   </button>
                 </div>

@@ -80,7 +80,7 @@ function ResetPasswordForm() {
         </div>
 
         {error && (
-          <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+          <div role="alert" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
             {error}
           </div>
         )}
@@ -99,8 +99,9 @@ function ResetPasswordForm() {
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
-              <label className="label">Email Address</label>
+              <label className="label" htmlFor="reset-email">Email Address</label>
               <input 
+                id="reset-email"
                 type="email" 
                 className="input" 
                 value={formData.email} 
@@ -112,8 +113,9 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="label">6-Digit Code</label>
+              <label className="label" htmlFor="reset-code">6-Digit Code</label>
               <input 
+                id="reset-code"
                 type="text" 
                 className="input" 
                 placeholder="123456"
@@ -126,9 +128,10 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="label">New Password</label>
+              <label className="label" htmlFor="reset-new-password">New Password</label>
               <div style={{ position: 'relative' }}>
                 <input 
+                  id="reset-new-password"
                   type={showPassword ? "text" : "password"}
                   className="input" 
                   value={formData.newPassword} 
@@ -139,6 +142,8 @@ function ResetPasswordForm() {
                 />
                 <button 
                   type="button"
+                  aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', padding: 0 }}
                 >
@@ -152,9 +157,10 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="label">Confirm New Password</label>
+              <label className="label" htmlFor="reset-confirm-password">Confirm New Password</label>
               <div style={{ position: 'relative' }}>
                 <input 
+                  id="reset-confirm-password"
                   type={showPassword ? "text" : "password"}
                   className="input" 
                   value={formData.confirmPassword} 

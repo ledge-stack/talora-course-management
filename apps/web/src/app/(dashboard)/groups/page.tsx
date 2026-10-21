@@ -5,6 +5,7 @@ import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { db } from '@talora/database';
 import CreateGroupButton from './CreateGroupButton';
 import GroupsClient from './GroupsClient';
+import DashboardRetry from '../DashboardRetry';
 
 export default async function GroupsPage() {
   let groups: any[] = [];
@@ -21,20 +22,29 @@ export default async function GroupsPage() {
   let isRep = false;
   let currentUserId = '';
   let userGroupId: string | null = null;
+  let pageError = '';
 
   let scope: any = null;
   const scopeHeader = (await headers()).get('x-user-scope');
   if (scopeHeader) {
-    scope = await loadCurrentScope(scopeHeader);
-    currentUserId = scope.userId;
-    isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+    try {
+      scope = await loadCurrentScope(scopeHeader);
+      currentUserId = scope.userId;
+    } catch (e) {
+      console.error(e);
+      pageError = 'Your access could not be checked. Check your connection and try again.';
+    }
   }
 
-  if (scope) {
+  if (scope && !pageError) {
     try {
       const offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
+        isRep = scope.roles.some((role: any) =>
+          role.role === 'PLATFORM_ADMIN' ||
+          (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering.classId)
+        );
         offeringId = offering.id;
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         stats.minGroupSize = offering.minGroupSize;
@@ -88,20 +98,34 @@ export default async function GroupsPage() {
             canCreateGroup = !userMembership;
           } else {
             // Reps can create groups
-            canCreateGroup = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
+            canCreateGroup = isRep;
           }
         }
       }
     } catch (e) {
       console.error(e);
+      pageError = 'Group data could not be loaded. Check your connection and try again.';
     }
   }
 
   // Fetch pending requests for the offering
   let pendingRequests: any[] = [];
-  if (offeringId) {
+  if (offeringId && !pageError) {
+    try {
+    const ledGroups = isRep ? [] : await db.group.findMany({
+      where: { offeringId, leaderId: currentUserId, status: { not: 'ARCHIVED' } },
+      select: { id: true },
+    });
+    const canReviewRequests = isRep || ledGroups.length > 0;
+    const ledGroupIds = ledGroups.map(group => group.id);
+    const requestWhere = isRep
+      ? { group: { offeringId }, status: 'PENDING' }
+      : { group: { offeringId }, status: 'PENDING', OR: [{ groupId: { in: ledGroupIds } }, { targetGroupId: { in: ledGroupIds } }] };
+    if (!canReviewRequests) {
+      pendingRequests = [];
+    } else {
     const rawRequests = await db.groupChangeRequest.findMany({
-      where: { group: { offeringId }, status: 'PENDING' },
+      where: requestWhere,
       include: { group: { select: { id: true, leaderId: true } } }
     });
 
@@ -124,6 +148,11 @@ export default async function GroupsPage() {
         studentNumber: studentMap.get(r.studentId)?.studentNumber,
         reason: r.reason
       }));
+    }
+    }
+    } catch (e) {
+      console.error(e);
+      pageError = 'Group requests could not be loaded. Check your connection and try again.';
     }
   }
 
@@ -149,6 +178,17 @@ export default async function GroupsPage() {
         </div>
       </header>
 
+      {pageError ? (
+        <section className="ledger-panel" role="alert" style={{ padding: '1.25rem' }}>
+          <p style={{ color: 'var(--color-danger)', margin: '0 0 1rem' }}>{pageError}</p>
+          <DashboardRetry />
+        </section>
+      ) : !offeringId ? (
+        <section className="ledger-panel" role="status" style={{ padding: '1.25rem' }}>
+          <p style={{ color: 'var(--color-text-secondary)', margin: '0 0 1rem' }}>Choose or enroll in a course offering to view its active groups.</p>
+          <a href="/enroll" className="btn-primary" style={{ textDecoration: 'none' }}>View course offerings</a>
+        </section>
+      ) : <>
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {overviewStats.map((stat, i) => (
@@ -163,7 +203,7 @@ export default async function GroupsPage() {
 
       <GroupsClient 
         groups={groups} 
-        isUserInGroup={!canCreateGroup}
+        isUserInGroup={!canCreateGroup || isRep}
         userGroupId={userGroupId}
         currentUserId={currentUserId}
         isRep={isRep}
@@ -172,6 +212,7 @@ export default async function GroupsPage() {
         minGroupSize={stats.minGroupSize}
         maxGroupSize={stats.maxGroupSize}
       />
+      </>}
     </div>
   );
 }
