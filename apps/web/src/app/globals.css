@@ -61,7 +61,7 @@
   /* Text — warm bone white */
   --color-text-primary:   #f4f2ed;
   --color-text-secondary: #9e9ca6;
-  --color-text-muted:     #68666e;
+  --color-text-muted:     #8a8891;
 
   /* Brand — signal orange, the stamp color */
   --color-primary:             #ff4b33;
@@ -124,27 +124,27 @@
 
   --color-text-primary:   #0d0d10;
   --color-text-secondary: #4a4850;
-  --color-text-muted:     #78767e;
+  --color-text-muted:     #6e6c74;
 
-  --color-primary:             #e6402a;
-  --color-primary-hover:       #c93521;
+  --color-primary:             #bd321e;
+  --color-primary-hover:       #a82a1a;
   --color-primary-transparent: rgba(230, 64, 42, 0.10);
 
-  --color-accent-teal:    #16a37e;
+  --color-accent-teal:    #08785d;
   --color-accent-teal-bg: rgba(22, 163, 126, 0.10);
 
-  --color-accent-violet:    #6260d0;
+  --color-accent-violet:    #5552bf;
   --color-accent-violet-bg: rgba(98, 96, 208, 0.10);
 
-  --color-success:    #16a37e;
+  --color-success:    #08785d;
   --color-success-bg: rgba(22, 163, 126, 0.10);
-  --color-danger:     #e6402a;
+  --color-danger:     #bd321e;
   --color-danger-bg:  rgba(230, 64, 42, 0.10);
-  --color-warning:    #b9791f;
+  --color-warning:    #99600c;
   --color-warning-bg: rgba(185, 121, 31, 0.10);
-  --color-info:       #6260d0;
+  --color-info:       #5552bf;
   --color-info-bg:    rgba(98, 96, 208, 0.10);
-  --color-error:      #e6402a;
+  --color-error:      #bd321e;
 
   --border-subtle: rgba(13, 13, 16, 0.09);
   --border-strong: rgba(13, 13, 16, 0.16);

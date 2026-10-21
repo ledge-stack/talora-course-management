@@ -1,6 +1,6 @@
 import { PrismaClient, RoleType, GroupStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { authorizeWrite, mayReadLocalPreview } = require('./safety.cjs');
 
 const prisma = new PrismaClient();

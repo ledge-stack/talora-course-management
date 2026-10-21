@@ -27,7 +27,7 @@ export default async function InstitutionsPage() {
         <div>
           <h1>Institution</h1>
           <p style={{ color: 'var(--color-text-secondary)', margin: 0, fontSize: '0.875rem' }}>
-            Organization details for the institution assigned to your administrator account.
+            Read-only organization details for the institution assigned to your administrator account. Institution settings cannot be changed from this screen.
           </p>
         </div>
       </header>

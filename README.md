@@ -63,16 +63,28 @@ talora/
 - npm `>=10.0.0`
 - Flutter SDK (optional for mobile development)
 
-### 2. Install Monorepo Dependencies
+### 2. Start the disposable local services
+
+The development stack binds database, Redis, and MinIO ports to loopback only. It uses local-only example credentials. Do not point the local migration commands below at Neon, Supabase, or another hosted database.
+
 ```bash
-npm install
+docker compose up -d
 ```
 
-### 3. Configure Environment Variables
-Create a `.env` file from `.env.example` and add your PostgreSQL connection string (e.g. from Neon or Supabase) and Brevo SMTP credentials.
+Wait until Postgres, Redis, and the MinIO readiness monitor report healthy with `docker compose ps` before continuing.
+
+### 3. Install Monorepo Dependencies
+```bash
+npm ci
+```
+
+### 4. Configure Environment Variables
+Create a `.env` file from `.env.example`. Keep the database URL on the disposable local service:
 
 ```env
-DATABASE_URL=postgresql://...
+DATABASE_URL=postgresql://talora:talorapassword@localhost:55433/taloradb
+DATABASE_TARGET=disposable
+NODE_ENV=development
 SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
 SMTP_USER=your-brevo-login@smtp-brevo.com
@@ -81,13 +93,17 @@ EMAIL_FROM="Talora System <talora.system@yourdomain.com>"
 JWT_SECRET=your-long-random-secret-at-least-32-characters
 ```
 
-### 4. Generate Prisma Client & Push Schema
+The example SMTP values are placeholders. Local development that does not send email can leave them unset.
+
+### 5. Generate Prisma Client & Apply Migrations Locally
 ```bash
 npm run prisma:generate -w packages/database
 npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
 ```
 
-### 5. Start Development Servers
+This command applies the repository migrations to the local database named above. Do not use `migrate deploy` against a hosted database without a verified backup/branch and a reviewed target.
+
+### 6. Start Development Servers
 ```bash
 npm run dev
 ```
