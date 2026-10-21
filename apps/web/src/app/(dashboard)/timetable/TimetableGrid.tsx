@@ -2,12 +2,15 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConfirmModal } from '@/components/ui/Modals';
+import { toast } from 'sonner';
 
 export default function TimetableGrid({ events, canEdit = false, courseUnits = [] }: any) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     offeringId: courseUnits[0]?.offeringId || '', 
@@ -61,12 +64,13 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this event?')) return;
     try {
-      await fetch(`/api/v1/timetable-events/${id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/v1/timetable-events/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Could not delete this timetable event.');
       router.refresh();
+      toast.success('Timetable event deleted.');
     } catch (e) {
-      console.error(e);
+      toast.error(e instanceof Error ? e.message : 'Could not delete this timetable event.');
     }
   };
 
@@ -153,7 +157,8 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                           </div>
                           {canEdit && (
                             <button 
-                              onClick={() => handleDelete(event.id)}
+                              onClick={() => setDeletingEventId(event.id)}
+                              aria-label={`Delete ${event.title}`}
                               style={{ background: 'none', border: 'none', padding: '0.375rem', color: 'var(--color-danger)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             >
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -226,7 +231,8 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                         </div>
                         {canEdit && (
                           <button 
-                            onClick={() => handleDelete(event.id)}
+                            onClick={() => setDeletingEventId(event.id)}
+                            aria-label={`Delete ${event.title}`}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             title="Delete event"
                           >
@@ -309,6 +315,15 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={deletingEventId !== null}
+        onClose={() => setDeletingEventId(null)}
+        onConfirm={() => { if (deletingEventId) void handleDelete(deletingEventId); }}
+        title="Delete timetable event?"
+        description="This will remove the event from the course timetable."
+        confirmText="Delete event"
+        destructive
+      />
     </div>
   );
 }

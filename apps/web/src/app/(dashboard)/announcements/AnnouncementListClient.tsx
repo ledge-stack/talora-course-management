@@ -4,16 +4,16 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import EditAnnouncementModal from './EditAnnouncementModal';
 import { toast } from 'sonner';
+import { ConfirmModal } from '@/components/ui/Modals';
 
 export default function AnnouncementListClient({ announcements, canEdit }: { announcements: any[], canEdit: boolean }) {
   const router = useRouter();
   const [editingAnnouncement, setEditingAnnouncement] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const [deletingAnnouncementId, setDeletingAnnouncementId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this announcement?')) return;
-    
     try {
       const res = await fetch(`/api/v1/announcements/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete announcement');
@@ -96,7 +96,7 @@ export default function AnnouncementListClient({ announcements, canEdit }: { ann
                     <button onClick={() => setEditingAnnouncement(announcement)} className="btn-ghost" style={{ padding: '0.25rem', color: 'var(--color-text-secondary)' }} title="Edit">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                     </button>
-                    <button onClick={() => handleDelete(announcement.id)} className="btn-ghost" style={{ padding: '0.25rem', color: 'var(--color-danger)' }} title="Delete">
+                    <button onClick={() => setDeletingAnnouncementId(announcement.id)} className="btn-ghost" style={{ padding: '0.25rem', color: 'var(--color-danger)' }} aria-label={`Delete ${announcement.title}`} title="Delete">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                     </button>
                   </div>
@@ -126,6 +126,15 @@ export default function AnnouncementListClient({ announcements, canEdit }: { ann
           onClose={() => setEditingAnnouncement(null)} 
         />
       )}
+      <ConfirmModal
+        isOpen={deletingAnnouncementId !== null}
+        onClose={() => setDeletingAnnouncementId(null)}
+        onConfirm={() => { if (deletingAnnouncementId) void handleDelete(deletingAnnouncementId); }}
+        title="Delete announcement?"
+        description="This announcement will be removed from the offering. Students will no longer be able to view it."
+        confirmText="Delete announcement"
+        destructive
+      />
     </div>
   );
 }

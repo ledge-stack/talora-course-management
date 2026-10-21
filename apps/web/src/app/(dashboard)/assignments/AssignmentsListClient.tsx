@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ViewAssignmentButton from './ViewAssignmentButton';
 import EditAssignmentModal from './EditAssignmentModal';
+import { ConfirmModal } from '@/components/ui/Modals';
+import { toast } from 'sonner';
 
 type SortColumn = 'title' | 'type' | 'dueDate' | 'submissions';
 type SortDirection = 'asc' | 'desc';
@@ -13,10 +15,9 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
   const [sortCol, setSortCol] = useState<SortColumn>('dueDate');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [editingAssignment, setEditingAssignment] = useState<any>(null);
+  const [deletingAssignmentId, setDeletingAssignmentId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this assignment? All submissions will also be deleted. This action cannot be undone.")) return;
-    
     try {
       const res = await fetch(`/api/v1/assignments/${id}`, {
         method: 'DELETE'
@@ -26,8 +27,9 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
         throw new Error(data.message || 'Failed to delete assignment');
       }
       router.refresh();
+      toast.success('Assignment deleted.');
     } catch (err: any) {
-      alert(err.message);
+      toast.error(err.message || 'Could not delete the assignment.');
     }
   };
 
@@ -173,7 +175,8 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
                             <button 
                               className="btn-ghost" 
                               style={{ padding: '0.4rem', color: 'var(--color-danger)' }}
-                              onClick={() => handleDelete(assignment.id)}
+                              onClick={() => setDeletingAssignmentId(assignment.id)}
+                              aria-label={`Delete ${assignment.title}`}
                               title="Delete Assignment"
                             >
                               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -197,6 +200,15 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
           onClose={() => setEditingAssignment(null)} 
         />
       )}
+      <ConfirmModal
+        isOpen={deletingAssignmentId !== null}
+        onClose={() => setDeletingAssignmentId(null)}
+        onConfirm={() => { if (deletingAssignmentId) void handleDelete(deletingAssignmentId); }}
+        title="Delete assignment?"
+        description="Deleting this assignment also permanently deletes all submissions attached to it."
+        confirmText="Delete assignment"
+        destructive
+      />
     </div>
   );
 }

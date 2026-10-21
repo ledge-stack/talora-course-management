@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { ConfirmModal } from '@/components/ui/Modals';
 
 type RoleType = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 'STUDENT';
 
@@ -42,6 +43,7 @@ export default function AdminUsersPage() {
   // editRoles: array of { role, classId }
   const [editRoles, setEditRoles] = useState<{ role: RoleType; classId?: string }[]>([]);
   const [savingRoles, setSavingRoles] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{ type: 'toggle' | 'delete'; user: User } | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -138,7 +140,6 @@ export default function AdminUsersPage() {
   };
 
   const handleToggleActive = async (user: User) => {
-    if (!confirm(`Are you sure you want to ${user.isActive ? 'suspend' : 'activate'} this user?`)) return;
     try {
       const res = await fetch(`/api/v1/users/${user.id}`, {
         method: 'PATCH',
@@ -154,7 +155,6 @@ export default function AdminUsersPage() {
   };
 
   const handleDeleteAccount = async (user: User) => {
-    if (!confirm(`Are you absolutely sure you want to permanently DELETE ${user.fullName}'s account? This action cannot be undone.`)) return;
     try {
       const res = await fetch(`/api/v1/users/${user.id}`, { method: 'DELETE' });
       const data = await res.json();
@@ -252,13 +252,13 @@ export default function AdminUsersPage() {
                   </td>
                   <td data-label="Actions" style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                      <button onClick={() => handleToggleActive(user)} className="btn-secondary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
+                      <button onClick={() => setConfirmAction({ type: 'toggle', user })} className="btn-secondary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
                         {user.isActive ? 'Suspend' : 'Activate'}
                       </button>
                       <button onClick={() => openEditModal(user)} className="btn-primary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
                         Edit roles
                       </button>
-                      <button onClick={() => handleDeleteAccount(user)} className="btn-ghost" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}>
+                      <button onClick={() => setConfirmAction({ type: 'delete', user })} className="btn-ghost" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}>
                         Delete
                       </button>
                     </div>
@@ -333,6 +333,21 @@ export default function AdminUsersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (!confirmAction) return;
+          if (confirmAction.type === 'toggle') void handleToggleActive(confirmAction.user);
+          else void handleDeleteAccount(confirmAction.user);
+        }}
+        title={confirmAction?.type === 'delete' ? 'Delete user account?' : `${confirmAction?.user.isActive ? 'Suspend' : 'Activate'} this user?`}
+        description={confirmAction?.type === 'delete'
+          ? `This permanently deletes ${confirmAction.user.fullName}'s account and cannot be undone.`
+          : confirmAction ? `This will ${confirmAction.user.isActive ? 'remove account access for' : 'restore account access to'} ${confirmAction.user.fullName}.` : undefined}
+        confirmText={confirmAction?.type === 'delete' ? 'Delete account' : confirmAction?.user.isActive ? 'Suspend user' : 'Activate user'}
+        destructive={confirmAction?.type === 'delete' || confirmAction?.user.isActive}
+      />
     </div>
   );
 }
