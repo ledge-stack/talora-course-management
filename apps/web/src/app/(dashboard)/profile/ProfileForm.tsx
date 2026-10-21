@@ -120,7 +120,7 @@ export default function ProfileForm({ user }: { user: any }) {
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Email address</label>
           <p style={{ margin: 0, color: 'var(--color-text-primary)' }}>{user.email}</p>
-          <small style={{ color: 'var(--color-text-muted)' }}>Contact your institution administrator if this address needs to change.</small>
+          <small style={{ color: 'var(--color-text-muted)' }}>Use the Personal email verification section above to change this address.</small>
         </div>
         <div>
           <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>

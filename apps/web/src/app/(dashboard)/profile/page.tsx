@@ -6,6 +6,7 @@ import ProfileForm from './ProfileForm';
 import ChangePasswordForm from './ChangePasswordForm';
 import DeleteAccountButton from './DeleteAccountButton';
 import SchoolEmailVerification from './SchoolEmailVerification';
+import EmailChangeForm from './EmailChangeForm';
 
 export default async function ProfilePage() {
   const scopeHeader = (await headers()).get('x-user-scope');
@@ -62,6 +63,7 @@ export default async function ProfilePage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
         <SchoolEmailVerification schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
+        <EmailChangeForm email={user.email} verified={!!user.isEmailVerified} />
         {/* Personal Details */}
         <ProfileForm user={user} />
         

@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
       }
 
       setSuccess(true);
-      router.push(`/reset-password?email=${encodeURIComponent(data.email)}`);
+      router.push(`/reset-password?email=${encodeURIComponent(identifier.trim().toLowerCase())}`);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -62,9 +62,10 @@ export default function ForgotPasswordPage() {
             <div>
               <label className="label" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Account email</label>
               <input 
-                type="text" 
+                type="email"
                 className="input" 
-                placeholder="e.g. 2100700123"
+                placeholder="you@example.com"
+                autoComplete="email"
                 value={identifier} 
                 onChange={e => setIdentifier(e.target.value)} 
                 required 

@@ -57,10 +57,47 @@ paths:
       responses:
         '200': { description: Verification code sent }
         '429': { description: Rate limit exceeded }
+  /auth/change-email:
+    post:
+      summary: Request a one-time code for a new personal email address
+      description: The current sign-in and recovery email remains active until the new address is verified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: Verification code sent or address already current }
+        '401': { description: Authentication required }
+        '409': { description: Email address unavailable }
+        '429': { description: Rate limit exceeded }
+  /auth/verify-email-change:
+    post:
+      summary: Verify a pending personal email change
+      description: On success, the new email becomes the recovery address, prior sessions are revoked, and the previous address is notified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties:
+                otp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { description: Email changed; sign in again using the new address }
+        '400': { description: Code invalid or expired }
+        '401': { description: Authentication required }
+        '429': { description: Rate limit exceeded }
   /auth/forgot-password:
     post:
       security: []
       summary: Request a 15-minute email password-reset code
+      description: Always returns the same status and response body for known and unknown addresses; codes are sent asynchronously to matching accounts.
       responses:
         '200': { description: Request processed }
   /auth/reset-password:
