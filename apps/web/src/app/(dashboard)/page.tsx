@@ -28,10 +28,13 @@ export default async function Dashboard() {
   let myGroup: any = null;
   let latestAssignment: any = null;
   let dashboardError = false;
+  let minGroupSize = 5;
+  let userRoles: string[] = [];
 
   if (scopeHeader) {
     try {
       const scope = await loadCurrentScope(scopeHeader) as UserScope;
+      userRoles = scope.roles.map(role => role.role);
 
       const offering = await resolveAuthorizedOffering(scope);
 
@@ -106,6 +109,7 @@ export default async function Dashboard() {
         totalEnrolled: kpiData.totalEnrolled,
         totalSubmissions: kpiData.totalSubmissions,
       };
+      minGroupSize = kpiData.minGroupSize;
       recentActivity = activityData;
       dbDeadlines = kpiData.dbDeadlines;
       latestAssignment = kpiData.latestAssignment;
@@ -148,7 +152,7 @@ export default async function Dashboard() {
       link: 'Review groups',
       color: 'var(--color-warning)',
       iconBg: 'var(--color-warning-bg)',
-      badge: { text: 'Min size: 4', cls: 'badge-warning' },
+      badge: { text: `Min size: ${minGroupSize}`, cls: 'badge-warning' },
       icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>),
     },
     {
@@ -181,7 +185,7 @@ export default async function Dashboard() {
       link: 'View schedule',
       color: 'var(--color-primary)',
       iconBg: 'var(--color-primary-transparent)',
-      badge: { text: 'Next: Nov 14', cls: 'badge-primary' },
+      badge: null,
       icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>),
     },
     {
@@ -197,7 +201,6 @@ export default async function Dashboard() {
     },
   ];
 
-  const userRoles = scopeHeader ? (await loadCurrentScope(scopeHeader)).roles.map(r => r.role) : [];
   const isRepOrAdmin = userRoles.some((r: string) => r.includes('REPRESENTATIVE') || r.includes('ADMIN'));
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

@@ -84,12 +84,13 @@ export const getCachedOfferingKPIs = (offeringId: string, classId: string, termI
         db.courseOffering.findUnique({ where: { id: offeringId }, select: { minGroupSize: true } })
       ]);
 
-      const minSize = offeringSettings?.minGroupSize || 4;
+      const minGroupSize = offeringSettings?.minGroupSize ?? 5;
 
       return {
         totalEnrolled,
         ungrouped: totalEnrolled - studentsInGroups,
-        incomplete: groups.filter((g) => g._count.memberships < minSize).length,
+        incomplete: groups.filter((g) => g._count.memberships < minGroupSize).length,
+        minGroupSize,
         requests,
         issues,
         deadlines,
