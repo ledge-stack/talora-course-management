@@ -97,7 +97,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     let phoneVerified = false;
-    if (phoneNumber && phoneNumber !== currentUser.phoneNumber) {
+    if (phoneNumber && (phoneNumber !== currentUser.phoneNumber || !currentUser.phoneVerifiedAt)) {
       if (!firebaseIdToken) {
         return NextResponse.json({ error: 'Phone verification is required to update phone number.' }, { status: 400 });
       }
