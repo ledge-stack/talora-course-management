@@ -121,17 +121,10 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
-          cache-dependency-path: apps/mobile/pubspec.lock
 
       - name: Resolve locked Flutter dependencies
         working-directory: apps/mobile
-        run: flutter pub get
-
-      - name: Export generated Flutter lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: flutter-pubspec-lock
-          path: apps/mobile/pubspec.lock
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze Flutter source
         working-directory: apps/mobile
