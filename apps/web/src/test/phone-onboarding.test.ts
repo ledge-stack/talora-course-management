@@ -65,4 +65,23 @@ describe('phone onboarding', () => {
     expect(response.status).toBe(400);
     expect(db.user.update).not.toHaveBeenCalled();
   });
+
+  it('keeps an already verified saved number verified without requesting another token', async () => {
+    const verifiedAt = new Date('2026-01-01T00:00:00.000Z');
+    vi.mocked(db.user.findUnique).mockReset()
+      .mockResolvedValueOnce({ id: 'user-1', institutionId: 'institution-1', roles: [] } as never)
+      .mockResolvedValueOnce({
+        id: 'user-1', institutionId: 'institution-1', email: 'student@example.edu',
+        phoneNumber, phoneVerifiedAt: verifiedAt, studentNumber: null, registrationNumber: null,
+      } as never);
+
+    const response = await PATCH(request({ phoneNumber, acceptedTerms: true }),
+      { params: Promise.resolve({ id: 'user-1' }) });
+
+    expect(response.status).toBe(200);
+    expect(verifyFirebaseToken).not.toHaveBeenCalled();
+    expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.not.objectContaining({ phoneVerifiedAt: expect.any(Date) }),
+    }));
+  });
 });
