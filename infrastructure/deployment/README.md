@@ -36,3 +36,7 @@ For *each* target environment, before deploying code that requires new tables or
 Require the new **Validate Existing Database Upgrade** CI job in GitHub branch protection. Also make the per-environment checks above part of the release process: CI's synthetic Postgres service cannot observe schema drift or incomplete migrations in the real preview database. Apply migrations before promoting a build or asking users to test login.
 
 The worker cleans up expired authentication rate-limit buckets hourly. The web API uses PostgreSQL to enforce limits across server instances.
+
+### Firebase phone verification
+
+The web client requests phone verification SMS directly from Firebase; Vercel runtime logs do not record that request. Before releasing a phone-onboarding change, confirm that the production domain is authorized in Firebase Authentication, phone sign-in is enabled, the Firebase project can use SMS billing, and the SMS region policy includes the intended countries. Test with a real device and a number controlled by the tester; do not put phone numbers or verification codes in logs or tickets. If Firebase accepts the request but the message does not arrive, check Firebase Authentication usage and delivery diagnostics, regional policy, carrier filtering, and any per-number throttling. The web client must not mark a phone verified until the server accepts a Firebase ID token for that exact number.
