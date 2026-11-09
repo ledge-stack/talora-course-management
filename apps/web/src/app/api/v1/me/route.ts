@@ -36,6 +36,16 @@ export async function GET(request: Request) {
         phoneVerified: !!user.phoneVerifiedAt,
         schoolEmail: user.schoolEmail,
         schoolEmailVerified: !!user.schoolEmailVerifiedAt,
+        verification: {
+          phone: user.phoneVerifiedAt ? 'verified' : 'pending',
+          signInEmail: user.isEmailVerified ? 'verified' : 'pending',
+          schoolEmail: !user.schoolEmail ? 'not_provided' : user.schoolEmailVerifiedAt ? 'verified' : 'pending',
+          identifiers: {
+            studentNumberProvided: !!user.studentNumber,
+            registrationNumberProvided: !!user.registrationNumber,
+            source: 'student_provided',
+          },
+        },
         roles: scope.roles,
       },
     });

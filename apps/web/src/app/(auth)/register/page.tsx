@@ -28,6 +28,7 @@ export default function RegisterPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [phoneConfirmed, setPhoneConfirmed] = useState(false);
 
   useEffect(() => {
     // If a verifier from a previous mount is left on the window, clear it out.
@@ -67,6 +68,12 @@ export default function RegisterPage() {
       setError('You must accept the Terms and Conditions to continue.');
       return;
     }
+    if (phoneConfirmed && auth.currentUser?.phoneNumber === formData.phoneNumber) {
+      setError('');
+      setOtpSent(true);
+      return;
+    }
+    setPhoneConfirmed(false);
     
     setLoading(true);
     setError('');
@@ -76,8 +83,13 @@ export default function RegisterPage() {
       const result = await signInWithPhoneNumber(auth, formData.phoneNumber, appVerifier);
       setConfirmationResult(result);
       setOtpSent(true);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send verification code. Please try again.');
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code;
+      setError(code === 'auth/invalid-phone-number'
+        ? 'Check the phone number, including its country code, and try again.'
+        : code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
+        ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
+        : 'We could not send a phone code. Check your connection and number, then try again.');
     } finally {
       setLoading(false);
     }
@@ -85,15 +97,22 @@ export default function RegisterPage() {
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otpCode || !confirmationResult) return;
+    if ((!otpCode || !confirmationResult) && !phoneConfirmed) return;
 
     setLoading(true);
     setError('');
+    let confirmed = phoneConfirmed;
 
     try {
       // 1. Verify Phone Token
-      const result = await confirmationResult.confirm(otpCode);
-      const firebaseIdToken = await result.user.getIdToken();
+      const verifiedUser = phoneConfirmed ? auth.currentUser : (await confirmationResult!.confirm(otpCode)).user;
+      if (!verifiedUser || verifiedUser.phoneNumber !== formData.phoneNumber) {
+        setPhoneConfirmed(false);
+        throw new Error('PHONE_VERIFICATION_EXPIRED');
+      }
+      setPhoneConfirmed(true);
+      confirmed = true;
+      const firebaseIdToken = await verifiedUser.getIdToken();
 
       // 2. Register User
       const payload = {
@@ -110,13 +129,31 @@ export default function RegisterPage() {
       const data = await res.json();
       
       if (!res.ok) {
+        if (res.status === 400) {
+          setOtpSent(false);
+          setError(`${typeof data.error === 'string' ? data.error : 'Check your registration details.'} Your phone remains verified; update the form and continue.`);
+          return;
+        }
+        if (res.status === 401) {
+          setOtpSent(false);
+          setPhoneConfirmed(false);
+          setError('Phone verification expired. Request a new code.');
+          return;
+        }
         throw new Error(data.error || data.message || 'Registration failed');
       }
 
       // Navigate to login
-      router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}`);
-    } catch (err: any) {
-      setError(err.message || 'Invalid verification code.');
+      router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}${data.verificationEmailSent === false ? '&delivery=failed' : ''}${data.schoolEmailVerificationSent === false && data.requiresSchoolEmailVerification ? '&schoolDelivery=failed' : ''}`);
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code;
+      setError(err instanceof Error && err.message === 'PHONE_VERIFICATION_EXPIRED'
+        ? 'Phone verification expired. Go back and request a new code.'
+        : confirmed
+        ? 'We could not finish creating your account. Retry below. If the account already exists, sign in to continue verification.'
+        : code === 'auth/code-expired'
+        ? 'The phone code expired. Go back and request another.'
+        : 'The phone code could not be verified. Check it or request another.');
     } finally {
       setLoading(false);
     }
@@ -203,7 +240,7 @@ export default function RegisterPage() {
           </div>
 
           {error && (
-            <div style={{ padding: '0.75rem 1rem', marginBottom: '1.5rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '6px', fontSize: '0.875rem', borderLeft: '3px solid var(--color-danger)' }}>
+            <div role="alert" style={{ padding: '0.75rem 1rem', marginBottom: '1.5rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '6px', fontSize: '0.875rem', border: '1px solid var(--color-danger)' }}>
               {error}
             </div>
           )}
@@ -269,12 +306,12 @@ export default function RegisterPage() {
               </label>
 
               <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.875rem', fontSize: '0.9375rem', opacity: (!acceptedTerms || loading) ? 0.5 : 1, cursor: (!acceptedTerms || loading) ? 'not-allowed' : 'pointer' }} disabled={loading || !acceptedTerms}>
-                {loading ? 'Sending code…' : 'Continue →'}
+                {loading ? 'Sending code…' : phoneConfirmed ? 'Continue with verified phone →' : 'Continue →'}
               </button>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-              <div>
+              {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Finish creating your account without another SMS code.</p> : <div>
                 <label style={{ ...mono6, marginBottom: '0.75rem' }}>
                   6-digit code sent to {formData.phoneNumber}
                 </label>
@@ -294,11 +331,11 @@ export default function RegisterPage() {
                   onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')}
                   onBlur={e  => (e.target.style.borderBottomColor = 'var(--border-strong)')}
                 />
-              </div>
+              </div>}
               <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.875rem', fontSize: '0.9375rem' }} disabled={loading}>
-                {loading ? 'Verifying…' : 'Verify & create account →'}
+                {loading ? 'Working…' : phoneConfirmed ? 'Retry creating account' : 'Verify & create account →'}
               </button>
-              <button type="button" onClick={() => setOtpSent(false)} className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>
+              <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>
                 ← Back
               </button>
             </form>

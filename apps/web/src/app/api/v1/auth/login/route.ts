@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ code: 'TOO_MANY_REQUESTS' }, { status: 429 });
 
     const user = await db.user.findUnique({
-      where: { email },
+      where: { email: String(email).trim().toLowerCase() },
       include: {
         roles: true,
       },
@@ -55,6 +55,17 @@ export async function POST(request: Request) {
         { code: 'UNAUTHORIZED', message: 'Invalid email or password' },
         { status: 401 }
       );
+    }
+
+    // Newly registered accounts keep a pending email challenge. Let a returning
+    // student resume verification with their password, without issuing a session.
+    // Legacy/imported accounts without a challenge retain their existing path.
+    if (!user.isEmailVerified && user.verificationToken) {
+      return NextResponse.json({
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+        message: 'Verify your sign-in email to continue.',
+        requiresVerification: true,
+      }, { status: 403 });
     }
 
     // Construct the UserScope payload for the JWT

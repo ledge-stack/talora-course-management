@@ -58,4 +58,19 @@ describe('mobile email verification session', () => {
     expect(response.headers.get('set-cookie')).toContain('talora_token=verified.mobile.token');
     expect(db.mobileSession.create).not.toHaveBeenCalled();
   });
+
+  it('rejects an expired challenge without creating a session', async () => {
+    vi.mocked(db.user.findUnique).mockResolvedValue({
+      id: 'student-1', email: 'student@example.edu', isEmailVerified: false,
+      verificationToken: 'hashed', verificationTokenExpires: new Date(Date.now() - 1_000),
+      roles: [], institution: { schoolEmailDomains: [] },
+    } as never);
+    const response = await POST(new Request('https://talora.test/api/v1/auth/verify', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.edu', otp: '123456' }),
+    }) as never);
+    expect(response.status).toBe(400);
+    expect(db.user.update).not.toHaveBeenCalled();
+    expect(signJwt).not.toHaveBeenCalled();
+  });
 });

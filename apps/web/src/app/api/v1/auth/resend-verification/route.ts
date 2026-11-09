@@ -21,11 +21,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { email } = body;
 
-    if (!email) {
+    if (typeof email !== 'string' || !email.trim() || email.length > 254) {
       return NextResponse.json({ error: 'Email is required.' }, { status: 400 });
     }
 
-    const user = await db.user.findUnique({ where: { email } });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!(await rateLimit(`resend-verification:${normalizedEmail}`, 3, 60 * 60 * 1000)).success) {
+      return NextResponse.json({ error: 'Too many requests. Please wait before requesting another code.' }, { status: 429 });
+    }
+
+    const user = await db.user.findUnique({ where: { email: normalizedEmail } });
 
     if (!user) {
       return NextResponse.json({ error: 'User not found.' }, { status: 404 });
@@ -36,12 +41,13 @@ export async function POST(req: NextRequest) {
     }
 
     const otp = createOtp();
+    const hashedOtp = hashOtp(otp);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     await db.user.update({
       where: { id: user.id },
       data: {
-        verificationToken: hashOtp(otp),
+        verificationToken: hashedOtp,
         verificationTokenExpires: expiresAt,
       }
     });
@@ -63,6 +69,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (!emailResult.success) {
+      // A failed delivery must not invalidate a still-valid previous code.
+      // Restore it only if another resend has not replaced this challenge.
+      await db.user.updateMany({
+        where: { id: user.id, verificationToken: hashedOtp, isEmailVerified: false },
+        data: { verificationToken: user.verificationToken, verificationTokenExpires: user.verificationTokenExpires },
+      });
       return NextResponse.json({ error: 'Failed to resend verification email. Please check your email configuration or try again.' }, { status: 500 });
     }
 

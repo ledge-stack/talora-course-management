@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:talora_mobile/screens/main_layout.dart';
 import 'package:talora_mobile/screens/register_screen.dart';
 import 'package:talora_mobile/screens/forgot_password_screen.dart';
+import 'package:talora_mobile/screens/verify_otp_screen.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
 
 import 'package:talora_mobile/services/api_client.dart';
@@ -46,9 +47,19 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(builder: (context) => const MainLayout()),
         );
       }
-    } catch (e) {
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) {
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => VerifyOtpScreen(email: _emailController.text.trim().toLowerCase())),
+        );
+        return;
+      }
+      setState(() { _error = 'Check your email and password, then try again.'; });
+    } catch (_) {
       setState(() {
-        _error = 'Invalid credentials or network error';
+        _error = 'Could not sign in. Check your connection and try again.';
       });
     } finally {
       if (mounted) {

@@ -30,10 +30,11 @@ export const sendEmail = async ({
       html: html, // html body
     });
 
-    console.log('Message sent: %s', info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('Error sending email:', error);
+    // SMTP errors can contain recipient addresses and credentials. Keep logs
+    // free of provider payloads and let callers report delivery failure.
+    console.error('Email delivery failed');
     return { success: false, error };
   }
 };

@@ -28,7 +28,7 @@ Ship this in focused PRs, in order. Do not merge a dependent slice while its pre
 
 Each step is a separate PR or a small pair of backend/client PRs when a contract migration requires it. Backend authorization and state changes land before a dependent UI; no client-only hiding counts as a privacy fix. The accessibility token, focus, and motion work is independent of those dependencies and can land early.
 
-**Current delivery:** the first trust slice is in [PR #72](https://github.com/ledge-stack/talora-course-management/pull/72). The independent accessibility foundation is in [PR #74](https://github.com/ledge-stack/talora-course-management/pull/74). Neither PR closes the broader recovery issues #57 or #61; later slices remain required.
+**Current delivery:** the first trust slice in [PR #72](https://github.com/ledge-stack/talora-course-management/pull/72) and the independent accessibility foundation in [PR #74](https://github.com/ledge-stack/talora-course-management/pull/74) are merged. The next verification-recovery change handles failed email delivery, returning account verification, and phone-proof reuse after a failed Talora API write. It does not prove production Firebase SMS delivery or complete all of slice 2. The broader recovery issues #57, #58, #61, and #62 and later slices remain open.
 
 ## Interaction contracts
 

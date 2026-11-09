@@ -8,11 +8,13 @@ import 'package:talora_mobile/widgets/otp_input.dart';
 class VerifyOtpScreen extends StatefulWidget {
   final String email;
   final bool isPasswordReset;
+  final bool deliveryFailed;
 
   const VerifyOtpScreen({
     super.key,
     required this.email,
     this.isPasswordReset = false,
+    this.deliveryFailed = false,
   });
 
   @override
@@ -23,6 +25,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   bool _isLoading = false;
   String? _error;
   bool _hasError = false;
+  late bool _deliveryFailed;
 
   // Resend timer state
   int _countdown = 60;
@@ -32,7 +35,13 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
   @override
   void initState() {
     super.initState();
-    _startResendTimer();
+    _deliveryFailed = widget.deliveryFailed;
+    if (_deliveryFailed) {
+      _canResend = true;
+      _countdown = 0;
+    } else {
+      _startResendTimer();
+    }
   }
 
   @override
@@ -90,9 +99,18 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
         MaterialPageRoute(builder: (_) => const MainLayout()),
         (_) => false,
       );
-    } catch (e) {
+    } on ApiException catch (e) {
       setState(() {
-        _error = 'Invalid or expired code.';
+        _error = e.statusCode == 400
+            ? 'The code is invalid or expired. Request a new one.'
+            : e.statusCode == 429
+                ? 'Too many attempts. Wait before trying again.'
+                : 'We could not verify the code. Check your connection and retry.';
+        _hasError = true;
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'We could not verify the code. Check your connection and retry.';
         _hasError = true;
       });
     } finally {
@@ -119,14 +137,21 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
           '/auth/resend-verification', {'email': widget.email});
 
       if (!mounted) return;
+      setState(() => _deliveryFailed = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Verification code resent!')),
       );
 
       _startResendTimer();
-    } catch (e) {
+    } on ApiException catch (e) {
       setState(() {
-        _error = 'Failed to resend code. Try again later.';
+        _error = e.statusCode == 429
+            ? 'You have requested too many codes. Wait before trying again.'
+            : 'We could not send a new code. Check your connection and retry.';
+      });
+    } catch (_) {
+      setState(() {
+        _error = 'We could not send a new code. Check your connection and retry.';
       });
     } finally {
       if (mounted) {
@@ -206,7 +231,9 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'We\'ve sent a 6-digit code to\n${widget.email}',
+                            _deliveryFailed
+                                ? 'Your account was saved, but we could not send a code to ${widget.email}. Request a new code below. You can return later by signing in.'
+                                : 'Enter the 6-digit code sent to ${widget.email}. If it has not arrived, request another.',
                             style: const TextStyle(
                               fontSize: 16,
                               color: AppTheme.textSecondary,
@@ -269,6 +296,12 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                                   child: const Text('Resend'),
                                 ),
                             ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Codes expire after 15 minutes. You can request up to 3 new codes per hour. If delivery keeps failing, contact your institution administrator.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                           ),
                         ],
                       ),

@@ -27,6 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _acceptedTerms = false;
   bool _isLoading = false;
+  bool _phoneConfirmed = false;
   String? _error;
 
   @override
@@ -90,17 +91,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (_phoneConfirmed && FirebaseAuth.instance.currentUser?.phoneNumber == _phoneNumberController.text) {
+      final error = await _signInWithCredentialAndRegister(null);
+      if (error != null && mounted) setState(() => _error = error);
+      return;
+    }
+    _phoneConfirmed = false;
+
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: _phoneNumberController.text,
         verificationCompleted: (PhoneAuthCredential credential) async {
-          await _signInWithCredentialAndRegister(credential);
+          final error = await _signInWithCredentialAndRegister(credential);
+          if (error != null && mounted) setState(() => _error = error);
         },
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
           setState(() {
-            _error =
-                'We couldn’t verify this phone number. Check it and try again.';
+            _error = e.code == 'invalid-phone-number'
+                ? 'Check the phone number, including its country code, and try again.'
+                : e.code == 'too-many-requests' || e.code == 'quota-exceeded'
+                    ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
+                    : 'We could not send a phone code. Check your connection and number, then try again.';
             _isLoading = false;
           });
         },
@@ -125,6 +137,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _showOtpDialog(String verificationId) {
     String smsCode = '';
     bool isVerifying = false;
+    String? dialogError;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -136,9 +149,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               TextField(
                 keyboardType: TextInputType.number,
-                onChanged: (val) => smsCode = val,
+                maxLength: 6,
+                onChanged: (val) => setDialogState(() => smsCode = val),
                 decoration: const InputDecoration(labelText: '6-digit code'),
               ),
+              if (dialogError != null) ...[
+                const SizedBox(height: 12),
+                Text(dialogError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
               if (isVerifying)
                 const Padding(
                   padding: EdgeInsets.only(top: 16.0),
@@ -152,26 +170,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: isVerifying
+              onPressed: isVerifying || (!_phoneConfirmed && smsCode.length != 6)
                   ? null
                   : () async {
-                      setDialogState(() => isVerifying = true);
-                      try {
-                        PhoneAuthCredential credential =
-                            PhoneAuthProvider.credential(
-                          verificationId: verificationId,
-                          smsCode: smsCode,
-                        );
-                        await _signInWithCredentialAndRegister(credential);
-                      } catch (_) {
-                        if (!context.mounted) return;
-                        setDialogState(() => isVerifying = false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Invalid code')),
-                        );
-                      }
+                      setDialogState(() { isVerifying = true; dialogError = null; });
+                      final credential = _phoneConfirmed ? null : PhoneAuthProvider.credential(
+                        verificationId: verificationId,
+                        smsCode: smsCode,
+                      );
+                      final error = await _signInWithCredentialAndRegister(credential);
+                      if (!context.mounted || error == null) return;
+                      setDialogState(() { isVerifying = false; dialogError = error; });
                     },
-              child: const Text('Verify & Register'),
+              child: Text(_phoneConfirmed ? 'Retry registration' : 'Verify & Register'),
             ),
           ],
         );
@@ -179,14 +190,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Future<void> _signInWithCredentialAndRegister(
-      PhoneAuthCredential credential) async {
+  Future<String?> _signInWithCredentialAndRegister(
+      PhoneAuthCredential? credential) async {
     try {
-      final userCredential =
-          await FirebaseAuth.instance.signInWithCredential(credential);
-      final idToken = await userCredential.user?.getIdToken();
+      final user = credential == null
+          ? FirebaseAuth.instance.currentUser
+          : (await FirebaseAuth.instance.signInWithCredential(credential)).user;
+      if (user?.phoneNumber != _phoneNumberController.text) {
+        _phoneConfirmed = false;
+        if (mounted) setState(() => _isLoading = false);
+        return 'Phone verification expired. Request a new code.';
+      }
+      _phoneConfirmed = true;
+      final idToken = await user?.getIdToken();
 
-      if (idToken == null) throw Exception("Failed to get ID token");
+      if (idToken == null) {
+        _phoneConfirmed = false;
+        if (mounted) setState(() => _isLoading = false);
+        return 'Phone verification expired. Request a new code.';
+      }
 
       final result = await ApiClient.register({
         'fullName': _fullNameController.text,
@@ -202,30 +224,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'firebaseIdToken': idToken,
       });
 
-      if (!mounted) return;
+      if (!mounted) return null;
 
       final requiresVerification =
           result is Map && result['requiresVerification'] == true;
-      Navigator.pushReplacement(
-        context,
+      final deliveryFailed =
+          result is Map && result['verificationEmailSent'] == false;
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (context) => requiresVerification
-              ? VerifyOtpScreen(email: _emailController.text.trim())
+              ? VerifyOtpScreen(email: _emailController.text.trim(), deliveryFailed: deliveryFailed)
               : const LoginScreen(),
         ),
+        (_) => false,
       );
-      if (!requiresVerification) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Registration successful! Please sign in.')));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error =
-              'Registration failed. Check details or if account already exists.';
-          _isLoading = false;
-        });
-      }
+      return null;
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+      return e.statusCode == 400
+          ? 'Check your details. If this account already exists, sign in to continue verification.'
+          : 'We could not finish creating your account. Retry below; your phone is already verified.';
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+      return e.code == 'invalid-verification-code'
+          ? 'The phone code is invalid. Check it and try again.'
+          : 'Phone verification failed. Request another code.';
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+      return _phoneConfirmed
+          ? 'We could not finish creating your account. Retry below; your phone is already verified.'
+          : 'Phone verification failed. Request another code.';
     }
   }
 
@@ -458,7 +486,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     height: 20,
                                     child: CircularProgressIndicator(
                                         color: Colors.white, strokeWidth: 2))
-                                : const Text('Register'),
+                                : Text(_phoneConfirmed ? 'Continue with verified phone' : 'Register'),
                           ),
                           const SizedBox(height: 24),
                           Row(

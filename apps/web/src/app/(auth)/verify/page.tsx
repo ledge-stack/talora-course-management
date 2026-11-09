@@ -7,6 +7,8 @@ function VerifyForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get('email') || '';
+  const [deliveryFailed, setDeliveryFailed] = useState(searchParams.get('delivery') === 'failed');
+  const [schoolDeliveryFailed, setSchoolDeliveryFailed] = useState(searchParams.get('schoolDelivery') === 'failed');
 
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
@@ -95,6 +97,8 @@ function VerifyForm() {
       if (!res.ok) {
         throw new Error(data.error || 'Failed to resend code');
       }
+      setDeliveryFailed(false);
+      setSchoolDeliveryFailed(false);
       setSuccessMsg(data.message || 'A new verification code has been sent.');
     } catch (err: any) {
       setError(err.message);
@@ -115,19 +119,23 @@ function VerifyForm() {
           {schoolEmailSetup
             ? 'Verify your school mailbox to unlock private class, group, and assignment information. You can continue with limited access and add it later.'
             : schoolEmailStep
-            ? 'Enter the code sent to your school webmail. This unlocks private class, group, and assignment information; it does not verify your student or registration numbers.'
-            : <>We sent a 6-digit code to <strong>{email}</strong></>}
+            ? schoolDeliveryFailed
+              ? 'We could not send your school webmail code. Request a new code below. Private class, group, and assignment information stays unavailable until that mailbox is verified.'
+              : 'Enter the code sent to your school webmail. This unlocks private class, group, and assignment information; it does not verify your student or registration numbers.'
+            : deliveryFailed
+            ? <>Your account was saved, but we could not send a code to <strong>{email}</strong>. Request a new code below. You can return later by signing in.</>
+            : <>Enter the 6-digit code sent to <strong>{email}</strong>. If it has not arrived, request a new one below.</>}
         </p>
       </div>
 
       {error && (
-        <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+        <div role="alert" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
           {error}
         </div>
       )}
 
       {successMsg && (
-        <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--color-success)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+        <div role="status" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--color-success)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
           {successMsg}
         </div>
       )}
@@ -172,9 +180,10 @@ function VerifyForm() {
               disabled={resending}
               style={{ background: 'none', border: 'none', color: 'var(--color-primary)', fontWeight: 500, cursor: resending ? 'not-allowed' : 'pointer', padding: 0 }}
             >
-              {resending ? 'Sending...' : 'Resend Code'}
+              {resending ? 'Sending...' : 'Request a new code'}
             </button>
           </p>
+          <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Codes expire after 15 minutes. You can request up to 3 new codes per hour. If delivery keeps failing, contact your institution administrator.</p>
         </div>
       </form>}
     </>
