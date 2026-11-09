@@ -72,6 +72,18 @@ describe('private offering access', () => {
     }));
   });
 
+  it('withholds private offering data while enrollment approval is pending', async () => {
+    vi.mocked(db.user.findUnique)
+      .mockResolvedValueOnce({ institutionId: 'institution' } as never)
+      .mockResolvedValueOnce({ institutionId: 'institution', schoolEmailVerifiedAt: new Date(), phoneVerifiedAt: new Date() } as never);
+    vi.mocked(db.enrollment.findUnique).mockResolvedValue(null);
+
+    await expect(canViewOffering(studentScope, 'offering')).resolves.toBe(false);
+    expect(db.enrollment.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: { studentId_offeringId: { studentId: 'student', offeringId: 'offering' }, status: 'ACTIVE' },
+    }));
+  });
+
   it('requires a verified phone number before revealing private offering data', async () => {
     vi.mocked(db.user.findUnique)
       .mockResolvedValueOnce({ institutionId: 'institution' } as never)

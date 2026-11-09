@@ -13,9 +13,9 @@ class _FakeMobileApi implements MobileApi {
       'class': {'name': 'Year 1'},
       'term': {'name': 'Semester 1'},
       'requiresEnrollmentApproval': false,
+      'enrollment': null,
     },
   ];
-  final List<Map<String, dynamic>> enrollments = [];
   final Map<String, dynamic> assignment = {
     'id': 'assignment-1',
     'title': 'Group report',
@@ -30,10 +30,9 @@ class _FakeMobileApi implements MobileApi {
   @override
   Future<dynamic> get(String endpoint) async {
     calls.add('GET $endpoint');
-    if (endpoint.startsWith('/offerings?available=true')) {
+    if (endpoint == '/offerings?view=participation') {
       return {'data': available};
     }
-    if (endpoint == '/me/enrollments') return {'data': enrollments};
     if (endpoint.startsWith('/announcements')) {
       return {
         'data': [
@@ -66,14 +65,10 @@ class _FakeMobileApi implements MobileApi {
   Future<dynamic> post(String endpoint, Map<String, dynamic> body) async {
     calls.add('POST $endpoint ${body.toString()}');
     if (endpoint == '/me/enrollments') {
-      final offering = available.removeAt(0);
-      enrollments.add({
-        'offeringId': offering['id'],
-        'status': 'ACTIVE',
-        'offering': offering
-      });
+      final offering = available.firstWhere((item) => item['id'] == body['offeringId']);
+      offering['enrollment'] = {'id': 'enrollment-1', 'status': 'ACTIVE', 'decisionReason': null};
       return {
-        'data': {'status': 'ACTIVE'}
+        'data': {'id': 'enrollment-1', 'status': 'ACTIVE'}
       };
     }
     if (endpoint.endsWith('/submissions')) {
@@ -97,6 +92,11 @@ class _FakeMobileApi implements MobileApi {
   Future<dynamic> delete(String endpoint,
       {Map<String, dynamic> body = const {}}) async {
     calls.add('DELETE $endpoint');
+    if (endpoint.startsWith('/me/enrollments/')) {
+      final id = endpoint.split('/').last;
+      available.firstWhere((item) => item['id'] == id)['enrollment']['status'] = 'WITHDRAWN';
+      return {'success': true, 'status': 'WITHDRAWN'};
+    }
     return {'success': true};
   }
 
@@ -139,6 +139,43 @@ void main() {
 
     expect(selectedOfferingId, 'offering-1');
     expect(find.text('Current course'), findsOneWidget);
+  });
+
+  testWidgets('saved denial stays visible with a retry action', (tester) async {
+    final api = _FakeMobileApi();
+    api.available.first['enrollment'] = {
+      'id': 'enrollment-1', 'status': 'DENIED',
+      'decisionReason': 'Review your class assignment.',
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: OfferingsScreen(api: api, onSelectOffering: (_) async {}),
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Request declined'), findsOneWidget);
+    expect(find.text('Review your class assignment.'), findsOneWidget);
+    expect(find.text('Try enrollment again'), findsOneWidget);
+    expect(find.text('Enroll'), findsNothing);
+  });
+
+  testWidgets('withdrawal returns the saved state and a retry action', (tester) async {
+    final api = _FakeMobileApi();
+    api.available.first['enrollment'] = {
+      'id': 'enrollment-1', 'status': 'ACTIVE', 'decisionReason': null,
+    };
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: OfferingsScreen(api: api, onSelectOffering: (_) async {}),
+    )));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Withdraw'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Withdraw').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Withdrawn'), findsOneWidget);
+    expect(find.text('Try enrollment again'), findsOneWidget);
+    expect(api.calls, contains('DELETE /me/enrollments/offering-1'));
   });
 
   testWidgets(

@@ -214,6 +214,57 @@ paths:
         '404': { description: Offering not found }
         '409': { description: Offering is outside the allowed academic term }
   /offerings:
+    get:
+      summary: List offerings visible to the current user
+      description: "With view=participation, return institution-scoped offerings with the effective approval rule and only the caller's saved enrollment state. Other views retain their existing behavior."
+      parameters:
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [participation] }
+      responses:
+        '200':
+          description: Offering discovery and current user's participation state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, unit, class, term, requiresEnrollmentApproval, enrollment]
+                      properties:
+                        id: { type: string }
+                        unit:
+                          type: object
+                          required: [code, title]
+                          properties:
+                            code: { type: string }
+                            title: { type: string }
+                            lecturerName: { type: string, nullable: true }
+                        class:
+                          type: object
+                          required: [name]
+                          properties:
+                            name: { type: string }
+                        term:
+                          type: object
+                          required: [name]
+                          properties:
+                            name: { type: string }
+                        requiresEnrollmentApproval: { type: boolean, description: Effective institution default plus offering override. }
+                        enrollment:
+                          type: object
+                          nullable: true
+                          required: [id, status, decisionReason]
+                          properties:
+                            id: { type: string }
+                            status: { type: string, enum: [ACTIVE, PENDING, DENIED, WITHDRAWN, REMOVED] }
+                            decisionReason: { type: string, nullable: true, description: Returned only for a denied enrollment. }
+        '401': { description: No active session }
     post:
       summary: Create a course offering for a class and academic term
       description: Institution administrators can create offerings institution-wide. Class representatives are limited to their assigned classes. Existing course/class/term offerings are returned idempotently.

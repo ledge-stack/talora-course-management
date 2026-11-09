@@ -92,4 +92,25 @@ describe('student enrollment endpoint', () => {
     expect(tx.enrollment.create).not.toHaveBeenCalled();
     expect(tx.enrollmentEvent.create).not.toHaveBeenCalled();
   });
+
+  it('returns a repeated pending request without creating another event', async () => {
+    tx.enrollment.findUnique.mockResolvedValue({ id: 'enrollment-1', status: 'PENDING' });
+
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { status: 'PENDING' } });
+    expect(tx.enrollment.create).not.toHaveBeenCalled();
+    expect(tx.enrollment.update).not.toHaveBeenCalled();
+    expect(tx.enrollmentEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects an offering outside the student’s institution before writing', async () => {
+    vi.mocked(db.courseOffering.findUnique).mockResolvedValue({
+      id: 'offering-1', enrollmentRequiresApproval: false, term: { institutionId: 'institution-2' },
+    } as never);
+
+    const response = await POST(request());
+    expect(response.status).toBe(403);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
 });

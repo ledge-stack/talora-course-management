@@ -9,15 +9,10 @@ type Offering = {
   class: { name: string };
   term: { name: string };
   requiresEnrollmentApproval: boolean;
+  enrollment: { id: string; status: EnrollmentStatus; decisionReason: string | null } | null;
 };
 
-type Enrollment = {
-  id: string;
-  offeringId: string;
-  status: 'PENDING' | 'ACTIVE' | 'DENIED' | 'WITHDRAWN' | 'REMOVED';
-  decisionReason?: string | null;
-  offering: Offering;
-};
+type EnrollmentStatus = 'PENDING' | 'ACTIVE' | 'DENIED' | 'WITHDRAWN' | 'REMOVED';
 
 type EnrollmentResult = Offering & { status: 'ACTIVE' | 'PENDING' };
 
@@ -30,7 +25,7 @@ export default function EnrollPage() {
   const [loadError, setLoadError] = useState('');
   const [enrolledOffering, setEnrolledOffering] = useState<EnrollmentResult | null>(null);
   const [activeOfferingNotice, setActiveOfferingNotice] = useState('');
-  const [myEnrollments, setMyEnrollments] = useState<Enrollment[]>([]);
+  const [hasFreshList, setHasFreshList] = useState(false);
   const [search, setSearch] = useState('');
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
@@ -41,34 +36,24 @@ export default function EnrollPage() {
   const loadPageData = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setLoadError('');
-    const results = await Promise.allSettled([
-      fetch('/api/v1/offerings?available=true'),
-      fetch('/api/v1/me/enrollments'),
-      fetch('/api/v1/me'),
-    ]);
-    const failures: string[] = [];
-
-    if (results[0].status === 'fulfilled' && results[0].value.ok) {
-      const payload = await results[0].value.json();
-      setOfferings(payload.data ?? []);
-    } else {
-      failures.push('Could not load available course offerings.');
-    }
-    if (results[1].status === 'fulfilled' && results[1].value.ok) {
-      const payload = await results[1].value.json();
-      setMyEnrollments(payload.data ?? []);
-    } else {
-      failures.push('Could not load your enrollment status.');
-    }
-    if (results[2].status === 'fulfilled' && results[2].value.ok) {
-      const payload = await results[2].value.json();
+    try {
+      const [offeringResponse, profileResponse] = await Promise.all([
+        fetch('/api/v1/offerings?view=participation'),
+        fetch('/api/v1/me'),
+      ]);
+      if (!offeringResponse.ok || !profileResponse.ok) throw new Error('Could not load your courses and verification status.');
+      const [offeringPayload, payload] = await Promise.all([offeringResponse.json(), profileResponse.json()]);
+      if (!Array.isArray(offeringPayload.data) || !payload.user) throw new Error('Could not read your courses and verification status.');
+      setOfferings(offeringPayload.data);
       setSchoolEmailVerified(Boolean(payload.user?.schoolEmailVerified));
       setPhoneVerified(Boolean(payload.user?.phoneVerified));
-    } else {
-      failures.push('Could not check your school email verification status.');
+      setHasFreshList(true);
+    } catch {
+      setHasFreshList(false);
+      setLoadError('Could not load your courses and verification status. Check your connection and try again.');
+    } finally {
+      if (showLoading) setLoading(false);
     }
-    setLoadError(failures.join(' '));
-    if (showLoading) setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -85,12 +70,16 @@ export default function EnrollPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ offeringId }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.message || 'Could not enroll in this course. Try again.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Could not enroll in this course. Try again.');
 
       const offering = offerings.find(item => item.id === offeringId);
       if (!offering) throw new Error('This course offering is no longer available. Reload the page and try again.');
-      const status = data.data?.status === 'PENDING' ? 'PENDING' : 'ACTIVE';
+      const status = data.data?.status;
+      if (status !== 'PENDING' && status !== 'ACTIVE') throw new Error('Enrollment was saved, but its status could not be read. Reload your courses.');
+      setOfferings(current => current.map(item => item.id === offeringId
+        ? { ...item, enrollment: { id: data.data.id, status, decisionReason: null } }
+        : item));
       setEnrolledOffering({ ...offering, status });
       await loadPageData(false);
 
@@ -119,12 +108,17 @@ export default function EnrollPage() {
     setError('');
     try {
       const response = await fetch(`/api/v1/me/enrollments/${offeringId}`, { method: 'DELETE' });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Could not withdraw from this course. Try again.');
-      const withdrawn = myEnrollments.find(item => item.offeringId === offeringId);
-      setMyEnrollments(current => current.map(item => item.offeringId === offeringId ? { ...item, status: 'WITHDRAWN' } : item));
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof payload.error === 'string' ? payload.error : 'Could not withdraw from this course. Try again.');
+      if (payload.status !== 'WITHDRAWN') throw new Error('Withdrawal was saved, but its status could not be read. Reload your courses.');
+      const withdrawn = offerings.find(item => item.id === offeringId);
+      setOfferings(current => current.map(item => item.id === offeringId && item.enrollment
+        ? { ...item, enrollment: { ...item.enrollment, status: 'WITHDRAWN', decisionReason: null } }
+        : item));
+      setEnrolledOffering(null);
+      setActiveOfferingNotice('');
       setWithdrawalNotice(withdrawn
-        ? `You withdrew from ${withdrawn.offering.unit.code}. You can enroll again from the course list.`
+        ? `You withdrew from ${withdrawn.unit.code}. You can enroll again from your course history.`
         : 'You withdrew from this course. You can enroll again from the course list.');
       setConfirmWithdrawId(null);
       await loadPageData(false);
@@ -139,7 +133,8 @@ export default function EnrollPage() {
     const text = `${offering.unit.code} ${offering.unit.title} ${offering.class.name} ${offering.term.name}`.toLowerCase();
     return text.includes(search.trim().toLowerCase());
   });
-  const deniedOfferingIds = new Set(myEnrollments.filter(item => item.status === 'DENIED').map(item => item.offeringId));
+  const availableOfferings = visibleOfferings.filter(offering => !offering.enrollment);
+  const myEnrollments = visibleOfferings.filter(offering => offering.enrollment);
 
   return (
     <div className="flex flex-col gap-8 max-w-4xl mx-auto pt-4 sm:pt-8">
@@ -177,70 +172,62 @@ export default function EnrollPage() {
       )}
 
       {loading ? (
-        <div className="text-center text-text-muted p-8" role="status" aria-live="polite" aria-busy="true">Loading available courses…</div>
-      ) : (
-        <div className="flex flex-col gap-4" aria-busy={loading}>
+        <div className="text-center text-text-muted p-8" role="status" aria-live="polite" aria-busy="true">Loading your courses…</div>
+      ) : hasFreshList ? (
+        <div className="flex flex-col gap-6">
           <label className="flex flex-col gap-2">
             <span>Find a course</span>
             <input className="input" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search course, class, or term" />
           </label>
-          {visibleOfferings.map(offering => (
-            <div key={offering.id} className="ledger-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section aria-labelledby="available-offerings-title" className="flex flex-col gap-4">
+            <h2 id="available-offerings-title" className="text-lg font-semibold">Available offerings</h2>
+            {availableOfferings.map(offering => <div key={offering.id} className="ledger-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex-1">
-                <div className="text-lg font-semibold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>
-                  {offering.unit.code} — {offering.unit.title}
-                </div>
-                <div className="text-sm text-text-secondary">{offering.term.name} • Class: {offering.class.name}</div>
-                <p className="mt-2 text-sm text-text-secondary">
-                  {offering.requiresEnrollmentApproval ? 'Request approval before joining this course.' : 'Enrollment is accepted automatically.'}
-                </p>
-                {offering.unit.lecturerName && <div className="reg-number mt-2">Lecturer: {offering.unit.lecturerName}</div>}
+                <h3 className="text-lg font-semibold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>{offering.unit.code} — {offering.unit.title}</h3>
+                <p className="text-sm text-text-secondary">{offering.class.name} · {offering.term.name}</p>
+                <p className="mt-2 text-sm text-text-secondary">{offering.requiresEnrollmentApproval ? 'Request approval before joining this offering.' : 'Enrollment is accepted automatically.'}</p>
+                {offering.unit.lecturerName && <p className="reg-number mt-2">Lecturer: {offering.unit.lecturerName}</p>}
               </div>
-              <button
-                className="btn-primary w-full sm:w-auto"
-                onClick={() => void handleEnroll(offering.id)}
-                disabled={enrollingId !== null}
-              >
-                {enrollingId === offering.id ? 'Saving…' : deniedOfferingIds.has(offering.id) ? 'Request again' : offering.requiresEnrollmentApproval ? 'Request to enroll' : 'Enroll'}
+              <button className="btn-primary w-full sm:w-auto" onClick={() => void handleEnroll(offering.id)} disabled={enrollingId !== null}>
+                {enrollingId === offering.id ? 'Saving…' : offering.requiresEnrollmentApproval ? 'Request to enroll' : 'Enroll'}
               </button>
-            </div>
-          ))}
-
-          {visibleOfferings.length === 0 && (
-            <div className="text-center p-12 ledger-panel text-text-muted">
-              {offerings.length ? 'No offerings match that search.' : 'No available courses found to enroll in.'}
-            </div>
-          )}
-        </div>
-      )}
-
-      {myEnrollments.some(item => ['ACTIVE', 'PENDING', 'DENIED'].includes(item.status)) && (
-        <section className="ledger-panel p-5" aria-labelledby="my-enrollments-title">
-          <h2 id="my-enrollments-title" className="text-lg font-semibold">My enrollment requests and courses</h2>
-          <ul className="divide-y divide-border-subtle">
-            {myEnrollments.filter(item => ['ACTIVE', 'PENDING', 'DENIED'].includes(item.status)).map(item => (
-              <li key={item.id} className="py-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-semibold">{item.offering.unit.code} — {item.offering.unit.title}</h3>
-                  <p className="text-sm text-text-secondary">{item.offering.class.name} · {item.offering.term.name}</p>
-                  <p className="text-sm" role={item.status === 'PENDING' ? 'status' : undefined}>
-                    {item.status === 'ACTIVE' ? 'Enrolled' : item.status === 'PENDING' ? 'Awaiting representative or administrator approval' : `Request denied${item.decisionReason ? `: ${item.decisionReason}` : ''}`}
-                  </p>
-                </div>
-                {item.status !== 'DENIED' && (confirmWithdrawId === item.offeringId ? (
-                  <div role="group" aria-label={`Confirm withdrawal from ${item.offering.unit.code}`} className="flex flex-wrap gap-2">
-                    <span className="text-sm text-text-secondary">Leaving removes course and group access.</span>
-                    <button className="btn-secondary" onClick={() => setConfirmWithdrawId(null)} disabled={withdrawingId === item.offeringId}>Keep course</button>
-                    <button className="btn-primary" onClick={() => void withdraw(item.offeringId)} disabled={withdrawingId === item.offeringId}>{withdrawingId === item.offeringId ? 'Withdrawing…' : 'Confirm withdrawal'}</button>
+            </div>)}
+            {availableOfferings.length === 0 && <div className="text-center p-8 ledger-panel text-text-muted">
+              {search ? 'No available offerings match that search.' : 'No more offerings are available. Your saved courses and requests appear below.'}
+            </div>}
+          </section>
+          {myEnrollments.length > 0 && <section className="ledger-panel p-5" aria-labelledby="my-enrollments-title">
+            <h2 id="my-enrollments-title" className="text-lg font-semibold">Your courses and requests</h2>
+            <ul className="divide-y divide-border-subtle">
+              {myEnrollments.map(offering => {
+                const enrollment = offering.enrollment!;
+                const active = enrollment.status === 'ACTIVE';
+                const pending = enrollment.status === 'PENDING';
+                return <li key={offering.id} className="py-4 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">{offering.unit.code} — {offering.unit.title}</h3>
+                    <p className="text-sm text-text-secondary">{offering.class.name} · {offering.term.name}</p>
+                    <p className="text-sm" role={pending ? 'status' : undefined}>
+                      {active ? 'Enrolled' : pending ? 'Awaiting representative or administrator approval' : enrollment.status === 'DENIED' ? `Request denied${enrollment.decisionReason ? `: ${enrollment.decisionReason}` : ''}` : enrollment.status === 'WITHDRAWN' ? 'Withdrawn' : 'Removed by a representative or administrator'}
+                    </p>
+                    {!active && !pending && <p className="text-sm text-text-secondary">Current rule: {offering.requiresEnrollmentApproval ? 'approval required' : 'automatic acceptance'}.</p>}
                   </div>
-                ) : (
-                  <button className="btn-secondary" onClick={() => setConfirmWithdrawId(item.offeringId)}>Withdraw</button>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                  {(active || pending) ? (confirmWithdrawId === offering.id ? (
+                    <div role="group" aria-label={`Confirm withdrawal from ${offering.unit.code}`} className="flex flex-wrap gap-2">
+                      <span className="text-sm text-text-secondary">Leaving removes course and group access.</span>
+                      <button className="btn-secondary" onClick={() => setConfirmWithdrawId(null)} disabled={withdrawingId === offering.id}>Keep course</button>
+                      <button className="btn-primary" onClick={() => void withdraw(offering.id)} disabled={withdrawingId === offering.id}>{withdrawingId === offering.id ? 'Withdrawing…' : 'Confirm withdrawal'}</button>
+                    </div>
+                  ) : <div className="flex flex-wrap gap-2">
+                    {active && <button className="btn-secondary" onClick={() => router.push('/')}>Go to my courses</button>}
+                    <button className="btn-secondary" onClick={() => setConfirmWithdrawId(offering.id)}>Withdraw</button>
+                  </div>) : <button className="btn-secondary" onClick={() => void handleEnroll(offering.id)} disabled={enrollingId !== null}>{enrollingId === offering.id ? 'Saving…' : 'Try enrollment again'}</button>}
+                </li>;
+              })}
+            </ul>
+          </section>}
+        </div>
+      ) : null}
     </div>
   );
 }
