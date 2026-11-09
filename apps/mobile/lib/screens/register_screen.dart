@@ -94,10 +94,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (_phoneConfirmed && FirebaseAuth.instance.currentUser?.phoneNumber == _phoneNumberController.text) {
-      final error = await _signInWithCredentialAndRegister(null);
-      if (error != null && mounted) setState(() => _error = error);
-      return;
+    // Firebase restores a completed phone sign-in after an app restart. Reuse
+    // it only when its number matches the form and its token can be refreshed.
+    try {
+      final verifiedUser = await FirebaseAuth.instance.authStateChanges().first;
+      if (verifiedUser?.phoneNumber == _phoneNumberController.text) {
+        await verifiedUser!.getIdToken(true);
+        _phoneConfirmed = true;
+        final error = await _signInWithCredentialAndRegister(null);
+        if (error != null && mounted) setState(() => _error = error);
+        return;
+      }
+    } catch (_) {
+      _phoneConfirmed = false;
     }
     final waitSeconds = _phoneResendAt?.difference(DateTime.now()).inSeconds ?? 0;
     if (waitSeconds > 0) {
