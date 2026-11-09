@@ -17,6 +17,44 @@ Ship this in focused PRs, in order. Do not merge a dependent slice while its pre
 | 5. Institution planning | Separate academic setup, plan review, generation preview, and publish. Show the effect on future years and preserve existing offerings and history. | Generation is idempotent, preview matches commit, rollback/recovery is documented, and cohort history tests pass. | #60, #61 |
 | 6. Shared navigation and visual system | Use role-based task groups, a persistent offering context, consistent web/mobile terms, AA contrast, keyboard focus, semantic current state, reduced motion, and complete loading/empty/error/success states. Retain Roll-Call typography, ruled surfaces, and restrained orange actions. | Student, representative, and admin journeys are checked at desktop/mobile sizes, both themes, keyboard-only, 200% zoom, long content, and slow/failing responses. | #61, #28 |
 
+### Detailed delivery order
+
+1. **Close trust defects before expanding access.** Inventory every server-rendered prop and API response that contains another student's name, identifier, request reason, email, or phone. Document the caller, offering, institution, group, and decision-maker checks for each read. Query only the records that caller may receive. Add wrong-institution and wrong-class regressions. Then replace sample/admin rows and error-as-zero states. This is the scope of the first PR, not a claim that the whole privacy audit in #57 is complete.
+2. **Define account states before changing forms.** Write one server-owned status contract for phone, personal email, school webmail, and student-provided identifiers. Decide how a pending registration resumes after app restart, how long a challenge lasts, when resend is offered, and how attempts are limited. Add migrations and recovery tests before replacing web and Flutter onboarding screens. Keep credentials and raw OTPs out of logs, URLs, and client persistence.
+3. **Make the offering state durable.** Compute effective enrollment policy on the server from the institution default and offering override. Return the saved `ACTIVE`, `PENDING`, `DENIED`, or `WITHDRAWN` state after each operation. Make repeated submissions safe. Use one shared contract for web and Flutter and update OpenAPI with the actual response and error shapes.
+4. **Build the representative queue on reliable primitives.** Aggregate authorized enrollment, group, and issue work for the selected offering. Let a representative open each item in context, decide it, and return to the queue with a confirmed result. Add roster search and export parity for both identifiers, then preview and reconcile imports before committing changes. Replace browser prompts one action at a time while preserving typed input on errors.
+5. **Split academic planning by consequence.** Separate routine edits from creating a new year. Show a read-only generation preview with cohort, study year, term, and source-plan version; compare it with existing offerings; require an explicit publish action. Verify retry and concurrency behavior and preserve prior offerings and enrollment history.
+6. **Reorganize navigation after the tasks work.** Prototype role menus with synthetic scenarios first. Keep the active offering and its term visible. Move secondary destinations under their task area, align mobile labels with the same task model, and keep a direct route to every currently supported operation. Instrument task completion and review the new organization before removing legacy links.
+
+Each step is a separate PR or a small pair of backend/client PRs when a contract migration requires it. Backend authorization and state changes land before a dependent UI; no client-only hiding counts as a privacy fix. The accessibility token, focus, and motion work is independent of those dependencies and can land early.
+
+## Interaction contracts
+
+### Account activation
+
+The interface should always show which proof is pending and which action advances it: phone verification, then email ownership, then offering selection. School webmail ownership and personal-email ownership remain distinct; neither verifies a student or registration number. A personal-email student can enroll under the existing policy but sees an explicit limited-access state for private class, group, and assignment data. A failed SMS or email delivery retains the valid work already submitted and offers a retry or support path. A resumed screen derives the next step from server state, not from a remembered client step number.
+
+### Offering participation
+
+At every action, show course unit, class/cohort, and term. Before enrolling, show whether acceptance is automatic or requires approval. After submission, show the server-confirmed state and next action. Groups distinguish open join, closed request, pending decision, current membership, and full/archived groups. Leader phone appears only when an enrolled student opens the relevant join/request context; broad group listings have no phone data.
+
+### Operational screens
+
+Every data view has five distinct outcomes: loading, successful empty, successful populated, permission denied, and failed read with retry. Zero counts require a successful read. Mutations have disabled/pending, confirmed success, conflict, and recoverable error states; forms preserve input on the latter. A scope banner displays the current institution and, where applicable, offering/class/term before any consequential action. Confirmation describes the consequence, especially withdrawal, removal, imports, and academic-year generation.
+
+### Privacy matrix to validate
+
+| Caller | Offering and group view | Request details | Full roster and identifiers | Institution setup |
+| --- | --- | --- | --- | --- |
+| Student with verified school webmail and active enrollment | Eligible offering and permitted group summary; own group's member details | Own requests only, plus decisions for a group they lead | No | No |
+| Student without verified school webmail | Enrollment status and limited access explanation | No other student's details | No | No |
+| Group leader | Same as enrolled student | Requests they may decide for their own active group | No full roster | No |
+| Assigned class representative | Assigned class/offering in their institution | All requests in that authorized offering | Scoped roster with both identifiers | No |
+| Institution administrator | Offerings in their institution | Requests in their institution's authorized offering | Scoped institutional roster | Their institution only |
+| Wrong-class or wrong-institution caller | No foreign private data | No | No | No |
+
+Use this matrix for rendered server props, API responses, exports, imports, and nested IDs. A current role name or an offering cookie alone never grants access.
+
 ## Proposed information architecture
 
 - **Student:** Home (next action and enrollment state), Coursework (assignments and materials), Groups, Timetable, Updates. Offering selection stays in a persistent header; account and verification status lives in Profile.
