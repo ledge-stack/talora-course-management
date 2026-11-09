@@ -1,15 +1,18 @@
 import { db } from '@talora/database';
+import type { UserScope } from '@talora/auth';
+import { canManageOffering, canViewOffering } from './authorization';
 
 /** Only decision makers receive pending request details in rendered page data. */
 export async function loadVisibleGroupRequests(
   offeringId: string,
-  userId: string,
-  canManageOffering: boolean,
+  scope: UserScope,
 ) {
+  if (!(await canViewOffering(scope, offeringId))) return [];
+  const canManage = await canManageOffering(scope, offeringId);
   let leaderGroupIds: string[] = [];
-  if (!canManageOffering) {
+  if (!canManage) {
     const ledGroups = await db.group.findMany({
-      where: { offeringId, leaderId: userId, status: { not: 'ARCHIVED' } },
+      where: { offeringId, leaderId: scope.userId, status: { not: 'ARCHIVED' } },
       select: { id: true },
     });
     leaderGroupIds = ledGroups.map(group => group.id);
@@ -20,7 +23,7 @@ export async function loadVisibleGroupRequests(
     where: {
       group: { offeringId },
       status: 'PENDING',
-      ...(!canManageOffering ? {
+      ...(!canManage ? {
         OR: [
           { groupId: { in: leaderGroupIds }, targetGroupId: null },
           { targetGroupId: { in: leaderGroupIds } },

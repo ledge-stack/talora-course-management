@@ -98,7 +98,7 @@ export default async function GroupsPage() {
 
   // Fetch pending requests for the offering
   const pendingRequests = offeringId && scope
-    ? await loadVisibleGroupRequests(offeringId, scope.userId, isRep)
+    ? await loadVisibleGroupRequests(offeringId, scope)
     : [];
 
   const overviewStats = [
