@@ -41,27 +41,32 @@ class _OfferingsScreenState extends State<OfferingsScreen> {
     }
     try {
       final results = await Future.wait([
-        widget.api.get('/offerings?available=true'),
-        widget.api.get('/me/enrollments'),
+        widget.api.get('/offerings?view=participation'),
         widget.api.getActiveOfferingId(),
       ]);
-      final available = (results[0]['data'] as List<dynamic>? ?? [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+      final available = <Map<String, dynamic>>[];
       final enrollments = <String, Map<String, dynamic>>{};
-      for (final item in (results[1]['data'] as List<dynamic>? ?? [])) {
+      for (final item in (results[0]['data'] as List<dynamic>? ?? [])) {
         if (item is Map) {
-          final enrollment = Map<String, dynamic>.from(item);
-          final id = enrollment['offeringId'];
-          if (id is String) enrollments[id] = enrollment;
+          final offering = Map<String, dynamic>.from(item);
+          final id = offering['id'];
+          final saved = offering['enrollment'];
+          if (id is String && saved is Map) {
+            enrollments[id] = {
+              ...Map<String, dynamic>.from(saved),
+              'offeringId': id,
+              'offering': offering,
+            };
+          } else {
+            available.add(offering);
+          }
         }
       }
       if (!mounted) return;
       setState(() {
         _available = available;
         _enrollments = enrollments;
-        _activeOfferingId = results[2] as String?;
+        _activeOfferingId = results[1] as String?;
         _loading = false;
       });
     } catch (_) {
@@ -83,11 +88,17 @@ class _OfferingsScreenState extends State<OfferingsScreen> {
           await widget.api.post('/me/enrollments', {'offeringId': id});
       final status = result['data']?['status'] as String?;
       if (status == 'ACTIVE') {
-        await _selectOffering(id);
-        _message('You’re enrolled in ${_courseTitle(offering)}.');
-      } else {
+        try {
+          await _selectOffering(id);
+          _message('You’re enrolled in ${_courseTitle(offering)}.');
+        } catch (_) {
+          _message('You’re enrolled in ${_courseTitle(offering)}. Select it from your courses to make it current.');
+        }
+      } else if (status == 'PENDING') {
         _message(
             'Your request for ${_courseTitle(offering)} is waiting for approval.');
+      } else {
+        _message('Enrollment was saved, but its status could not be read. Refresh your courses.');
       }
       await _load();
     } on ApiException catch (error) {
@@ -126,8 +137,21 @@ class _OfferingsScreenState extends State<OfferingsScreen> {
     if (confirmed != true) return;
     setState(() => _workingOfferingIds.add(offeringId));
     try {
-      await widget.api.delete('/me/enrollments/$offeringId');
-      if (_activeOfferingId == offeringId) await _selectOffering(null);
+      final result = await widget.api.delete('/me/enrollments/$offeringId');
+      if (result['status'] != 'WITHDRAWN') {
+        _message('Withdrawal was saved, but its status could not be read. Refresh your courses.');
+        await _load();
+        return;
+      }
+      if (_activeOfferingId == offeringId) {
+        try {
+          await _selectOffering(null);
+        } catch (_) {
+          _message('You withdrew, but the course switcher could not refresh. Reopen your courses.');
+          await _load();
+          return;
+        }
+      }
       _message('You withdrew from the course.');
       await _load();
     } on ApiException catch (error) {
@@ -297,10 +321,26 @@ class _OfferingsScreenState extends State<OfferingsScreen> {
                         : () => _withdraw(enrollment),
                     child: const Text('Withdraw'),
                   ),
+                if (!active && !pending)
+                  TextButton(
+                    onPressed: _workingOfferingIds.contains(id)
+                        ? null
+                        : () => _enroll(offering),
+                    child: Text(_workingOfferingIds.contains(id)
+                        ? 'Saving…'
+                        : 'Try enrollment again'),
+                  ),
               ]),
           if (status == 'DENIED' && enrollment['decisionReason'] is String)
             Text(enrollment['decisionReason'] as String,
                 style: const TextStyle(color: AppTheme.textSecondary)),
+          if (!active && !pending)
+            Text(
+              offering['requiresEnrollmentApproval'] == true
+                  ? 'Current rule: approval required.'
+                  : 'Current rule: automatic acceptance.',
+              style: const TextStyle(color: AppTheme.textSecondary),
+            ),
         ]),
       ),
     );
@@ -336,7 +376,11 @@ class _OfferingsScreenState extends State<OfferingsScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.add),
-            label: Text(pending ? 'Enrolling…' : 'Enroll'),
+            label: Text(pending
+                ? 'Saving…'
+                : offering['requiresEnrollmentApproval'] == true
+                    ? 'Request to enroll'
+                    : 'Enroll'),
           ),
         ]),
       ),

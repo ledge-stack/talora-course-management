@@ -101,7 +101,39 @@ export async function GET(request: Request) {
       ...(!isPlatformAdmin && isRepresentative ? { classId: { in: representativeClassIds } } : {}),
     };
 
-    let offerings: any[] = [];
+    if (url.searchParams.get('view') === 'participation') {
+      const discovered = await db.courseOffering.findMany({
+        where: offeringScope,
+        select: {
+          id: true,
+          enrollmentRequiresApproval: true,
+          unit: { select: { code: true, title: true, lecturerName: true } },
+          class: { select: { name: true } },
+          term: { select: { name: true } },
+          enrollments: {
+            where: { studentId: user.id },
+            select: { id: true, status: true, decisionReason: true },
+          },
+        },
+        orderBy: [{ unit: { code: 'asc' } }, { term: { startDate: 'desc' } }],
+      });
+      return NextResponse.json({ data: discovered.map(offering => {
+        const ownEnrollment = offering.enrollments[0];
+        return {
+          id: offering.id,
+          unit: offering.unit,
+          class: offering.class,
+          term: offering.term,
+          requiresEnrollmentApproval: enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval),
+          enrollment: ownEnrollment ? {
+            id: ownEnrollment.id,
+            status: ownEnrollment.status,
+            decisionReason: ownEnrollment.status === 'DENIED' ? ownEnrollment.decisionReason : null,
+          } : null,
+        };
+      }) });
+    }
+
     if (available) {
       // Find all offerings the user is NOT enrolled in
       const enrolledIds = (await db.enrollment.findMany({
@@ -109,7 +141,7 @@ export async function GET(request: Request) {
         select: { offeringId: true }
       })).map(e => e.offeringId);
 
-      offerings = await db.courseOffering.findMany({
+      const offerings = await db.courseOffering.findMany({
         where: {
           ...offeringScope,
           id: { notIn: enrolledIds },
@@ -117,22 +149,22 @@ export async function GET(request: Request) {
         include: { unit: true, class: true, term: true },
         orderBy: [{ unit: { code: 'asc' } }, { term: { startDate: 'desc' } }],
       });
-    } else {
-      const canSeeEnrolledOfferings = isPlatformAdmin || isRepresentative || (!!user.schoolEmailVerifiedAt && !!user.phoneVerifiedAt);
-      if (!canSeeEnrolledOfferings) return NextResponse.json({ data: [] });
-      const enrollments = await db.enrollment.findMany({
-        where: { studentId: user.id, status: 'ACTIVE', offering: offeringScope },
-        include: { offering: { include: { unit: true, class: true, term: true } } }
-      });
-      offerings = enrollments.map(e => e.offering);
+      return NextResponse.json({ data: offerings.map(offering => ({
+        ...offering,
+        requiresEnrollmentApproval: enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval),
+      })) });
     }
 
-    offerings = offerings.map(offering => ({
+    const canSeeEnrolledOfferings = isPlatformAdmin || isRepresentative || (!!user.schoolEmailVerifiedAt && !!user.phoneVerifiedAt);
+    if (!canSeeEnrolledOfferings) return NextResponse.json({ data: [] });
+    const enrollments = await db.enrollment.findMany({
+      where: { studentId: user.id, status: 'ACTIVE', offering: offeringScope },
+      include: { offering: { include: { unit: true, class: true, term: true } } }
+    });
+    return NextResponse.json({ data: enrollments.map(({ offering }) => ({
       ...offering,
       requiresEnrollmentApproval: enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval),
-    }));
-
-    return NextResponse.json({ data: offerings });
+    })) });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching offerings:', error);
