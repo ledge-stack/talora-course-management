@@ -1,4 +1,4 @@
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -29,6 +29,10 @@ export async function POST(
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    if (!(await canViewOffering(scope, group.offeringId)))
+      return NextResponse.json({ code: 'FORBIDDEN', message: 'This offering is not available to your account.' }, { status: 403 });
+    if (group.status === 'ARCHIVED')
+      return NextResponse.json({ code: 'CONFLICT', message: 'This group is archived and is not accepting members or requests.' }, { status: 409 });
     const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ code: 'FORBIDDEN', message: 'Enroll in this course first' }, { status: 403 });
 
@@ -88,9 +92,8 @@ export async function POST(
 
       return NextResponse.json({ data: request, message: 'Request sent to group leader' });
     }
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error joining group:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to join this group. Reload the group list and try again.' }, { status: 500 });
   }
 }
