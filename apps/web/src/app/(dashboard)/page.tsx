@@ -6,11 +6,14 @@ import { db } from '@talora/database';
 import { getCachedOfferingKPIs } from '@/lib/cached-queries';
 import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import DashboardLoadError from './DashboardLoadError';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
   const scopeHeader = (await headers()).get('x-user-scope');
+  if (!scopeHeader) redirect('/login');
   let offeringName = 'No Offering Selected';
   let stats = {
     ungrouped: 0,
@@ -109,8 +112,9 @@ export default async function Dashboard() {
       latestAssignment = kpiData.latestAssignment;
       myGroup = myGroupData?.group ?? null;
 
-    } catch (e) {
-      console.error('Failed to load dashboard data:', e);
+    } catch {
+      console.error('Failed to load dashboard data');
+      return <DashboardLoadError />;
     }
   }
 

@@ -1,63 +1,56 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { cookies } from 'next/headers';
 import { db } from '@talora/database';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import RequestActionButtons from './RequestActionButtons';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 
 export default async function GroupRequestsPage() {
   const scopeHeader = (await headers()).get('x-user-scope');
   if (!scopeHeader) redirect('/login');
 
+  const scope = await loadCurrentScope(scopeHeader);
+  if (!scope.roles.some(role => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN')) redirect('/');
+  const offering = await resolveAuthorizedOffering(scope);
+  if (offering && !(await canManageOffering(scope, offering.id))) redirect('/');
+
   let requests: any[] = [];
   let offeringName = 'No Offering Selected';
 
-  try {
-    const payload = await loadCurrentScope(scopeHeader);
-    const isRep = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
-    if (!isRep) {
-      // Only class reps can view all requests and process them
-      redirect('/');
-    }
-    
-    const offering = await db.courseOffering.findFirst({
-      include: { unit: true, term: true, class: true },
+  if (offering) {
+    offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
+
+    const dbReqs = await db.groupChangeRequest.findMany({
+      where: { group: { offeringId: offering.id } },
+      include: { group: { select: { id: true, name: true } } },
+      orderBy: { createdAt: 'desc' }
     });
 
-    if (offering) {
-      offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
-      
-      const dbReqs = await db.groupChangeRequest.findMany({
-        where: { group: { offeringId: offering.id } },
-        include: {
-          group: { select: { id: true, name: true } }
-        },
-        orderBy: { createdAt: 'desc' }
-      });
+    const targetGroupIds = dbReqs.map(r => r.targetGroupId).filter(Boolean) as string[];
+    const targetGroups = await db.group.findMany({
+      where: { id: { in: targetGroupIds }, offeringId: offering.id },
+      select: { id: true, name: true },
+    });
+    const targetGroupMap = new Map(targetGroups.map(g => [g.id, g.name]));
 
-      const targetGroupIds = dbReqs.map(r => r.targetGroupId).filter(Boolean) as string[];
-      const targetGroups = await db.group.findMany({ where: { id: { in: targetGroupIds } }, select: { id: true, name: true } });
-      const targetGroupMap = new Map(targetGroups.map(g => [g.id, g.name]));
+    const studentIds = dbReqs.map(r => r.studentId);
+    const students = await db.user.findMany({
+      where: { id: { in: studentIds } },
+      select: { id: true, fullName: true, studentNumber: true },
+    });
+    const studentMap = new Map(students.map(s => [s.id, s]));
 
-      const studentIds = dbReqs.map(r => r.studentId);
-      const students = await db.user.findMany({ where: { id: { in: studentIds } }, select: { id: true, fullName: true, studentNumber: true } });
-      const studentMap = new Map(students.map(s => [s.id, s]));
-
-      requests = dbReqs.map(r => ({
-        id: r.id,
-        studentName: studentMap.get(r.studentId)?.fullName || 'Unknown',
-        studentNumber: studentMap.get(r.studentId)?.studentNumber || '',
-        fromGroupName: r.group.name,
-        targetGroupName: r.targetGroupId ? targetGroupMap.get(r.targetGroupId) : 'Leave group (unassigned)',
-        reason: r.reason,
-        status: r.status,
-        createdAt: r.createdAt
-      }));
-    }
-  } catch (e) {
-    console.error(e);
+    requests = dbReqs.map(r => ({
+      id: r.id,
+      studentName: studentMap.get(r.studentId)?.fullName || 'Unknown',
+      studentNumber: studentMap.get(r.studentId)?.studentNumber || '',
+      fromGroupName: r.group.name,
+      targetGroupName: r.targetGroupId ? targetGroupMap.get(r.targetGroupId) : 'Leave group (unassigned)',
+      reason: r.reason,
+      status: r.status,
+      createdAt: r.createdAt
+    }));
   }
 
   return (

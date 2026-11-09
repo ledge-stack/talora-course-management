@@ -1,10 +1,11 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { db } from '@talora/database';
 import CreateGroupButton from './CreateGroupButton';
 import GroupsClient from './GroupsClient';
+import { loadVisibleGroupRequests } from '@/lib/visible-group-requests';
 
 export default async function GroupsPage() {
   let groups: any[] = [];
@@ -27,7 +28,6 @@ export default async function GroupsPage() {
   if (scopeHeader) {
     scope = await loadCurrentScope(scopeHeader);
     currentUserId = scope.userId;
-    isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
   }
 
   if (scope) {
@@ -36,6 +36,7 @@ export default async function GroupsPage() {
 
       if (offering) {
         offeringId = offering.id;
+        isRep = await canManageOffering(scope, offering.id);
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         stats.minGroupSize = offering.minGroupSize;
         stats.maxGroupSize = offering.maxGroupSize;
@@ -78,54 +79,27 @@ export default async function GroupsPage() {
         });
 
         if (scopeHeader) {
-          const scope = await loadCurrentScope(scopeHeader);
-          const isStudent = scope.roles.some((r: any) => r.role === 'STUDENT');
-          if (isStudent) {
+          if (!isRep) {
             const userMembership = await db.groupMembership.findUnique({
               where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } }
             });
             userGroupId = userMembership?.groupId || null;
             canCreateGroup = !userMembership;
           } else {
-            // Reps can create groups
-            canCreateGroup = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE');
+            canCreateGroup = true;
           }
         }
       }
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load group board');
+      throw e;
     }
   }
 
   // Fetch pending requests for the offering
-  let pendingRequests: any[] = [];
-  if (offeringId) {
-    const rawRequests = await db.groupChangeRequest.findMany({
-      where: { group: { offeringId }, status: 'PENDING' },
-      include: { group: { select: { id: true, leaderId: true } } }
-    });
-
-    if (rawRequests.length > 0) {
-      const studentIds = rawRequests.map(r => r.studentId);
-      const students = await db.user.findMany({
-        where: { id: { in: studentIds } },
-        select: { id: true, fullName: true, email: true, studentNumber: true }
-      });
-      const studentMap = new Map(students.map(s => [s.id, s]));
-
-      pendingRequests = rawRequests.map(r => ({
-        id: r.id,
-        groupId: r.groupId,
-        targetGroupId: r.targetGroupId,
-        groupLeaderId: r.group.leaderId,
-        studentId: r.studentId,
-        studentName: studentMap.get(r.studentId)?.fullName || 'Unknown Student',
-        studentEmail: studentMap.get(r.studentId)?.email,
-        studentNumber: studentMap.get(r.studentId)?.studentNumber,
-        reason: r.reason
-      }));
-    }
-  }
+  const pendingRequests = offeringId && scope
+    ? await loadVisibleGroupRequests(offeringId, scope.userId, isRep)
+    : [];
 
   const overviewStats = [
     { label: 'Total groups', value: stats.totalGroups },
