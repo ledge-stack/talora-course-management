@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import PhoneInput from 'react-phone-number-input';
 import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
@@ -12,8 +11,6 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
   initialPhoneNumber: string;
   termsAlreadyAccepted: boolean;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const router = useRouter();
   const [phoneNumber, setPhoneNumber] = useState(initialPhoneNumber);
   const [acceptedTerms, setAcceptedTerms] = useState(termsAlreadyAccepted);
   const [loading, setLoading] = useState(false);
@@ -22,6 +19,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [phoneConfirmed, setPhoneConfirmed] = useState(false);
 
   useEffect(() => {
     if (!(window as any).recaptchaVerifier) {
@@ -41,6 +39,12 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
       setError('You must accept the Terms and Conditions to continue.');
       return;
     }
+    if (phoneConfirmed && auth.currentUser?.phoneNumber === phoneNumber) {
+      setError('');
+      setOtpSent(true);
+      return;
+    }
+    setPhoneConfirmed(false);
 
     setLoading(true);
     setError('');
@@ -50,8 +54,13 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
       const result = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
       setConfirmationResult(result);
       setOtpSent(true);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send OTP. Please try again.');
+    } catch (err: unknown) {
+      const code = (err as { code?: string }).code;
+      setError(code === 'auth/invalid-phone-number'
+        ? 'Check the phone number, including its country code, and try again.'
+        : code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
+        ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
+        : 'We could not send a phone code. Check your connection and number, then try again.');
     } finally {
       setLoading(false);
     }
@@ -59,14 +68,21 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otpCode || !confirmationResult) return;
+    if ((!otpCode || !confirmationResult) && !phoneConfirmed) return;
 
     setLoading(true);
     setError('');
+    let confirmed = phoneConfirmed;
 
     try {
-      const result = await confirmationResult.confirm(otpCode);
-      const firebaseIdToken = await result.user.getIdToken();
+      const verifiedUser = phoneConfirmed ? auth.currentUser : (await confirmationResult!.confirm(otpCode)).user;
+      if (!verifiedUser || verifiedUser.phoneNumber !== phoneNumber) {
+        setPhoneConfirmed(false);
+        throw new Error('PHONE_VERIFICATION_EXPIRED');
+      }
+      setPhoneConfirmed(true);
+      confirmed = true;
+      const firebaseIdToken = await verifiedUser.getIdToken();
 
       const res = await fetch(`/api/v1/users/${userId}`, {
         method: 'PATCH',
@@ -81,8 +97,14 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
       }
 
       window.location.reload();
-    } catch (err: any) {
-      setError(err.message || 'Invalid verification code.');
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message === 'PHONE_VERIFICATION_EXPIRED'
+        ? 'Phone verification expired. Go back and request a new code.'
+        : confirmed
+        ? 'Your number was verified, but we could not save it. Retry below.'
+        : (err as { code?: string }).code === 'auth/code-expired'
+        ? 'The phone code expired. Go back and request another.'
+        : 'The phone code could not be verified. Check it or request another.');
     } finally {
       setLoading(false);
     }
@@ -100,7 +122,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
         </div>
 
         {error && (
-          <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1.5rem', textAlign: 'center' }}>
+          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1.5rem', textAlign: 'center' }}>
             {error}
           </div>
         )}
@@ -137,12 +159,12 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
             </label>}
 
             <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem' }} disabled={loading}>
-              {loading ? 'Sending code…' : 'Send verification code'}
+              {loading ? 'Sending code…' : phoneConfirmed ? 'Continue with verified phone' : 'Send verification code'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div>
+            {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Save it without another SMS code.</p> : <div>
               <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Verification code</label>
               <input
                 type="text"
@@ -153,11 +175,11 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
                 required
                 style={{ width: '100%', fontFamily: 'var(--font-mono)', letterSpacing: '0.1em', textAlign: 'center', fontSize: '1.125rem' }}
               />
-            </div>
+            </div>}
             <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem' }} disabled={loading}>
-              {loading ? 'Verifying…' : 'Verify and save'}
+              {loading ? 'Working…' : phoneConfirmed ? 'Retry saving number' : 'Verify and save'}
             </button>
-            <button type="button" onClick={() => setOtpSent(false)} className="btn-secondary" style={{ width: '100%' }} disabled={loading}>
+            <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%' }} disabled={loading}>
               Back
             </button>
           </form>

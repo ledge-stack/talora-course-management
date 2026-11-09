@@ -73,4 +73,34 @@ describe('mobile login session contract', () => {
     expect(response.headers.get('set-cookie')).toContain('talora_token=test.jwt.token');
     expect(db.mobileSession.create).not.toHaveBeenCalled();
   });
+
+  it('resumes a pending registration without issuing a session', async () => {
+    vi.mocked(db.user.findUnique).mockResolvedValue({
+      id: 'student-1', passwordHash: 'hash', isActive: true,
+      isEmailVerified: false, verificationToken: 'hashed-code',
+    } as never);
+    const response = await POST(new Request('https://talora.example/api/v1/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Talora-Client': 'mobile' },
+      body: JSON.stringify({ email: 'student@example.edu', password: 'secret' }),
+    }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'EMAIL_VERIFICATION_REQUIRED', requiresVerification: true });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(db.mobileSession.create).not.toHaveBeenCalled();
+    expect(signJwt).not.toHaveBeenCalled();
+  });
+
+  it('does not disclose a pending registration for an incorrect password', async () => {
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+    vi.mocked(db.user.findUnique).mockResolvedValue({
+      id: 'student-1', passwordHash: 'hash', isActive: true,
+      isEmailVerified: false, verificationToken: 'hashed-code',
+    } as never);
+    const response = await POST(new Request('https://talora.example/api/v1/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.edu', password: 'wrong' }),
+    }));
+    expect(response.status).toBe(401);
+    expect(await response.json()).not.toHaveProperty('requiresVerification');
+  });
 });

@@ -31,12 +31,31 @@ paths:
           schema: { type: string, enum: [mobile] }
       responses:
         '200': { description: Sets the HttpOnly session cookie for web, or returns the mobile bearer token for Flutter }
+        '403': { description: "A password-authenticated pending registration returns code EMAIL_VERIFICATION_REQUIRED and requiresVerification true without issuing a session. The client resumes email verification." }
   /auth/register:
     post:
       security: []
       summary: Register with student identifiers and a Firebase phone verification token
       responses:
-        '201': { description: Account created }
+        '201': { description: "Account saved after Firebase phone proof. verificationEmailSent and schoolEmailVerificationSent independently report delivery submission; a false value requires a retry, not another registration." }
+  /auth/verify:
+    post:
+      security: []
+      summary: Verify a pending sign-in email with a six-digit code
+      description: The code expires in 15 minutes. Successful web verification sets a session cookie; mobile receives a revocable bearer token. Phone and school webmail remain separate facts.
+      responses:
+        '200': { description: Sign-in email verified; returns school mailbox next-step flags }
+        '400': { description: Invalid or expired code }
+        '429': { description: Too many attempts }
+  /auth/resend-verification:
+    post:
+      security: []
+      summary: Request another sign-in email code
+      description: At most three requests per hour per account address and per client IP. A new code expires in 15 minutes.
+      responses:
+        '200': { description: Code submitted for delivery }
+        '429': { description: Too many requests }
+        '500': { description: Delivery failed; the pending account remains available for later sign-in and retry }
   /auth/school-email:
     post:
       summary: Attach a configured institutional webmail address and send a mailbox verification code
@@ -81,7 +100,7 @@ paths:
         '200': { description: Current mobile session revoked or web cookie cleared }
   /me:
     get:
-      summary: Get the current user
+      summary: Get the current user and independent phone, sign-in email, school mailbox, and student-provided identifier states
       responses:
         '200': { description: Safe user profile }
   /users/{userId}:

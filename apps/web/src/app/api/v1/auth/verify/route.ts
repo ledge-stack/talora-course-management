@@ -25,14 +25,15 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { email, otp } = body;
 
-    if (!email || !otp) {
+    if (typeof email !== 'string' || typeof otp !== 'string' || !/^\d{6}$/.test(otp.trim())) {
       return NextResponse.json({ error: 'Email and verification code are required.' }, { status: 400 });
     }
-    if (!(await rateLimit(`verify:${String(email).trim().toLowerCase()}`, 8, 60 * 60 * 1000)).success)
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!(await rateLimit(`verify:${normalizedEmail}`, 8, 60 * 60 * 1000)).success)
       return NextResponse.json({ error: 'Too many attempts' }, { status: 429 });
 
     const user = await db.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       include: { roles: true, institution: { select: { schoolEmailDomains: true } } }
     });
 
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid verification code.' }, { status: 400 });
     }
 
-    if (user.verificationTokenExpires && user.verificationTokenExpires < new Date()) {
+    if (!user.verificationTokenExpires || user.verificationTokenExpires < new Date()) {
       return NextResponse.json({ error: 'Verification code has expired. Please request a new one.' }, { status: 400 });
     }
 
