@@ -35,22 +35,34 @@ export default async function GroupRequestsPage() {
     const targetGroupMap = new Map(targetGroups.map(g => [g.id, g.name]));
 
     const studentIds = dbReqs.map(r => r.studentId);
-    const students = await db.user.findMany({
-      where: { id: { in: studentIds } },
-      select: { id: true, fullName: true, studentNumber: true },
-    });
+    const [students, memberships] = await Promise.all([
+      db.user.findMany({
+        where: { id: { in: studentIds } },
+        select: { id: true, fullName: true, studentNumber: true },
+      }),
+      db.groupMembership.findMany({
+        where: { offeringId: offering.id, studentId: { in: studentIds } },
+        select: { studentId: true, groupId: true },
+      }),
+    ]);
     const studentMap = new Map(students.map(s => [s.id, s]));
+    const membershipByStudent = new Map(memberships.map(membership => [membership.studentId, membership.groupId]));
 
-    requests = dbReqs.map(r => ({
-      id: r.id,
-      studentName: studentMap.get(r.studentId)?.fullName || 'Unknown',
-      studentNumber: studentMap.get(r.studentId)?.studentNumber || '',
-      fromGroupName: r.group.name,
-      targetGroupName: r.targetGroupId ? targetGroupMap.get(r.targetGroupId) : 'Leave group (unassigned)',
-      reason: r.reason,
-      status: r.status,
-      createdAt: r.createdAt
-    }));
+    requests = dbReqs.map(r => {
+      const isLeaveRequest = !r.targetGroupId && membershipByStudent.get(r.studentId) === r.groupId;
+      return {
+        id: r.id,
+        studentName: studentMap.get(r.studentId)?.fullName || 'Unknown',
+        studentNumber: studentMap.get(r.studentId)?.studentNumber || '',
+        fromGroupName: r.targetGroupId || isLeaveRequest ? r.group.name : 'No group',
+        targetGroupName: r.targetGroupId
+          ? targetGroupMap.get(r.targetGroupId) || 'Unknown group'
+          : isLeaveRequest ? 'Leave group' : r.group.name,
+        reason: r.reason,
+        status: r.status,
+        createdAt: r.createdAt
+      };
+    });
   }
 
   return (
