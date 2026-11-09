@@ -23,11 +23,8 @@ type PendingRequest = {
   id: string;
   groupId: string;
   targetGroupId?: string | null;
-  groupLeaderId: string;
-  studentId: string;
   studentName: string;
-  studentEmail: string;
-  studentNumber?: string;
+  studentNumber?: string | null;
   reason: string;
 };
 
@@ -1072,7 +1069,7 @@ export default function GroupsClient({
                       <div style={{ flex: '1 1 200px' }}>
                         <div style={{ fontWeight: 500, color: 'var(--color-text-primary)' }}>{req.studentName}</div>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                          {req.studentNumber ? `${req.studentNumber} · ` : ''}{req.studentEmail}
+                          {req.studentNumber || 'Student number unavailable'}
                         </div>
                         {req.reason && <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.25rem', fontStyle: 'italic' }}>"{req.reason}"</div>}
                       </div>

@@ -1,7 +1,9 @@
 import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { db } from '@talora/database';
+import { canManageOffering } from '@/lib/authorization';
+import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 
 
 import RosterClient from './RosterClient';
@@ -28,41 +30,13 @@ export default async function RosterPage() {
     try {
       const scope = await loadCurrentScope(scopeHeader);
       
-      const activeOfferingId = (await cookies()).get('active_offering_id')?.value;
-      if (activeOfferingId) {
-        offering = await db.courseOffering.findUnique({
-          where: { id: activeOfferingId },
-          include: { unit: true, term: true, class: true },
-        });
-      }
-      
-      if (!offering) {
-        const firstEnrollment = await db.enrollment.findFirst({
-          where: { studentId: scope.userId, status: 'ACTIVE' },
-          include: { offering: { include: { unit: true, term: true, class: true } } },
-        });
-        if (firstEnrollment) {
-          offering = firstEnrollment.offering;
-        } else {
-          // If not enrolled but they are a Class Rep, find an offering for their class
-          const repRole = scope.roles.find((r: any) => r.role === 'CLASS_REPRESENTATIVE');
-          if (repRole?.classId) {
-            offering = await db.courseOffering.findFirst({
-              where: { classId: repRole.classId },
-              include: { unit: true, term: true, class: true },
-            });
-          }
-        }
-      }
+      offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         const institution = await db.institution.findUnique({ where: { id: offering.term.institutionId }, select: { enrollmentRequiresApproval: true } });
         institutionEnrollmentRequiresApproval = institution?.enrollmentRequiresApproval || false;
-        canEdit = scope.roles.some((role: any) =>
-          role.role === 'PLATFORM_ADMIN' ||
-          (role.role === 'CLASS_REPRESENTATIVE' && role.classId === offering.classId)
-        );
+        canEdit = await canManageOffering(scope, offering.id);
 
         if (canEdit) {
         
@@ -110,7 +84,8 @@ export default async function RosterPage() {
         }
       }
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load roster');
+      throw e;
     }
   }
 
