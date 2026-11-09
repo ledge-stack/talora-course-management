@@ -59,6 +59,8 @@ export default function CourseSwitcher({
         }}
       >
         <select 
+          aria-label="Current course offering"
+          disabled={isUpdating}
           value={activeOfferingId || availableOfferings[0]?.id || ''}
           onChange={(e) => handleChange(e.target.value)}
           style={{
@@ -67,7 +69,6 @@ export default function CourseSwitcher({
             color: 'var(--color-text-primary)',
             fontSize: '0.75rem',
             fontWeight: 600,
-            outline: 'none',
             cursor: 'pointer',
             appearance: 'none',
             paddingRight: '1rem',
