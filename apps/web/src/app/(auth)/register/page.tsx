@@ -80,11 +80,21 @@ export default function RegisterPage() {
       setError('You must accept the Terms and Conditions to continue.');
       return;
     }
-    if (phoneConfirmed && auth.currentUser?.phoneNumber === formData.phoneNumber) {
-      setError('');
-      setOtpSent(true);
-      return;
-    }
+    // Firebase restores a verified phone session after a page reload. Reuse that
+    // proof only for the same number, and refresh its token before skipping SMS.
+    setLoading(true);
+    try {
+      await auth.authStateReady();
+      const verifiedUser = auth.currentUser;
+      if (verifiedUser?.phoneNumber === formData.phoneNumber) {
+        await verifiedUser.getIdToken(true);
+        setPhoneConfirmed(true);
+        setError('');
+        setOtpSent(true);
+        return;
+      }
+    } catch { /* An unusable Firebase session must go through phone verification. */ }
+    finally { setLoading(false); }
     const waitSeconds = secondsUntilPhoneResend(resendAvailableAt);
     if (waitSeconds > 0) {
       setError(`Wait ${waitSeconds}s before requesting another phone code.`);
@@ -233,10 +243,10 @@ export default function RegisterPage() {
 
           <div style={{ marginBottom: '2.5rem' }}>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-primary)', marginBottom: '0.75rem' }}>
-              {otpSent ? 'Verify your number' : 'Create account'}
+              {phoneConfirmed ? 'Phone verified' : otpSent ? 'Verify your number' : 'Create account'}
             </div>
             <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.625rem', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.1, margin: 0 }}>
-              {otpSent ? 'Check your phone.' : 'Join the register.'}
+              {phoneConfirmed ? 'Finish your account.' : otpSent ? 'Check your phone.' : 'Join the register.'}
             </h1>
           </div>
 
