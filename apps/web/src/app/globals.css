@@ -61,7 +61,7 @@
   /* Text — warm bone white */
   --color-text-primary:   #f4f2ed;
   --color-text-secondary: #9e9ca6;
-  --color-text-muted:     #68666e;
+  --color-text-muted:     #aaa7b0;
 
   /* Brand — signal orange, the stamp color */
   --color-primary:             #ff4b33;
@@ -124,7 +124,7 @@
 
   --color-text-primary:   #0d0d10;
   --color-text-secondary: #4a4850;
-  --color-text-muted:     #78767e;
+  --color-text-muted:     #66636b;
 
   --color-primary:             #e6402a;
   --color-primary-hover:       #c93521;
@@ -279,6 +279,7 @@
 }
 
 .ledger-sidebar:hover,
+.ledger-sidebar:focus-within,
 .ledger-sidebar.open {
   width: var(--sidebar-width-open);
 }
@@ -319,6 +320,7 @@
 }
 
 .ledger-sidebar:hover .sidebar-stamp-wordmark,
+.ledger-sidebar:focus-within .sidebar-stamp-wordmark,
 .ledger-sidebar.open .sidebar-stamp-wordmark {
   opacity: 1;
 }
@@ -392,6 +394,7 @@
 }
 
 .ledger-sidebar:hover .nav-item-label,
+.ledger-sidebar:focus-within .nav-item-label,
 .ledger-sidebar.open .nav-item-label {
   opacity: 1;
 }
@@ -410,6 +413,7 @@
 }
 
 .ledger-sidebar:hover .nav-badge,
+.ledger-sidebar:focus-within .nav-badge,
 .ledger-sidebar.open .nav-badge {
   opacity: 1;
 }
@@ -433,6 +437,7 @@
 }
 
 .ledger-sidebar:hover .nav-section-label,
+.ledger-sidebar:focus-within .nav-section-label,
 .ledger-sidebar.open .nav-section-label {
   opacity: 1;
 }
@@ -472,6 +477,7 @@
 }
 
 .ledger-sidebar:hover .sidebar-context-text,
+.ledger-sidebar:focus-within .sidebar-context-text,
 .ledger-sidebar.open .sidebar-context-text {
   opacity: 1;
 }
@@ -518,6 +524,7 @@
 }
 
 .ledger-sidebar:hover .signoff-text,
+.ledger-sidebar:focus-within .signoff-text,
 .ledger-sidebar.open .signoff-text {
   opacity: 1;
 }
@@ -1086,11 +1093,13 @@
     transform: translateX(-100%);
     transition: transform var(--transition-med), width var(--transition-med);
     width: var(--sidebar-width-open);
+    visibility: hidden;
   }
 
   .ledger-sidebar.open {
     transform: translateX(0);
     width: var(--sidebar-width-open);
+    visibility: visible;
   }
 
   .ledger-sidebar .sidebar-stamp-wordmark,
@@ -1243,3 +1252,17 @@
 } /* end @layer components */
 
 .hover-border:hover { border-color: var(--border-strong) !important; }
+
+:is(a, button, input, select, textarea, [role='button']):focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -130,7 +130,6 @@ export default function RegisterPage() {
     color: 'var(--color-text-primary)',
     padding: '0.5rem 0',
     fontSize: '0.9375rem',
-    outline: 'none',
     fontFamily: 'var(--font-sans)',
     transition: 'border-color 0.2s',
   };

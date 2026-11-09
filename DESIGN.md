@@ -32,7 +32,7 @@ Use those tokens and existing component patterns. Keep mono text for identifiers
 ## Accessibility and finish
 
 - Use semantic headings, labeled controls, accessible names for icon-only actions, visible keyboard focus, correct selected/current state, and announcements for asynchronous result changes.
-- Meet WCAG AA text contrast for normal text and inspect both themes. The October 2026 repository audit found muted text contrast below 4.5:1 in both themes; this remains a priority token-level fix.
+- Meet WCAG AA text contrast for normal text and inspect both themes. The muted-text tokens were raised in November 2026: the tested combinations now range from 4.90:1 on the light sidebar to 8.45:1 on the dark sidebar. Continue checking component-specific color combinations separately.
 - Support narrow screens, 200% zoom, long names/course titles, missing identifiers, empty results, loading, permission denial, server failure, and retry.
 - Prefer clear inline success/error feedback and preserve user input after recoverable errors. Avoid browser prompts/alerts for core workflows where an in-product control can provide context and recovery.
 - Use restrained motion, respect reduced-motion preferences, and keep the default state useful without animation.

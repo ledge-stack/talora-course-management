@@ -46,7 +46,6 @@ export default function LoginPage() {
     color: 'var(--color-text-primary)',
     padding: '0.5rem 0',
     fontSize: '1rem',
-    outline: 'none',
     fontFamily: 'var(--font-sans)',
     transition: 'border-color 0.2s',
   };

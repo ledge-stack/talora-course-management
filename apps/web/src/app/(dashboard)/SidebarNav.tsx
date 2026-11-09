@@ -86,10 +86,11 @@ const Icon = {
 /* ── NavItem ─────────────────────────────────────────────────── */
 function NavItem({ href, icon, label, badge }: { href: string; icon: React.ReactNode; label: string; badge?: number }) {
   const pathname = usePathname();
-  const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+  const current = pathname === href;
+  const active = current || (href !== '/' && pathname.startsWith(`${href}/`));
 
   return (
-    <Link href={href} className={`nav-item${active ? ' active' : ''}`} title={label}>
+    <Link href={href} className={`nav-item${active ? ' active' : ''}`} title={label} aria-current={current ? 'page' : undefined}>
       <span className="nav-item-icon">{icon}</span>
       <span className="nav-item-label">{label}</span>
       {badge && badge > 0 ? <span className="nav-badge">{badge}</span> : null}
@@ -114,7 +115,7 @@ function SidebarThemeToggle() {
       className="nav-item" 
       onClick={() => setTheme(isLight ? 'dark' : 'light')} 
       title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-      style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', outline: 'none', padding: 0 }}
+      style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}
     >
       <span className="nav-item-icon">
         {isLight ? (
@@ -155,7 +156,7 @@ export default function SidebarNav({
       </div>
 
       {/* Navigation */}
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Primary navigation">
         <NavItem href="/"            icon={<Icon.Dashboard />}   label="Dashboard" />
         {isRepOrAdmin && <NavItem href="/roster"     icon={<Icon.Roster />}     label="Roster" />}
         {isRepOrAdmin && <NavItem href="/offerings/new" icon={<Icon.Enroll />} label="Create offering" />}
