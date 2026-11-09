@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:talora_mobile/theme/app_theme.dart';
@@ -28,6 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _acceptedTerms = false;
   bool _isLoading = false;
   bool _phoneConfirmed = false;
+  DateTime? _phoneResendAt;
   String? _error;
 
   @override
@@ -96,6 +99,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (error != null && mounted) setState(() => _error = error);
       return;
     }
+    final waitSeconds = _phoneResendAt?.difference(DateTime.now()).inSeconds ?? 0;
+    if (waitSeconds > 0) {
+      setState(() {
+        _error = 'Wait ${waitSeconds + 1}s before requesting another phone code.';
+        _isLoading = false;
+      });
+      return;
+    }
     _phoneConfirmed = false;
 
     try {
@@ -108,20 +119,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
           setState(() {
-            _error = e.code == 'invalid-phone-number'
-                ? 'Check the phone number, including its country code, and try again.'
-                : e.code == 'too-many-requests' || e.code == 'quota-exceeded'
-                    ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
-                    : 'We could not send a phone code. Check your connection and number, then try again.';
+            _error = _phoneSendError(e);
             _isLoading = false;
           });
         },
         codeSent: (String verificationId, int? resendToken) {
           if (!mounted) return;
+          _phoneResendAt = DateTime.now().add(const Duration(seconds: 60));
           setState(() {
             _isLoading = false;
           });
-          _showOtpDialog(verificationId);
+          _showOtpDialog(verificationId, resendToken);
         },
         codeAutoRetrievalTimeout: (String verificationId) {},
       );
@@ -134,25 +142,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  void _showOtpDialog(String verificationId) {
-    String smsCode = '';
+  String _phoneSendError(FirebaseAuthException error) => switch (error.code) {
+        'invalid-phone-number' => 'Check the phone number, including its country code, and try again.',
+        'too-many-requests' || 'quota-exceeded' => 'Phone verification is temporarily limited. Wait before trying again, or contact your institution administrator.',
+        'invalid-app-credential' || 'operation-not-allowed' => 'Phone verification is unavailable for this app. Contact your institution administrator.',
+        _ => 'We could not send a phone code. Check your connection and number, then try again.',
+      };
+
+  void _showOtpDialog(String verificationId, int? resendToken) {
+    final codeController = TextEditingController();
     bool isVerifying = false;
     String? dialogError;
-    showDialog(
+    String? dialogNotice;
+    String activeVerificationId = verificationId;
+    int? activeResendToken = resendToken;
+    DateTime resendAt = _phoneResendAt ?? DateTime.now().add(const Duration(seconds: 60));
+    Timer? countdown;
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(builder: (context, setDialogState) {
+      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) {
+        countdown ??= Timer.periodic(const Duration(seconds: 1), (timer) {
+          if (!dialogContext.mounted) { timer.cancel(); return; }
+          setDialogState(() {});
+        });
+        final secondsRemaining = resendAt.difference(DateTime.now()).inSeconds + 1;
         return AlertDialog(
           title: const Text('Enter SMS Code'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                controller: codeController,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                onChanged: (val) => setDialogState(() => smsCode = val),
+                autofillHints: const [AutofillHints.oneTimeCode],
+                onChanged: (_) => setDialogState(() {}),
                 decoration: const InputDecoration(labelText: '6-digit code'),
               ),
+              if (dialogNotice != null) ...[
+                const SizedBox(height: 12),
+                Text(dialogNotice!, style: const TextStyle(color: AppTheme.textSecondary)),
+              ],
               if (dialogError != null) ...[
                 const SizedBox(height: 12),
                 Text(dialogError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -166,20 +197,61 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: isVerifying ? null : () => Navigator.pop(context),
+              onPressed: isVerifying || secondsRemaining > 0 || _phoneConfirmed ? null : () async {
+                setDialogState(() { isVerifying = true; dialogError = null; dialogNotice = null; });
+                try {
+                  await FirebaseAuth.instance.verifyPhoneNumber(
+                    phoneNumber: _phoneNumberController.text,
+                    forceResendingToken: activeResendToken,
+                    verificationCompleted: (credential) async {
+                      final error = await _signInWithCredentialAndRegister(credential);
+                      if (dialogContext.mounted && error != null) {
+                        setDialogState(() { isVerifying = false; dialogError = error; });
+                      }
+                    },
+                    verificationFailed: (error) {
+                      if (!dialogContext.mounted) return;
+                      setDialogState(() { isVerifying = false; dialogError = _phoneSendError(error); });
+                    },
+                    codeSent: (newId, newToken) {
+                      if (!dialogContext.mounted) return;
+                      setDialogState(() {
+                        activeVerificationId = newId;
+                        activeResendToken = newToken;
+                        codeController.clear();
+                        resendAt = DateTime.now().add(const Duration(seconds: 60));
+                        _phoneResendAt = resendAt;
+                        isVerifying = false;
+                        dialogNotice = 'A new phone code was sent.';
+                      });
+                    },
+                    codeAutoRetrievalTimeout: (newId) => activeVerificationId = newId,
+                  );
+                } catch (_) {
+                  if (!dialogContext.mounted) return;
+                  setDialogState(() {
+                    isVerifying = false;
+                    dialogError = 'We could not request another phone code. Try again later.';
+                  });
+                }
+              },
+              child: Text(secondsRemaining > 0 ? 'Resend in ${secondsRemaining}s' : 'Resend code'),
+            ),
+            TextButton(
+              onPressed: isVerifying ? null : () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: isVerifying || (!_phoneConfirmed && smsCode.length != 6)
+              onPressed: isVerifying || (!_phoneConfirmed && codeController.text.length != 6)
                   ? null
                   : () async {
                       setDialogState(() { isVerifying = true; dialogError = null; });
                       final credential = _phoneConfirmed ? null : PhoneAuthProvider.credential(
-                        verificationId: verificationId,
-                        smsCode: smsCode,
+                        verificationId: activeVerificationId,
+                        smsCode: codeController.text,
                       );
                       final error = await _signInWithCredentialAndRegister(credential);
-                      if (!context.mounted || error == null) return;
+                      if (!dialogContext.mounted || error == null) return;
                       setDialogState(() { isVerifying = false; dialogError = error; });
                     },
               child: Text(_phoneConfirmed ? 'Retry registration' : 'Verify & Register'),
@@ -187,7 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ],
         );
       }),
-    );
+    ).whenComplete(() { countdown?.cancel(); codeController.dispose(); });
   }
 
   Future<String?> _signInWithCredentialAndRegister(
