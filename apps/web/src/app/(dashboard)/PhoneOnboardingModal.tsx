@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PhoneInput from 'react-phone-number-input';
+import flags from 'react-phone-number-input/flags';
 import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
 
 export default function PhoneOnboardingModal({ userId, initialPhoneNumber, termsAlreadyAccepted }: {
   userId: string;
@@ -20,14 +22,44 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
   const [otpCode, setOtpCode] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [phoneConfirmed, setPhoneConfirmed] = useState(false);
+  const verifierRef = useRef<RecaptchaVerifier | null>(null);
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [resendSeconds, setResendSeconds] = useState(0);
 
   useEffect(() => {
-    if (!(window as any).recaptchaVerifier) {
-      (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible'
-      });
-    }
+    return () => {
+      try { verifierRef.current?.clear(); } catch { /* A failed challenge may already be cleared. */ }
+      verifierRef.current = null;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!resendAvailableAt) return;
+    const tick = () => setResendSeconds(secondsUntilPhoneResend(resendAvailableAt));
+    tick();
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, [resendAvailableAt]);
+
+  const requestPhoneCode = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const verifier = verifierRef.current ?? new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+      verifierRef.current = verifier;
+      const result = await signInWithPhoneNumber(auth, phoneNumber, verifier);
+      setConfirmationResult(result);
+      setOtpCode('');
+      setOtpSent(true);
+      setResendAvailableAt(Date.now() + PHONE_CODE_COOLDOWN_MS);
+    } catch (error: unknown) {
+      try { verifierRef.current?.clear(); } catch { /* The provider may have cleared it. */ }
+      verifierRef.current = null;
+      setError(phoneSendError(error));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,26 +76,19 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
       setOtpSent(true);
       return;
     }
+    const waitSeconds = secondsUntilPhoneResend(resendAvailableAt);
+    if (waitSeconds > 0) {
+      setError(`Wait ${waitSeconds}s before requesting another phone code.`);
+      return;
+    }
     setPhoneConfirmed(false);
 
-    setLoading(true);
-    setError('');
+    await requestPhoneCode();
+  };
 
-    try {
-      const appVerifier = (window as any).recaptchaVerifier;
-      const result = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-      setConfirmationResult(result);
-      setOtpSent(true);
-    } catch (err: unknown) {
-      const code = (err as { code?: string }).code;
-      setError(code === 'auth/invalid-phone-number'
-        ? 'Check the phone number, including its country code, and try again.'
-        : code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
-        ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
-        : 'We could not send a phone code. Check your connection and number, then try again.');
-    } finally {
-      setLoading(false);
-    }
+  const handleResendOtp = async () => {
+    if (loading || phoneConfirmed || secondsUntilPhoneResend(resendAvailableAt) > 0) return;
+    await requestPhoneCode();
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -102,9 +127,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
         ? 'Phone verification expired. Go back and request a new code.'
         : confirmed
         ? 'Your number was verified, but we could not save it. Retry below.'
-        : (err as { code?: string }).code === 'auth/code-expired'
-        ? 'The phone code expired. Go back and request another.'
-        : 'The phone code could not be verified. Check it or request another.');
+        : phoneConfirmError(err));
     } finally {
       setLoading(false);
     }
@@ -132,6 +155,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
             <div>
               <label htmlFor="phone-onboarding-number" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Phone number</label>
               <PhoneInput
+                flags={flags}
                 id="phone-onboarding-number"
                 international
                 defaultCountry="UG"
@@ -165,9 +189,13 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
         ) : (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Save it without another SMS code.</p> : <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Verification code</label>
+              <label htmlFor="phone-onboarding-code" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Verification code</label>
               <input
+                id="phone-onboarding-code"
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
                 className="input"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
@@ -175,6 +203,12 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
                 required
                 style={{ width: '100%', fontFamily: 'var(--font-mono)', letterSpacing: '0.1em', textAlign: 'center', fontSize: '1.125rem' }}
               />
+              <div style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', padding: 0, color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer' }}>
+                  {loading ? 'Sending…' : 'Resend phone code'}
+                </button>
+                {resendSeconds > 0 && <span aria-live="polite"> Available in {resendSeconds}s.</span>}
+              </div>
             </div>}
             <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem' }} disabled={loading}>
               {loading ? 'Working…' : phoneConfirmed ? 'Retry saving number' : 'Verify and save'}

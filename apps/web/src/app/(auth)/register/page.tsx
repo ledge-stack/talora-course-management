@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PhoneInput from 'react-phone-number-input';
+import flags from 'react-phone-number-input/flags';
 import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -29,34 +31,44 @@ export default function RegisterPage() {
   const [otpCode, setOtpCode] = useState('');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [phoneConfirmed, setPhoneConfirmed] = useState(false);
+  const verifierRef = useRef<RecaptchaVerifier | null>(null);
+  const [resendAvailableAt, setResendAvailableAt] = useState(0);
+  const [resendSeconds, setResendSeconds] = useState(0);
 
   useEffect(() => {
-    // If a verifier from a previous mount is left on the window, clear it out.
-    // This prevents the "reCAPTCHA client element has been removed" error
-    // when navigating away and coming back.
-    if ((window as any).recaptchaVerifier) {
-      try {
-        (window as any).recaptchaVerifier.clear();
-      // eslint-disable-next-line no-empty
-      } catch (e) {}
-      (window as any).recaptchaVerifier = undefined;
-    }
-
-    (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      size: 'invisible'
-    });
-
-    // Cleanup on unmount
     return () => {
-      if ((window as any).recaptchaVerifier) {
-        try {
-          (window as any).recaptchaVerifier.clear();
-        // eslint-disable-next-line no-empty
-        } catch (e) {}
-        (window as any).recaptchaVerifier = undefined;
-      }
+      try { verifierRef.current?.clear(); } catch { /* A failed challenge may already be cleared. */ }
+      verifierRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!resendAvailableAt) return;
+    const tick = () => setResendSeconds(secondsUntilPhoneResend(resendAvailableAt));
+    tick();
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, [resendAvailableAt]);
+
+  const requestPhoneCode = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const verifier = verifierRef.current ?? new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+      verifierRef.current = verifier;
+      const result = await signInWithPhoneNumber(auth, formData.phoneNumber, verifier);
+      setConfirmationResult(result);
+      setOtpCode('');
+      setOtpSent(true);
+      setResendAvailableAt(Date.now() + PHONE_CODE_COOLDOWN_MS);
+    } catch (error: unknown) {
+      try { verifierRef.current?.clear(); } catch { /* The provider may have cleared it. */ }
+      verifierRef.current = null;
+      setError(phoneSendError(error));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,26 +85,18 @@ export default function RegisterPage() {
       setOtpSent(true);
       return;
     }
-    setPhoneConfirmed(false);
-    
-    setLoading(true);
-    setError('');
-
-    try {
-      const appVerifier = (window as any).recaptchaVerifier;
-      const result = await signInWithPhoneNumber(auth, formData.phoneNumber, appVerifier);
-      setConfirmationResult(result);
-      setOtpSent(true);
-    } catch (err: unknown) {
-      const code = (err as { code?: string }).code;
-      setError(code === 'auth/invalid-phone-number'
-        ? 'Check the phone number, including its country code, and try again.'
-        : code === 'auth/too-many-requests' || code === 'auth/quota-exceeded'
-        ? 'Phone verification is temporarily unavailable. Wait before trying again, or contact your institution administrator.'
-        : 'We could not send a phone code. Check your connection and number, then try again.');
-    } finally {
-      setLoading(false);
+    const waitSeconds = secondsUntilPhoneResend(resendAvailableAt);
+    if (waitSeconds > 0) {
+      setError(`Wait ${waitSeconds}s before requesting another phone code.`);
+      return;
     }
+    setPhoneConfirmed(false);
+    await requestPhoneCode();
+  };
+
+  const handleResendOtp = async () => {
+    if (loading || phoneConfirmed || secondsUntilPhoneResend(resendAvailableAt) > 0) return;
+    await requestPhoneCode();
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -146,14 +150,11 @@ export default function RegisterPage() {
       // Navigate to login
       router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}${data.verificationEmailSent === false ? '&delivery=failed' : ''}${data.schoolEmailVerificationSent === false && data.requiresSchoolEmailVerification ? '&schoolDelivery=failed' : ''}`);
     } catch (err: unknown) {
-      const code = (err as { code?: string }).code;
       setError(err instanceof Error && err.message === 'PHONE_VERIFICATION_EXPIRED'
         ? 'Phone verification expired. Go back and request a new code.'
         : confirmed
         ? 'We could not finish creating your account. Retry below. If the account already exists, sign in to continue verification.'
-        : code === 'auth/code-expired'
-        ? 'The phone code expired. Go back and request another.'
-        : 'The phone code could not be verified. Check it or request another.');
+        : phoneConfirmError(err));
     } finally {
       setLoading(false);
     }
@@ -275,6 +276,7 @@ export default function RegisterPage() {
               <div>
                 <label style={mono6}>Phone number</label>
                 <PhoneInput
+                  flags={flags}
                   international
                   defaultCountry="UG"
                   className="input phone-input"
@@ -312,11 +314,15 @@ export default function RegisterPage() {
           ) : (
             <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
               {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Finish creating your account without another SMS code.</p> : <div>
-                <label style={{ ...mono6, marginBottom: '0.75rem' }}>
+                <label htmlFor="registration-phone-code" style={{ ...mono6, marginBottom: '0.75rem' }}>
                   6-digit code sent to {formData.phoneNumber}
                 </label>
                 <input
+                  id="registration-phone-code"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
                   value={otpCode}
                   onChange={e => setOtpCode(e.target.value)}
                   placeholder="· · · · · ·"
@@ -331,6 +337,12 @@ export default function RegisterPage() {
                   onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')}
                   onBlur={e  => (e.target.style.borderBottomColor = 'var(--border-strong)')}
                 />
+                <div style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                  <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', padding: 0, color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer' }}>
+                    {loading ? 'Sending…' : 'Resend phone code'}
+                  </button>
+                  {resendSeconds > 0 && <span aria-live="polite"> Available in {resendSeconds}s.</span>}
+                </div>
               </div>}
               <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.875rem', fontSize: '0.9375rem' }} disabled={loading}>
                 {loading ? 'Working…' : phoneConfirmed ? 'Retry creating account' : 'Verify & create account →'}
