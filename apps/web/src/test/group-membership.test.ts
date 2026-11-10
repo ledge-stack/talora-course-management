@@ -5,6 +5,17 @@ import { db } from '@talora/database';
 vi.mock('@talora/database', () => ({ db: { $transaction: vi.fn() } }));
 
 describe('group membership transaction', () => {
+  it('rejects an unlocked archived group inside the membership transaction', async () => {
+    const create = vi.fn();
+    const tx = {
+      group: { findUnique: vi.fn().mockResolvedValue({ status: 'ARCHIVED', isLocked: false }) },
+      groupMembership: { create },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async operation =>
+      (operation as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
+    await expect(addGroupMember('group', 'student')).rejects.toThrow('Group unavailable');
+    expect(create).not.toHaveBeenCalled();
+  });
   it('allocates a group number and creates the group and membership in one serializable transaction', async () => {
     const groupCreate = vi.fn().mockResolvedValue({ id: 'new-group', sequenceNumber: 8, name: 'Group 8' });
     const tx = {

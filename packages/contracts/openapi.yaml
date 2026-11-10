@@ -316,8 +316,12 @@ paths:
           required: true
           schema: { type: string }
       summary: Join an open group or request entry to a closed group
+      description: Requires active enrollment and private offering access, including verified school mailbox and phone for student accounts. Archived groups accept neither members nor requests.
       responses:
         '200': { description: Joined or request sent }
+        '403': { description: Offering access, active enrollment, or unlocked group required }
+        '409': { description: Group archived, existing membership, or pending request }
+        '500': { description: Join failed; returns a safe retry message without internal error details }
   /admin/identifier-claims:
     get:
       summary: List pending identifier claims for the administrator's institution

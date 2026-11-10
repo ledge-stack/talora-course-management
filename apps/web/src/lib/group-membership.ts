@@ -56,7 +56,7 @@ export async function addGroupMember(groupId: string, studentId: string, onAdded
           where: { id: groupId },
           include: { offering: true, _count: { select: { memberships: true, placeholders: true } } },
         });
-        if (!group || group.isLocked) throw new Error('Group unavailable');
+        if (!group || group.isLocked || group.status === 'ARCHIVED') throw new Error('Group unavailable');
         const enrollment = await tx.enrollment.findUnique({
           where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' },
         });
