@@ -2,6 +2,7 @@ import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/auth
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { GroupRequestConflict, savePendingGroupRequest } from '@/lib/group-requests';
 import { addGroupMember } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
@@ -68,31 +69,11 @@ export async function POST(
       });
       return NextResponse.json({ data: membership, message: 'Successfully joined group' });
     } else {
-      // 5. If CLOSED (Invite Only), create a join request
-      // Prevent duplicate pending requests to the same group
-      const existingRequest = await db.groupChangeRequest.findFirst({
-        where: {
-          studentId,
-          groupId: group.id,
-          status: 'PENDING'
-        }
-      });
-
-      if (existingRequest) {
-        return NextResponse.json({ code: 'CONFLICT', message: 'You already have a pending request for this group' }, { status: 409 });
-      }
-
-      const request = await db.groupChangeRequest.create({
-        data: {
-          groupId: group.id,
-          studentId,
-          reason: 'Student requested to join'
-        }
-      });
-
-      return NextResponse.json({ data: request, message: 'Request sent to group leader' });
+      const result = await savePendingGroupRequest(studentId, group.id, null, 'Student requested to join');
+      return NextResponse.json({ data: result.request, message: result.created ? 'Request sent to group leader' : 'Your request is already pending' });
     }
   } catch (error) {
+    if (error instanceof GroupRequestConflict) return NextResponse.json({ code: 'CONFLICT', message: error.message }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to join this group. Reload the group list and try again.' }, { status: 500 });
   }

@@ -1,3 +1,4 @@
+import { GroupRequestConflict, savePendingGroupRequest } from '@/lib/group-requests';
 import { UnauthorizedError } from '@/lib/authorization';
 import { loadCurrentScope, canManageOffering, canViewOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ data: mapped });
   } catch (error) {
+    if (error instanceof GroupRequestConflict) return NextResponse.json({ code: 'CONFLICT', message: error.message }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error fetching group change requests:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
@@ -78,10 +80,14 @@ export async function POST(request: Request) {
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const body = await request.json();
-
-    const { groupId, targetGroupId, reason } = body;
-    if (!groupId || !reason) {
+    const body: unknown = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Provide valid group request details.' }, { status: 400 });
+    const groupId = 'groupId' in body && typeof body.groupId === 'string' ? body.groupId.trim() : '';
+    const targetGroupId = 'targetGroupId' in body ? body.targetGroupId : null;
+    const reason = 'reason' in body && typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!groupId || groupId.length > 100 || !reason || reason.length > 1000 ||
+      (targetGroupId !== null && (typeof targetGroupId !== 'string' || !targetGroupId.trim() || targetGroupId.length > 100))) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'groupId and reason are required' }, { status: 400 });
     }
 
@@ -113,20 +119,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // We no longer prevent duplicate pending requests so a student can apply to multiple groups.
-
-    const newRequest = await db.groupChangeRequest.create({
-      data: {
-        groupId,
-        targetGroupId,
-        studentId: scope.userId,
-        reason,
-        status: 'PENDING'
-      }
-    });
-
-    return NextResponse.json({ data: newRequest }, { status: 201 });
+    const result = await savePendingGroupRequest(scope.userId, groupId, targetGroupId as string | null, reason);
+    return NextResponse.json({ data: result.request }, { status: result.created ? 201 : 200 });
   } catch (error) {
+    if (error instanceof GroupRequestConflict) return NextResponse.json({ code: 'CONFLICT', message: error.message }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error creating group change request:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
