@@ -308,6 +308,27 @@ paths:
       summary: Create a group in an accessible offering
       responses:
         '201': { description: Group created }
+  /group-change-requests:
+    post:
+      summary: Save a pending join or transfer request
+      description: Repeated submissions for the same student, origin, and target return the original pending request without changing its reason. Creation rechecks active enrollment and group eligibility in a serializable transaction. Distinct destinations remain separate requests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [groupId, reason]
+              properties:
+                groupId: { type: string, maxLength: 100 }
+                targetGroupId: { type: string, nullable: true, maxLength: 100 }
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '201': { description: Pending request created }
+        '200': { description: Original pending request returned on retry }
+        '400': { description: Invalid request details or destination }
+        '403': { description: Offering access or required membership unavailable }
+        '409': { description: Group or enrollment changed; reload and retry }
   /groups/{groupId}/join:
     post:
       parameters:
@@ -318,7 +339,7 @@ paths:
       summary: Join an open group or request entry to a closed group
       description: Requires active enrollment and private offering access, including verified school mailbox and phone for student accounts. Archived groups accept neither members nor requests.
       responses:
-        '200': { description: Joined or request sent }
+        '200': { description: Joined, request sent, or original pending join request returned on retry }
         '403': { description: Offering access, active enrollment, or unlocked group required }
         '409': { description: Group archived, existing membership, or pending request }
         '500': { description: Join failed; returns a safe retry message without internal error details }
