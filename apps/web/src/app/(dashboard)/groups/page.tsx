@@ -45,7 +45,7 @@ export default async function GroupsPage() {
           where: { offeringId: offering.id, status: { not: 'ARCHIVED' } },
           orderBy: { sequenceNumber: 'asc' },
           include: {
-            _count: { select: { memberships: true } },
+            _count: { select: { memberships: true, placeholders: true } },
           },
         });
 
@@ -67,7 +67,9 @@ export default async function GroupsPage() {
           membersCount: g._count.memberships,
           status: g.status,
           capacity: stats.maxGroupSize,
-          isOpen: g.isOpen
+          isOpen: g.isOpen,
+          isLocked: g.isLocked,
+          reservedPlaces: g._count.placeholders
         }));
 
         stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id, status: 'ACTIVE' } });
@@ -100,6 +102,12 @@ export default async function GroupsPage() {
   const pendingRequests = offeringId && scope
     ? await loadVisibleGroupRequests(offeringId, scope)
     : [];
+
+  const ownRequests = offeringId && scope ? await db.groupChangeRequest.findMany({
+    where: { studentId: scope.userId, status: 'PENDING', group: { offeringId } },
+    select: { groupId: true, targetGroupId: true },
+  }) : [];
+  const ownPendingGroupIds = ownRequests.map(request => request.targetGroupId || request.groupId);
 
   const overviewStats = [
     { label: 'Total groups', value: stats.totalGroups },
@@ -136,6 +144,7 @@ export default async function GroupsPage() {
       </div>
 
       <GroupsClient 
+        ownPendingGroupIds={ownPendingGroupIds}
         groups={groups} 
         isUserInGroup={!canCreateGroup}
         userGroupId={userGroupId}

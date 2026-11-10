@@ -17,6 +17,8 @@ type Group = {
   status: string;
   capacity: number;
   isOpen: boolean;
+  isLocked?: boolean;
+  reservedPlaces?: number;
 };
 
 type PendingRequest = {
@@ -28,10 +30,13 @@ type PendingRequest = {
   reason: string;
 };
 
+const EMPTY_PENDING_GROUP_IDS: string[] = [];
+
 export default function GroupsClient({ 
   groups,
-  isUserInGroup,
-  userGroupId,
+  isUserInGroup: initialIsUserInGroup,
+  userGroupId: initialUserGroupId,
+  ownPendingGroupIds = EMPTY_PENDING_GROUP_IDS,
   currentUserId,
   isRep,
   offeringId,
@@ -40,6 +45,7 @@ export default function GroupsClient({
   maxGroupSize
 }: { 
   groups: Group[],
+  ownPendingGroupIds?: string[],
   isUserInGroup?: boolean,
   userGroupId?: string | null,
   currentUserId?: string,
@@ -50,6 +56,16 @@ export default function GroupsClient({
   maxGroupSize?: number
 }) {
   const router = useRouter();
+  const [userGroupId, setUserGroupId] = useState(initialUserGroupId);
+  const isUserInGroup = !!userGroupId || !!initialIsUserInGroup;
+  const [pendingGroupIds, setPendingGroupIds] = useState(ownPendingGroupIds);
+  const [joinTarget, setJoinTarget] = useState<Group | null>(null);
+  const [joinReason, setJoinReason] = useState('');
+  const [joinError, setJoinError] = useState('');
+  const [joinNotice, setJoinNotice] = useState('');
+  const joinBusy = useRef(false);
+  useEffect(() => { setUserGroupId(initialUserGroupId); }, [initialUserGroupId]);
+  useEffect(() => { setPendingGroupIds(ownPendingGroupIds); }, [ownPendingGroupIds]);
   const [localGroups, setLocalGroups] = useState<Group[]>(groups);
   React.useEffect(() => {
     setLocalGroups(groups);
@@ -199,51 +215,48 @@ export default function GroupsClient({
     }
   };
 
-  const handleJoinGroup = async (groupId: string, e: React.MouseEvent, isOpen: boolean) => {
-    e.stopPropagation();
-    
-    if (!isOpen) {
-      const reason = prompt("This group is Invite Only. Please provide a reason for requesting to join (or transfer):");
-      if (!reason) return;
-      
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/v1/group-change-requests`, { 
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            groupId: userGroupId ? userGroupId : groupId, 
-            targetGroupId: userGroupId ? groupId : null, 
-            reason 
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Failed to send request');
-        alert("Request sent successfully.");
-        router.refresh();
-      } catch (err: any) {
-        alert(err.message);
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
+  const submitGroupJoin = async (group: Group, reason?: string) => {
+    if (joinBusy.current) return;
+    joinBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: g.membersCount + 1 } : g));
+    setJoinError('');
+    setJoinNotice('');
+    const requesting = !!reason;
     try {
-      const res = await fetch(`/api/v1/groups/${groupId}/members`, { 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+      const response = await fetch(requesting ? '/api/v1/group-change-requests' : `/api/v1/groups/${group.id}/join`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requesting ? { groupId: userGroupId || group.id, targetGroupId: userGroupId ? group.id : null, reason } : {}),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to join group');
-      alert('Joined group successfully.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Could not save your group choice. Try again.');
+      if (requesting) {
+        setPendingGroupIds(current => Array.from(new Set([...current, group.id])));
+        setJoinNotice(`Your request for ${group.name} is pending approval.`);
+      } else {
+        setUserGroupId(group.id);
+        setJoinNotice(`You joined ${group.name}.`);
+      }
+      setJoinTarget(null);
+      setJoinReason('');
       router.refresh();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : 'Could not save your group choice. Try again.');
     } finally {
+      joinBusy.current = false;
       setLoading(false);
+    }
+  };
+
+  const handleJoinGroup = (groupId: string, event: React.MouseEvent, isOpen: boolean) => {
+    event.stopPropagation();
+    const group = localGroups.find(item => item.id === groupId);
+    if (!group || loading || pendingGroupIds.includes(groupId)) return;
+    setJoinError('');
+    if (!isOpen || userGroupId) {
+      setJoinTarget(group);
+      setJoinReason('');
+    } else {
+      void submitGroupJoin(group);
     }
   };
 
@@ -498,6 +511,20 @@ export default function GroupsClient({
 
   return (
     <>
+      {pendingGroupIds.length > 0 && <p role="status" className="ledger-panel p-4">Pending group requests: {localGroups.filter(group => pendingGroupIds.includes(group.id)).map(group => group.name).join(', ') || 'Awaiting a decision'}. You can follow up with the group leader or representative.</p>}
+      {joinNotice && <p role="status" className="ledger-panel p-4">{joinNotice}</p>}
+      {joinError && <p role="alert" className="ledger-panel p-4">{joinError}</p>}
+      {joinTarget && <form className="ledger-panel p-5" onSubmit={event => { event.preventDefault(); void submitGroupJoin(joinTarget, joinReason.trim()); }}>
+        <h2 className="text-lg font-semibold">{userGroupId ? 'Request a transfer to' : 'Request to join'} {joinTarget.name}</h2>
+        <p className="text-sm text-text-secondary">{userGroupId ? 'You stay in your current group until the request is approved.' : 'The group leader or representative will review your request.'}</p>
+        <label className="flex flex-col gap-2 mt-3" htmlFor="group-join-reason">Reason for your request
+          <textarea id="group-join-reason" className="input" value={joinReason} onChange={event => setJoinReason(event.target.value)} required maxLength={1000} rows={3} disabled={loading} autoFocus />
+        </label>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button className="btn-primary" type="submit" disabled={loading || !joinReason.trim()}>{loading ? 'Sending…' : 'Send request'}</button>
+          <button className="btn-secondary" type="button" disabled={loading} onClick={() => setJoinTarget(null)}>Cancel</button>
+        </div>
+      </form>}
       <div className="ledger-panel groups-container-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
         <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
@@ -717,14 +744,14 @@ export default function GroupsClient({
                         )}
                       </td>
                       <td data-label="Actions" style={{ textAlign: 'right', position: 'relative' }}>
-                        {currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
+                        {currentUserId && group.membersCount + (group.reservedPlaces || 0) < group.capacity && !group.isLocked && group.status !== 'LOCKED' && !isOwnGroup && (
                           <button 
                             className="btn-secondary"
                             style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', marginRight: '0.5rem' }}
                             onClick={(e) => handleJoinGroup(group.id, e, group.isOpen)}
-                            disabled={loading}
+                            disabled={loading || pendingGroupIds.includes(group.id)}
                           >
-                            {!isUserInGroup ? (group.isOpen ? 'Join' : 'Request to join') : 'Transfer here'}
+                            {pendingGroupIds.includes(group.id) ? 'Request pending' : !isUserInGroup ? (group.isOpen ? 'Join' : 'Request to join') : 'Request transfer'}
                           </button>
                         )}
                         
@@ -948,14 +975,14 @@ export default function GroupsClient({
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    {currentUserId && group.membersCount < group.capacity && group.status !== 'LOCKED' && !isOwnGroup && (
+                    {currentUserId && group.membersCount + (group.reservedPlaces || 0) < group.capacity && !group.isLocked && group.status !== 'LOCKED' && !isOwnGroup && (
                       <button
                         className="btn-secondary"
                         style={{ padding: '0.25rem 0.625rem', fontSize: '0.75rem' }}
                         onClick={(e) => handleJoinGroup(group.id, e, group.isOpen)}
-                        disabled={loading}
+                        disabled={loading || pendingGroupIds.includes(group.id)}
                       >
-                        {!isUserInGroup ? (group.isOpen ? 'Join' : 'Request') : 'Transfer'}
+                        {pendingGroupIds.includes(group.id) ? 'Request pending' : !isUserInGroup ? (group.isOpen ? 'Join' : 'Request') : 'Request transfer'}
                       </button>
                     )}
                     {isOwnGroup && currentUserId && (
