@@ -30,6 +30,7 @@ type PendingRequest = {
   reason: string;
 };
 
+const EMPTY_REQUEST_DETAILS: { id: string; groupId: string }[] = [];
 const EMPTY_PENDING_GROUP_IDS: string[] = [];
 
 export default function GroupsClient({ 
@@ -37,6 +38,7 @@ export default function GroupsClient({
   isUserInGroup: initialIsUserInGroup,
   userGroupId: initialUserGroupId,
   ownPendingGroupIds = EMPTY_PENDING_GROUP_IDS,
+  ownRequestDetails = EMPTY_REQUEST_DETAILS,
   currentUserId,
   isRep,
   offeringId,
@@ -46,6 +48,7 @@ export default function GroupsClient({
 }: { 
   groups: Group[],
   ownPendingGroupIds?: string[],
+  ownRequestDetails?: { id: string; groupId: string }[],
   isUserInGroup?: boolean,
   userGroupId?: string | null,
   currentUserId?: string,
@@ -57,14 +60,20 @@ export default function GroupsClient({
 }) {
   const router = useRouter();
   const [userGroupId, setUserGroupId] = useState(initialUserGroupId);
-  const isUserInGroup = !!userGroupId || !!initialIsUserInGroup;
+  const [isUserInGroup, setIsUserInGroup] = useState(!!initialUserGroupId || !!initialIsUserInGroup);
+  const [ownRequests, setOwnRequests] = useState(ownRequestDetails);
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
+  const exitConfirmationRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (cancelTarget || leaveTarget) exitConfirmationRef.current?.focus(); }, [cancelTarget, leaveTarget]);
+  useEffect(() => { setOwnRequests(ownRequestDetails); }, [ownRequestDetails]);
   const [pendingGroupIds, setPendingGroupIds] = useState(ownPendingGroupIds);
   const [joinTarget, setJoinTarget] = useState<Group | null>(null);
   const [joinReason, setJoinReason] = useState('');
   const [joinError, setJoinError] = useState('');
   const [joinNotice, setJoinNotice] = useState('');
   const joinBusy = useRef(false);
-  useEffect(() => { setUserGroupId(initialUserGroupId); }, [initialUserGroupId]);
+  useEffect(() => { setUserGroupId(initialUserGroupId); setIsUserInGroup(!!initialUserGroupId || !!initialIsUserInGroup); }, [initialUserGroupId, initialIsUserInGroup]);
   useEffect(() => { setPendingGroupIds(ownPendingGroupIds); }, [ownPendingGroupIds]);
   const [localGroups, setLocalGroups] = useState<Group[]>(groups);
   React.useEffect(() => {
@@ -231,9 +240,11 @@ export default function GroupsClient({
       if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Could not save your group choice. Try again.');
       if (requesting) {
         setPendingGroupIds(current => Array.from(new Set([...current, group.id])));
+        if (typeof result.data?.id === 'string') setOwnRequests(current => [...current.filter(item => item.groupId !== group.id), { id: result.data.id, groupId: group.id }]);
         setJoinNotice(`Your request for ${group.name} is pending approval.`);
       } else {
         setUserGroupId(group.id);
+        setIsUserInGroup(true);
         setJoinNotice(`You joined ${group.name}.`);
       }
       setJoinTarget(null);
@@ -322,22 +333,52 @@ export default function GroupsClient({
     }
   };
 
-  const handleLeaveGroup = async (groupId: string) => {
-    if (!confirm('Are you sure you want to leave this group?')) return;
+  const handleLeaveGroup = (groupId: string) => {
+    setJoinError('');
+    setJoinNotice('');
+    setCancelTarget(null);
+    setLeaveTarget(groupId);
+  };
+
+  const confirmLeaveGroup = async () => {
+    if (!leaveTarget || joinBusy.current) return;
+    joinBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: Math.max(0, g.membersCount - 1) } : g));
+    setJoinError('');
     try {
-      const res = await fetch(`/api/v1/groups/${groupId}/members/${currentUserId}`, {
-        method: 'DELETE'
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to leave group');
+      const response = await fetch(`/api/v1/groups/${leaveTarget}/members/${currentUserId}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || result.error || 'Could not leave this group. Try again.');
+      setUserGroupId(null);
+      setIsUserInGroup(false);
+      setLeaveTarget(null);
+      setPendingGroupIds([]);
+      setOwnRequests([]);
+      setJoinNotice('You left the group. Your course enrollment is still active.');
       router.refresh();
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setLoading(false);
-    }
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : 'Could not leave this group. Try again.');
+    } finally { joinBusy.current = false; setLoading(false); }
+  };
+
+  const cancelOwnRequest = async () => {
+    if (!cancelTarget || joinBusy.current) return;
+    joinBusy.current = true;
+    setLoading(true);
+    setJoinError('');
+    try {
+      const response = await fetch(`/api/v1/group-change-requests/${cancelTarget}`, { method: 'DELETE' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== 'CANCELLED') throw new Error(result.error || 'Could not cancel the request. Reload and try again.');
+      const cancelled = ownRequests.find(item => item.id === cancelTarget);
+      setOwnRequests(current => current.filter(item => item.id !== cancelTarget));
+      if (cancelled) setPendingGroupIds(current => current.filter(id => id !== cancelled.groupId));
+      setCancelTarget(null);
+      setJoinNotice('Request cancelled. Your current membership has not changed.');
+      router.refresh();
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : 'Could not cancel the request. Try again.');
+    } finally { joinBusy.current = false; setLoading(false); }
   };
 
   const handleRemoveMember = async (groupId: string, memberId: string) => {
@@ -511,7 +552,24 @@ export default function GroupsClient({
 
   return (
     <>
-      {pendingGroupIds.length > 0 && <p role="status" className="ledger-panel p-4">Pending group requests: {localGroups.filter(group => pendingGroupIds.includes(group.id)).map(group => group.name).join(', ') || 'Awaiting a decision'}. You can follow up with the group leader or representative.</p>}
+      {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" aria-label="Your pending requests">
+        <h2 className="text-lg font-semibold">Your pending group requests</h2>
+        <p className="text-sm text-text-secondary">Cancelling a request keeps your current group membership.</p>
+        <ul>{pendingGroupIds.map(groupId => <li key={groupId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span>{localGroups.find(group => group.id === groupId)?.name || 'Group request'} — awaiting a decision</span>
+          {ownRequests.find(item => item.groupId === groupId) && <button className="btn-secondary" disabled={loading} onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequests.find(item => item.groupId === groupId)!.id); }}>Cancel request</button>}
+        </li>)}</ul>
+      </section>}
+      {cancelTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm request cancellation">
+        <h2 className="text-lg font-semibold">Cancel this pending request?</h2>
+        <p>Your current membership stays the same. You can submit a new request later.</p>
+        <div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" disabled={loading} onClick={() => void cancelOwnRequest()}>{loading ? 'Cancelling…' : 'Confirm cancellation'}</button><button className="btn-secondary" disabled={loading} onClick={() => setCancelTarget(null)}>Keep request</button></div>
+      </section>}
+      {leaveTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm leaving group">
+        <h2 className="text-lg font-semibold">Leave {localGroups.find(group => group.id === leaveTarget)?.name || 'this group'}?</h2>
+        <p>You lose access to its member list and group submissions. Your course enrollment stays active. A leader with other members must transfer leadership first.</p>
+        <div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" disabled={loading} onClick={() => void confirmLeaveGroup()}>{loading ? 'Leaving…' : 'Confirm leave'}</button><button className="btn-secondary" disabled={loading} onClick={() => setLeaveTarget(null)}>Stay in group</button></div>
+      </section>}
       {joinNotice && <p role="status" className="ledger-panel p-4">{joinNotice}</p>}
       {joinError && <p role="alert" className="ledger-panel p-4">{joinError}</p>}
       {joinTarget && <form className="ledger-panel p-5" onSubmit={event => { event.preventDefault(); void submitGroupJoin(joinTarget, joinReason.trim()); }}>

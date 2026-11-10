@@ -5,6 +5,19 @@ import { db } from '@talora/database';
 vi.mock('@talora/database', () => ({ db: { $transaction: vi.fn() } }));
 
 describe('group membership transaction', () => {
+  it('records an explicit removal decision before closing other pending requests', async () => {
+    let approved = false;
+    const tx = {
+      group: { findUnique: vi.fn().mockResolvedValue({ id: 'group', offeringId: 'offering', leaderId: 'leader', status: 'FORMING', isLocked: false, offering: { minGroupSize: 3 } }), update: vi.fn() },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'group' }), count: vi.fn().mockResolvedValue(2), delete: vi.fn(), findMany: vi.fn().mockResolvedValue([{ studentId: 'leader' }]) },
+      groupChangeRequest: { updateMany: vi.fn(async () => { expect(approved).toBe(true); return { count: 1 }; }) },
+      auditLog: { create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async operation =>
+      (operation as unknown as (client: typeof tx) => Promise<unknown>)(tx) as never);
+    await expect(removeGroupMember('group', 'student', 'rep', { onRemoved: async () => { approved = true; } })).resolves.toMatchObject({ kind: 'removed' });
+    expect(tx.groupChangeRequest.updateMany).toHaveBeenCalled();
+  });
   it('rejects an unlocked archived group inside the membership transaction', async () => {
     const create = vi.fn();
     const tx = {

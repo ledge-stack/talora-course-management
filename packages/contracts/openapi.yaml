@@ -329,6 +329,28 @@ paths:
         '400': { description: Invalid request details or destination }
         '403': { description: Offering access or required membership unavailable }
         '409': { description: Group or enrollment changed; reload and retry }
+  /group-change-requests/{requestId}:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Cancel the current student's pending join or transfer request
+      description: Cancellation changes no membership. Repeating a saved cancellation succeeds. Approval and cancellation compare the pending state so a decided request cannot be overwritten.
+      responses:
+        '200':
+          description: Request cancelled, including a repeated cancellation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [CANCELLED] }
+        '401': { description: Active session required }
+        '404': { description: Request does not exist or belongs to another student }
+        '409': { description: Request has already been decided; reload groups }
   /groups/{groupId}/join:
     post:
       parameters:

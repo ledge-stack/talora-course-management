@@ -105,7 +105,7 @@ export default async function GroupsPage() {
 
   const ownRequests = offeringId && scope ? await db.groupChangeRequest.findMany({
     where: { studentId: scope.userId, status: 'PENDING', group: { offeringId } },
-    select: { groupId: true, targetGroupId: true },
+    select: { id: true, groupId: true, targetGroupId: true },
   }) : [];
   const ownPendingGroupIds = ownRequests.map(request => request.targetGroupId || request.groupId);
 
@@ -144,6 +144,7 @@ export default async function GroupsPage() {
       </div>
 
       <GroupsClient 
+        ownRequestDetails={ownRequests.map(request => ({ id: request.id, groupId: request.targetGroupId || request.groupId }))}
         ownPendingGroupIds={ownPendingGroupIds}
         groups={groups} 
         isUserInGroup={!canCreateGroup}

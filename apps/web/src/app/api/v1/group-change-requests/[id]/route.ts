@@ -3,6 +3,34 @@ import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/au
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import type { Prisma } from '@prisma/client';
+
+class RequestStateConflict extends Error {}
+async function finishRequest(tx: Prisma.TransactionClient, id: string, status: string) {
+  const result = await tx.groupChangeRequest.updateMany({ where: { id, status: 'PENDING' }, data: { status } });
+  if (result.count !== 1) throw new RequestStateConflict();
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const header = request.headers.get('x-user-scope');
+    if (!header) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const scope = await loadCurrentScope(header);
+    const { id } = await params;
+    const result = await db.groupChangeRequest.updateMany({
+      where: { id, studentId: scope.userId, status: 'PENDING' }, data: { status: 'CANCELLED' },
+    });
+    if (!result.count) {
+      const saved = await db.groupChangeRequest.findFirst({ where: { id, studentId: scope.userId }, select: { status: true } });
+      if (!saved) return NextResponse.json({ error: 'Request not found' }, { status: 404 });
+      if (saved.status !== 'CANCELLED') return NextResponse.json({ error: 'This request has already been decided. Reload your groups.' }, { status: 409 });
+    }
+    return NextResponse.json({ status: 'CANCELLED' });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'Could not cancel this request. Try again.' }, { status: 500 });
+  }
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -69,7 +97,7 @@ export async function PATCH(
 
       if (!existingMembership) {
         await addGroupMember(changeRequest.groupId, changeRequest.studentId, async tx => {
-          await tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } });
+          await finishRequest(tx, changeRequest.id, 'APPROVED');
           await tx.groupChangeRequest.updateMany({
             where: { studentId: changeRequest.studentId, status: 'PENDING', id: { not: changeRequest.id },
               group: { offeringId: changeRequest.group.offeringId } },
@@ -79,27 +107,25 @@ export async function PATCH(
       } else if (changeRequest.targetGroupId) {
         await transferGroupMember(changeRequest.groupId, changeRequest.targetGroupId,
           changeRequest.studentId, changeRequest.group.offeringId, scope.userId,
-          tx => tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }));
+          tx => finishRequest(tx, changeRequest.id, 'APPROVED'));
       } else {
         // Explicit removal requested by an existing group member.
         if (changeRequest.group.leaderId === changeRequest.studentId) {
           return NextResponse.json({ error: 'Transfer leadership before removing the leader' }, { status: 409 });
         }
         const removal = await removeGroupMember(changeRequest.groupId, changeRequest.studentId, scope.userId, {
-          onRemoved: tx => tx.groupChangeRequest.update({ where: { id: changeRequest.id }, data: { status: 'APPROVED' } }),
+          onRemoved: tx => finishRequest(tx, changeRequest.id, 'APPROVED'),
         });
         if (removal.kind !== 'removed') return NextResponse.json({ error: 'Student is no longer in this group' }, { status: 409 });
       }
     } else {
       // Reject
-      await db.groupChangeRequest.update({
-        where: { id: changeRequest.id },
-        data: { status: 'REJECTED' }
-      });
+      await finishRequest(db, changeRequest.id, 'REJECTED');
     }
 
     return NextResponse.json({ message: 'Request processed successfully' });
   } catch (error) {
+    if (error instanceof RequestStateConflict) return NextResponse.json({ error: 'This request changed while you were deciding it. Reload and try again.' }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error processing group change request:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });

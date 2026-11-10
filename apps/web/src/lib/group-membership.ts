@@ -121,6 +121,9 @@ export async function removeGroupMember(
           select: { studentId: true },
         });
 
+        // Record the explicit decision before bulk-closing other pending requests.
+        // Both still roll back together if the decision lost a cancellation race.
+        if (options.onRemoved) await options.onRemoved(tx);
         if (group.status === 'ARCHIVED') {
           // Archived groups stay archived while their preserved membership is administratively reconciled.
         } else if (remaining.length === 0) {
@@ -139,7 +142,6 @@ export async function removeGroupMember(
         await tx.auditLog.create({
           data: { userId: actorId, action: 'GROUP_MEMBER_REMOVED', details: JSON.stringify({ groupId, offeringId: group.offeringId, memberId: studentId, archived: remaining.length === 0 }) },
         });
-        if (options.onRemoved) await options.onRemoved(tx);
         return { kind: 'removed' as const, archived: remaining.length === 0, remainingCount: remaining.length };
       }, { isolationLevel: 'Serializable' });
     } catch (error) {
@@ -219,6 +221,7 @@ export async function transferGroupMember(sourceId: string, targetId: string, st
         const moved = await tx.groupMembership.update({
           where: { studentId_offeringId: { studentId, offeringId } }, data: { groupId: targetId },
         });
+        if (onMoved) await onMoved(tx);
         if (source._count.memberships === 1) {
           await tx.group.update({ where: { id: sourceId }, data: { status: 'ARCHIVED', isOpen: false, isLocked: true } });
           await tx.groupChangeRequest.updateMany({ where: { groupId: sourceId, status: 'PENDING' }, data: { status: 'GROUP_ARCHIVED' } });
@@ -237,7 +240,6 @@ export async function transferGroupMember(sourceId: string, targetId: string, st
         await tx.auditLog.create({
           data: { userId: actorId, action: 'GROUP_MEMBERSHIP_TRANSFERRED', details: JSON.stringify({ studentId, sourceGroupId: sourceId, targetGroupId: targetId, offeringId }) },
         });
-        if (onMoved) await onMoved(tx);
         return moved;
       }, { isolationLevel: 'Serializable' });
     } catch (error) {
