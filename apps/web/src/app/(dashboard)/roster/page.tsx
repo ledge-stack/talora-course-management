@@ -140,7 +140,7 @@ export default async function RosterPage() {
             override={offering.enrollmentRequiresApproval}
             institutionDefault={institutionEnrollmentRequiresApproval}
           />
-          <EnrollmentRequestsPanel offeringId={offering.id} />
+          <EnrollmentRequestsPanel offeringId={offering.id} offeringLabel={offeringName} />
         </>
       )}
 
