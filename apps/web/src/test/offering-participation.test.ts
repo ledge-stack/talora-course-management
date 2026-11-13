@@ -50,20 +50,20 @@ describe('participation discovery', () => {
     expect(db.courseOffering.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { term: { institutionId: 'institution-1' } },
       select: expect.objectContaining({
-        enrollments: { where: { studentId: 'student-1' }, select: { id: true, status: true, decisionReason: true } },
+        enrollments: { where: { studentId: 'student-1' }, select: { id: true, status: true, decisionReason: true, requiresReapplicationApproval: true } },
       }),
     }));
     expect(await response.json()).toEqual({ data: [
       {
         id: 'offering-1', unit: { code: 'SYN101', title: 'Synthetic Systems', lecturerName: null },
         class: { name: 'Synthetic Class' }, term: { name: 'Term 1' },
-        requiresEnrollmentApproval: true,
+        requiresEnrollmentApproval: true, reapplicationRequiresApproval: true,
         enrollment: { id: 'enrollment-1', status: 'DENIED', decisionReason: 'Review your class assignment.' },
       },
       {
         id: 'offering-2', unit: { code: 'SYN102', title: 'Synthetic Analysis', lecturerName: null },
         class: { name: 'Synthetic Class' }, term: { name: 'Term 1' },
-        requiresEnrollmentApproval: false, enrollment: null,
+        requiresEnrollmentApproval: false, reapplicationRequiresApproval: false, enrollment: null,
       },
     ] });
   });

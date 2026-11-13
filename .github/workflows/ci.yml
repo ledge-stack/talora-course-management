@@ -221,6 +221,9 @@ jobs:
       - name: Smoke-test the login database schema
         run: node scripts/check-login-db-ready.cjs
 
+      - name: Verify reapplication approval backfill
+        run: node scripts/test-reapplication-migration.cjs
+
   # Test upgrading an existing installation as well as creating a fresh one.
   # This database is disposable and contains synthetic data only.
   validate-existing-db-upgrade:

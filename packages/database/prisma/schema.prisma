@@ -471,6 +471,7 @@ model Enrollment {
   studentId  String
   offeringId String
   status     EnrollmentStatus @default(ACTIVE)
+  requiresReapplicationApproval Boolean @default(false)
   requestedAt DateTime @default(now())
   decidedAt DateTime?
   decidedById String?

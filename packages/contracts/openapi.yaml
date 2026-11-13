@@ -122,6 +122,7 @@ paths:
         '200': { description: Active, pending, and prior request status for the current user }
     post:
       summary: Enroll in or request enrollment in an offering within the user's institution
+      description: Reapplication after denial or removal requires approval, including after withdrawal of a pending reapplication. Authorized approval clears this requirement.
       requestBody:
         required: true
         content:
@@ -235,7 +236,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, unit, class, term, requiresEnrollmentApproval, enrollment]
+                      required: [id, unit, class, term, requiresEnrollmentApproval, reapplicationRequiresApproval, enrollment]
                       properties:
                         id: { type: string }
                         unit:
@@ -255,7 +256,8 @@ paths:
                           required: [name]
                           properties:
                             name: { type: string }
-                        requiresEnrollmentApproval: { type: boolean, description: Effective institution default plus offering override. }
+                        requiresEnrollmentApproval: { type: boolean, description: Effective institution and offering rule or this student's reapplication review requirement. }
+                        reapplicationRequiresApproval: { type: boolean, description: This student's prior denial or removal requires approval on reapplication. }
                         enrollment:
                           type: object
                           nullable: true

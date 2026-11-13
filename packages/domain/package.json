@@ -6,7 +6,8 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./academic-planning": "./src/rules/academicPlanning.ts"
+    "./academic-planning": "./src/rules/academicPlanning.ts",
+    "./enrollment-review": "./src/rules/enrollmentReview.ts"
   },
   "scripts": {
     "build": "tsc -b",

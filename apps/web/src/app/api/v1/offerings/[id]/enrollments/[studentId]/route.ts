@@ -29,7 +29,7 @@ export async function PATCH(
     const updated = await db.$transaction(async tx => {
       const result = await tx.enrollment.updateMany({
         where: { studentId, offeringId, status: 'PENDING' },
-        data: { status: nextStatus, decidedAt: new Date(), decidedById: scope.userId, decisionReason: reason },
+        data: { status: nextStatus, requiresReapplicationApproval: action === 'DENY', decidedAt: new Date(), decidedById: scope.userId, decisionReason: reason },
       });
       if (result.count !== 1) return false;
       const enrollment = await tx.enrollment.findUnique({
@@ -92,7 +92,7 @@ export async function DELETE(
         allowArchived: true,
         onRemoved: async tx => {
           await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-          const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
+          const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
           if (changed.count !== 1) throw new EnrollmentStateConflictError();
           await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
           await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
@@ -102,7 +102,7 @@ export async function DELETE(
     } else {
       await db.$transaction(async tx => {
         await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-        const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
+        const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
         if (changed.count !== 1) throw new EnrollmentStateConflictError();
         await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
         await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
