@@ -2,6 +2,7 @@ import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
+import { requiresReapplicationReview } from '@talora/domain/enrollment-review';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import { getAcademicActor, isInstitutionAdmin } from '@/lib/academic-planning';
 import { NextRequest } from 'next/server';
@@ -112,7 +113,7 @@ export async function GET(request: Request) {
           term: { select: { name: true } },
           enrollments: {
             where: { studentId: user.id },
-            select: { id: true, status: true, decisionReason: true },
+            select: { id: true, status: true, decisionReason: true, requiresReapplicationApproval: true },
           },
         },
         orderBy: [{ unit: { code: 'asc' } }, { term: { startDate: 'desc' } }],
@@ -124,7 +125,8 @@ export async function GET(request: Request) {
           unit: offering.unit,
           class: offering.class,
           term: offering.term,
-          requiresEnrollmentApproval: enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval),
+          requiresEnrollmentApproval: enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval) || requiresReapplicationReview(ownEnrollment),
+          reapplicationRequiresApproval: requiresReapplicationReview(ownEnrollment),
           enrollment: ownEnrollment ? {
             id: ownEnrollment.id,
             status: ownEnrollment.status,

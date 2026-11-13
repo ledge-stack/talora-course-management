@@ -9,6 +9,7 @@ type Offering = {
   class: { name: string };
   term: { name: string };
   requiresEnrollmentApproval: boolean;
+  reapplicationRequiresApproval: boolean;
   enrollment: { id: string; status: EnrollmentStatus; decisionReason: string | null } | null;
 };
 
@@ -210,7 +211,7 @@ export default function EnrollPage() {
                     <p className="text-sm" role={pending ? 'status' : undefined}>
                       {active ? 'Enrolled' : pending ? 'Awaiting representative or administrator approval' : enrollment.status === 'DENIED' ? `Request denied${enrollment.decisionReason ? `: ${enrollment.decisionReason}` : ''}` : enrollment.status === 'WITHDRAWN' ? 'Withdrawn' : 'Removed by a representative or administrator'}
                     </p>
-                    {!active && !pending && <p className="text-sm text-text-secondary">Current rule: {offering.requiresEnrollmentApproval ? 'approval required' : 'automatic acceptance'}.</p>}
+                    {!active && !pending && <p className="text-sm text-text-secondary">{offering.reapplicationRequiresApproval ? 'Approval is required after a previous denial or removal, even when this offering normally accepts students automatically.' : `Current rule: ${offering.requiresEnrollmentApproval ? 'approval required' : 'automatic acceptance'}.`}</p>}
                   </div>
                   {(active || pending) ? (confirmWithdrawId === offering.id ? (
                     <div role="group" aria-label={`Confirm withdrawal from ${offering.unit.code}`} className="flex flex-wrap gap-2">
@@ -221,7 +222,7 @@ export default function EnrollPage() {
                   ) : <div className="flex flex-wrap gap-2">
                     {active && <button className="btn-secondary" onClick={() => router.push('/')}>Go to my courses</button>}
                     <button className="btn-secondary" onClick={() => setConfirmWithdrawId(offering.id)}>Withdraw</button>
-                  </div>) : <button className="btn-secondary" onClick={() => void handleEnroll(offering.id)} disabled={enrollingId !== null}>{enrollingId === offering.id ? 'Saving…' : 'Try enrollment again'}</button>}
+                  </div>) : <button className="btn-secondary" onClick={() => void handleEnroll(offering.id)} disabled={enrollingId !== null}>{enrollingId === offering.id ? 'Saving…' : offering.requiresEnrollmentApproval ? 'Request enrollment again' : 'Try enrollment again'}</button>}
                 </li>;
               })}
             </ul>

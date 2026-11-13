@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/me/enrollments/route';
+import { DELETE as withdraw } from '../app/api/v1/me/enrollments/[offeringId]/route';
+import { PATCH as decide, DELETE as remove } from '../app/api/v1/offerings/[id]/enrollments/[studentId]/route';
 import { db } from '@talora/database';
 import { loadCurrentScope } from '../lib/authorization';
 import { NextRequest } from 'next/server';
 
 vi.mock('../lib/authorization', () => ({
   loadCurrentScope: vi.fn(),
+  canManageOffering: vi.fn(async () => true),
   UnauthorizedError: class UnauthorizedError extends Error {},
 }));
 
@@ -14,14 +17,18 @@ vi.mock('@talora/database', () => ({
     courseOffering: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     institution: { findUnique: vi.fn() },
+    enrollment: { findUnique: vi.fn() },
+    groupMembership: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
 
 const scope = { userId: 'student-1', roles: [{ role: 'STUDENT' }] } as never;
 const tx = {
-  enrollment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  enrollment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   enrollmentEvent: { create: vi.fn() },
+  groupChangeRequest: { updateMany: vi.fn() },
+  auditLog: { create: vi.fn() }, notification: { create: vi.fn() },
 };
 
 function request() {
@@ -49,6 +56,50 @@ beforeEach(() => {
 });
 
 describe('student enrollment endpoint', () => {
+  it('persists the review requirement when a representative denies an application', async () => {
+    tx.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    tx.enrollment.findUnique.mockResolvedValue({ id: 'enrollment-1' });
+    const response = await decide(new Request('http://localhost', { method: 'PATCH', headers: { 'x-user-scope': 'trusted', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'DENY', reason: 'Review needed' }) }), { params: Promise.resolve({ id: 'offering-1', studentId: 'student-2' }) });
+    expect(response.status).toBe(200);
+    expect(tx.enrollment.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'DENIED', requiresReapplicationApproval: true }) }));
+  });
+
+  it('persists the review requirement when a representative removes an enrollment', async () => {
+    vi.mocked(db.enrollment.findUnique).mockResolvedValue({ id: 'enrollment-1', status: 'ACTIVE' } as never);
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValue(null);
+    tx.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    const response = await remove(new Request('http://localhost', { method: 'DELETE', headers: { 'x-user-scope': 'trusted', 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'Incorrect offering' }) }), { params: Promise.resolve({ id: 'offering-1', studentId: 'student-2' }) });
+    expect(response.status).toBe(200);
+    expect(tx.enrollment.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REMOVED', requiresReapplicationApproval: true }) }));
+  });
+  it.each(['DENIED', 'REMOVED'])('requires review after %s despite an automatic offering override', async status => {
+    vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering-1', enrollmentRequiresApproval: false, term: { institutionId: 'institution-1' } } as never);
+    tx.enrollment.findUnique.mockResolvedValue({ id: 'enrollment-1', status, requiresReapplicationApproval: false });
+    tx.enrollment.update.mockResolvedValue({ id: 'enrollment-1', status: 'PENDING' });
+    const response = await POST(request());
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ requiresApproval: true, data: { status: 'PENDING' } });
+    expect(tx.enrollment.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ requiresReapplicationApproval: true }) }));
+  });
+
+  it('retains review through withdrawal and clears it only after authorized approval', async () => {
+    const state = { id: 'enrollment-1', status: 'DENIED', requiresReapplicationApproval: true };
+    tx.enrollment.findUnique.mockImplementation(async () => ({ ...state }));
+    vi.mocked(db.enrollment.findUnique).mockImplementation((async () => ({ ...state })) as never);
+    tx.enrollment.update.mockImplementation(async ({ data }) => { Object.assign(state, data); return { ...state }; });
+    tx.enrollment.updateMany.mockImplementation(async ({ data }) => { Object.assign(state, data); return { count: 1 }; });
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValue(null);
+    const leave = () => withdraw(new NextRequest('http://localhost/api/v1/me/enrollments/offering-1', { method: 'DELETE', headers: { 'x-user-scope': 'trusted' } }), { params: Promise.resolve({ offeringId: 'offering-1' }) });
+    expect((await POST(request())).status).toBe(202);
+    expect((await leave()).status).toBe(200);
+    expect(state.requiresReapplicationApproval).toBe(true);
+    expect((await POST(request())).status).toBe(202);
+    const approved = await decide(new Request('http://localhost', { method: 'PATCH', headers: { 'x-user-scope': 'trusted', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'APPROVE' }) }), { params: Promise.resolve({ id: 'offering-1', studentId: 'student-1' }) });
+    expect(approved.status).toBe(200);
+    expect(state.requiresReapplicationApproval).toBe(false);
+    expect((await leave()).status).toBe(200);
+    expect((await POST(request())).status).toBe(201);
+  });
   it('activates enrollment when institution policy is automatic', async () => {
     const response = await POST(request());
     expect(response.status).toBe(201);
