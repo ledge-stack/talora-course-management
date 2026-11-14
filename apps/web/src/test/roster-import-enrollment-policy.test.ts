@@ -58,6 +58,18 @@ describe('roster import enrollment policy', () => {
     expect(body.data.enrolled).toBe(1);
     expect(db.enrollment.create).toHaveBeenCalled();
   });
+  it('does not return or log internal exception details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(db.user.findFirst).mockRejectedValue(new Error('synthetic-private-account-detail'));
+    try {
+      const response = await POST(request(false));
+      const body = await response.json();
+      expect(body.data.errors).toBe(1);
+      expect(body.data.details[0].error).toBe('Could not process this row. Check the supplied details before trying again.');
+      expect(JSON.stringify(body)).not.toContain('synthetic-private-account-detail');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('synthetic-private-account-detail');
+    } finally { log.mockRestore(); }
+  });
   it('respects an offering override requiring approval', async () => {
     vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: true, maxGroupSize: 5 } as never);
     vi.mocked(db.enrollment.findUnique).mockResolvedValue(null);
