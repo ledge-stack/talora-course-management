@@ -7,7 +7,7 @@ function transaction() {
   return {
     courseOffering: { findUnique: vi.fn().mockResolvedValue({ classId: 'class', enrollmentRequiresApproval: null, term: { institutionId: 'institution' } }) },
     institution: { findUnique: vi.fn().mockResolvedValue({ enrollmentRequiresApproval: false }) },
-    user: { findFirst: vi.fn().mockResolvedValue({ id: 'student' }), create: vi.fn().mockResolvedValue({ id: 'new-student' }) },
+    user: { findFirst: vi.fn().mockResolvedValue({ id: 'student', registrationNumber: '24/U/123' }), create: vi.fn().mockResolvedValue({ id: 'new-student' }) },
     enrollment: { findUnique: vi.fn().mockResolvedValue({ id: 'enrollment', status: 'ACTIVE' }), create: vi.fn().mockResolvedValue({ id: 'new-enrollment' }) },
     enrollmentEvent: { create: vi.fn() }, userRole: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
   };
@@ -22,6 +22,14 @@ describe('atomic roster import enrollment', () => {
     expect(tx.enrollment.create).toHaveBeenCalledWith(expect.objectContaining({ data: { studentId: 'new-student', offeringId: 'offering', status: 'ACTIVE' } }));
     expect(tx.enrollmentEvent.create).toHaveBeenCalledWith({ data: { enrollmentId: 'new-enrollment', actorId: 'rep', status: 'ACTIVE', action: 'ENROLLMENT_IMPORTED' } });
     expect(tx.userRole.create).toHaveBeenCalledOnce();
+  });
+  it('rechecks identifier ownership before writing and returns a generic conflict', async () => {
+    const tx = transaction();
+    tx.user.findFirst.mockResolvedValueOnce({ id: 'student', registrationNumber: '24/U/123' }).mockResolvedValueOnce({ id: 'other', registrationNumber: '24/U/123' });
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+    await expect(commitImportEnrollment(input)).rejects.toThrow('The student and registration numbers need administrator review.');
+    expect(tx.enrollment.create).not.toHaveBeenCalled(); expect(tx.userRole.create).not.toHaveBeenCalled();
+    expect(tx.user.findFirst).toHaveBeenLastCalledWith({ where: { registrationNumber: '24/U/123', institutionId: 'institution' }, select: { id: true } });
   });
   it('does not write when approval became required after preview', async () => {
     const tx = transaction(); tx.enrollment.findUnique.mockResolvedValue(null as never); tx.institution.findUnique.mockResolvedValue({ enrollmentRequiresApproval: true });
