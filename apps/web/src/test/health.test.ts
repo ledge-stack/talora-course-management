@@ -12,10 +12,18 @@ describe('API readiness', () => {
     expect((await response.json()).status).toBe('degraded');
   });
 
-  it('reports healthy only after checking the login database schema', async () => {
+  it('reports healthy only after checking login and enrollment schema', async () => {
     vi.mocked(db.$queryRawUnsafe).mockResolvedValueOnce([]);
     const response = await GET();
     expect(response.status).toBe(200);
     expect(db.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining('"RateLimitBucket"'));
+    expect(db.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining('"requiresReapplicationApproval"'));
+  });
+
+  it('reports degraded when the enrollment policy column is unavailable', async () => {
+    vi.mocked(db.$queryRawUnsafe).mockRejectedValueOnce(new Error('requiresReapplicationApproval is missing'));
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ status: 'degraded' });
   });
 });
