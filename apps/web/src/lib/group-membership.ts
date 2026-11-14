@@ -217,7 +217,7 @@ export async function transferGroupMember(sourceId: string, targetId: string, st
         ]);
         if (!source || !target || source.offeringId !== offeringId || target.offeringId !== offeringId ||
           !membership || membership.groupId !== sourceId) throw new Error('Invalid transfer');
-        if (!enrollment || source.status === 'ARCHIVED' || target.status === 'ARCHIVED')
+        if (!enrollment || source.status === 'ARCHIVED' || source.isLocked || target.status === 'ARCHIVED')
           throw new GroupTransferStateConflict('Enrollment or group state changed');
         if (target.isLocked || target._count.memberships + target._count.placeholders >= source.offering.maxGroupSize)
           throw new Error('Target group is unavailable or full');

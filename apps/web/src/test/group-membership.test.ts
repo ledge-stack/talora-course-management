@@ -89,14 +89,15 @@ describe('group membership transaction', () => {
   });
 
   it.each([
-    { sourceStatus: 'FORMING', targetStatus: 'FORMING', active: false },
-    { sourceStatus: 'ARCHIVED', targetStatus: 'FORMING', active: true },
-    { sourceStatus: 'FORMING', targetStatus: 'ARCHIVED', active: true },
-  ])('rejects transfers without an active enrollment or with an archived group', async ({ sourceStatus, targetStatus, active }) => {
+    { sourceStatus: 'FORMING', sourceLocked: false, targetStatus: 'FORMING', active: false },
+    { sourceStatus: 'ARCHIVED', sourceLocked: false, targetStatus: 'FORMING', active: true },
+    { sourceStatus: 'FORMING', sourceLocked: true, targetStatus: 'FORMING', active: true },
+    { sourceStatus: 'FORMING', sourceLocked: false, targetStatus: 'ARCHIVED', active: true },
+  ])('rejects transfers without an active enrollment or with an unavailable group', async ({ sourceStatus, sourceLocked, targetStatus, active }) => {
     const move = vi.fn();
     const tx = {
       group: { findUnique: vi.fn(async ({ where }: any) => where.id === 'source'
-        ? { id: 'source', offeringId: 'offering', status: sourceStatus, leaderId: 'leader', offering: { maxGroupSize: 5 }, _count: { memberships: 2 } }
+        ? { id: 'source', offeringId: 'offering', status: sourceStatus, isLocked: sourceLocked, leaderId: 'leader', offering: { maxGroupSize: 5 }, _count: { memberships: 2 } }
         : { id: 'target', offeringId: 'offering', status: targetStatus, isLocked: false, _count: { memberships: 1, placeholders: 0 } }) },
       groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'source' }), update: move },
       enrollment: { findUnique: vi.fn().mockResolvedValue(active ? { id: 'enrollment' } : null) },
