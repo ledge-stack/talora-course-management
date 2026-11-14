@@ -254,8 +254,7 @@ export async function POST(request: Request) {
               simulatedGroups.set(name, simulated);
               simulatedAssignments.set(user!.id, simulated.id);
             } else {
-              const created = await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true });
-              if (name !== created.name) await db.group.update({ where: { id: created.id }, data: { name } });
+              await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true, displayName: name });
             }
             isGroupUpdated = true;
           } else {

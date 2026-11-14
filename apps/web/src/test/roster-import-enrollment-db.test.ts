@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '@talora/database';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '../lib/roster-import-enrollment';
+import { createGroupWithNextNumber } from '../lib/group-membership';
 
 const enabled = process.env.TALORA_IMPORT_DB_TEST === '1';
 if (enabled) {
@@ -57,5 +58,17 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     expect(await db.enrollment.count({ where: { offeringId, studentId: user.id } })).toBe(1);
     expect(await db.userRole.count({ where: { userId: user.id, classId, role: 'STUDENT' } })).toBe(1);
     expect(await db.enrollmentEvent.count({ where: { enrollment: { offeringId, studentId: user.id }, action: 'ENROLLMENT_IMPORTED' } })).toBe(1);
+  }, 30000);
+  it('rolls back a named group and its sequence if first-member creation fails', async () => {
+    const leader = await db.user.create({ data: { institutionId, email: `leader-${id}@example.test`, fullName: 'Synthetic Leader', studentNumber: `leader-${id}`, passwordHash: 'synthetic-hash' } });
+    await db.enrollment.create({ data: { offeringId, studentId: leader.id, status: 'ACTIVE' } });
+    const group = await createGroupWithNextNumber(offeringId, leader.id, { addLeaderAsMember: true, displayName: 'Synthetic group' });
+    expect(group.name).toBe('Synthetic group');
+    expect(await db.groupMembership.count({ where: { groupId: group.id, studentId: leader.id } })).toBe(1);
+    const before = await db.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { nextGroupSequence: true } });
+    await expect(createGroupWithNextNumber(offeringId, leader.id, { addLeaderAsMember: true, displayName: 'Duplicate' })).rejects.toThrow();
+    const after = await db.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { nextGroupSequence: true } });
+    expect(after.nextGroupSequence).toBe(before.nextGroupSequence);
+    expect(await db.group.count({ where: { offeringId, name: 'Duplicate' } })).toBe(0);
   }, 30000);
 });
