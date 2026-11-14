@@ -2,7 +2,7 @@ import { canManageOffering } from '@/lib/authorization';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { createGroupWithNextNumber } from '@/lib/group-membership';
+import { addGroupMember, createGroupWithNextNumber, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
@@ -11,6 +11,10 @@ import { hashPassword } from '@talora/auth';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const dynamic = 'force-dynamic';
+
+class ImportGroupRuleError extends Error {}
+
+type SimulatedGroup = { id: string; name: string; status: string; isLocked: boolean; leaderId: string; members: number; placeholders: number };
 
 function generateTempPassword() {
   return crypto.randomBytes(8).toString('hex');
@@ -158,7 +162,9 @@ export async function POST(request: Request) {
       details: [] as any[]
     };
 
-    // Use a transaction for safety? We'll do sequential awaits for easier error handling per-row
+    // Track simulated changes across rows so the preview cannot promise the same place twice.
+    const simulatedGroups = new Map<string, SimulatedGroup>();
+    const simulatedAssignments = new Map<string, string>();
     for (const data of extractedData) {
       if (!data.studentNumber || !data.fullName) {
         results.errors++;
@@ -259,56 +265,64 @@ export async function POST(request: Request) {
         }
 
         // 5. Handle Group Assignment
-        if (data.groupName) {
-          let group = await db.group.findFirst({
-            where: { offeringId: offering.id, name: data.groupName }
+        const name = typeof data.groupName === 'string' ? data.groupName.trim() : '';
+        if (name) {
+          const savedMembership = await db.groupMembership.findUnique({
+            where: { studentId_offeringId: { studentId: user!.id, offeringId: offering.id } },
           });
-
-          // Create group if it doesn't exist
-          if (!group) {
-            if (!dryRun) {
-              group = await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true });
-              if (data.groupName && data.groupName.trim() !== group.name) {
-                group = await db.group.update({ where: { id: group.id }, data: { name: data.groupName.trim() } });
-              }
-            } else {
-              group = { id: `temp-group-${data.groupName}` } as any;
-            }
+          const currentGroupId = dryRun ? simulatedAssignments.get(user!.id) ?? savedMembership?.groupId : savedMembership?.groupId;
+          let simulated = dryRun ? simulatedGroups.get(name) : undefined;
+          const group = simulated ? null : await db.group.findFirst({
+            where: { offeringId: offering.id, name },
+            include: { _count: { select: { memberships: true, placeholders: true } } },
+          });
+          if (dryRun && !simulated && group) {
+            simulated = { id: group.id, name, status: group.status, isLocked: group.isLocked, leaderId: group.leaderId, members: group._count.memberships, placeholders: group._count.placeholders };
+            simulatedGroups.set(name, simulated);
           }
-
-          // Assign membership
-          const membershipExists = await db.groupMembership.findUnique({
-            where: { studentId_offeringId: { studentId: user!.id, offeringId: offering.id } }
-          });
-
-          if (!membershipExists) {
-             // Basic capacity check
-             const memberCount = await db.groupMembership.count({ where: { groupId: group!.id } });
-             if (memberCount < offering.maxGroupSize || dryRun) {
-               if (!dryRun) {
-                 await db.groupMembership.create({
-                   data: { studentId: user!.id, groupId: group!.id, offeringId: offering.id }
-                 });
-               }
-               isGroupUpdated = true;
-             } else {
-               results.details.push({ row: data, warning: `Group '${data.groupName}' is full. Enrolled as ungrouped.` });
-             }
-          } else if (membershipExists.groupId !== group!.id) {
-             // User is in a different group, update their group
-             const memberCount = await db.groupMembership.count({ where: { groupId: group!.id } });
-             if (memberCount < offering.maxGroupSize || dryRun) {
-               if (!dryRun) {
-                 await db.groupMembership.update({
-                   where: { studentId_offeringId: { studentId: user!.id, offeringId: offering.id } },
-                   data: { groupId: group!.id }
-                 });
-               }
-               isGroupUpdated = true;
-               results.details.push({ row: data, warning: `Moved from previous group to '${data.groupName}'.` });
-             } else {
-               results.details.push({ row: data, warning: `Group '${data.groupName}' is full. Kept in previous group.` });
-             }
+          if (!group && !simulated) {
+            if (currentGroupId) throw new ImportGroupRuleError('Create the target group before moving an existing member.');
+            if (offering.maxGroupSize < 1) throw new ImportGroupRuleError('The target group has no available places.');
+            if (dryRun) {
+              simulated = { id: `temp-group-${name}`, name, status: 'FORMING', isLocked: false, leaderId: user!.id, members: 1, placeholders: 0 };
+              simulatedGroups.set(name, simulated);
+              simulatedAssignments.set(user!.id, simulated.id);
+            } else {
+              const created = await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true });
+              if (name !== created.name) await db.group.update({ where: { id: created.id }, data: { name } });
+            }
+            isGroupUpdated = true;
+          } else {
+            const targetId = simulated?.id ?? group!.id;
+            if ((simulated?.status ?? group!.status) === 'ARCHIVED' || (simulated?.isLocked ?? group!.isLocked)) throw new ImportGroupRuleError('The target group is unavailable.');
+            if (currentGroupId !== targetId) {
+              if (dryRun) {
+                if (!simulated || simulated.status === 'ARCHIVED' || simulated.isLocked) throw new ImportGroupRuleError('The target group is unavailable.');
+                if (simulated.members + simulated.placeholders >= offering.maxGroupSize) throw new ImportGroupRuleError('The target group is full.');
+                if (currentGroupId) {
+                  let source = Array.from(simulatedGroups.values()).find(item => item.id === currentGroupId);
+                  if (!source) {
+                    const stored = await db.group.findUnique({ where: { id: currentGroupId }, include: { _count: { select: { memberships: true, placeholders: true } } } });
+                    if (!stored || stored.offeringId !== offering.id) throw new ImportGroupRuleError('The current group is unavailable.');
+                    source = { id: stored.id, name: stored.name, status: stored.status, isLocked: stored.isLocked, leaderId: stored.leaderId, members: stored._count.memberships, placeholders: stored._count.placeholders };
+                    simulatedGroups.set(stored.name, source);
+                  }
+                  if (source.status === 'ARCHIVED') throw new ImportGroupRuleError('The current group is unavailable.');
+                  if (source.leaderId === user!.id && source.members > 1) throw new ImportGroupRuleError('Transfer leadership before moving this student.');
+                  source.members--;
+                  if (source.members === 0) source.status = 'ARCHIVED';
+                }
+                if (simulated.members === 0) simulated.leaderId = user!.id;
+                simulated.members++;
+                simulatedAssignments.set(user!.id, targetId);
+              } else if (currentGroupId) {
+                await transferGroupMember(currentGroupId, targetId, user!.id, offering.id, scope.userId);
+              } else {
+                await addGroupMember(targetId, user!.id);
+              }
+              isGroupUpdated = true;
+              if (currentGroupId) results.details.push({ row: data, warning: `Moved from previous group to '${name}'.` });
+            }
           }
         }
 
@@ -323,8 +337,9 @@ export async function POST(request: Request) {
       } catch (err: unknown) {
         if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         console.error('Error importing row');
+        if (!dryRun && isNewEnrollment) results.enrolled++;
         results.errors++;
-        results.details.push({ row: data, error: 'Could not process this row. Check the supplied details before trying again.' });
+        results.details.push({ row: data, error: err instanceof ImportGroupRuleError ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
       }
     }
 
