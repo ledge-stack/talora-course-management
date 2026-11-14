@@ -320,11 +320,11 @@ export async function POST(request: Request) {
           results.unchanged++;
         }
 
-      } catch (err: any) {
-    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        console.error('Error importing row:', err);
+      } catch (err: unknown) {
+        if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        console.error('Error importing row');
         results.errors++;
-        results.details.push({ row: data, error: err.message });
+        results.details.push({ row: data, error: 'Could not process this row. Check the supplied details before trying again.' });
       }
     }
 
@@ -332,7 +332,7 @@ export async function POST(request: Request) {
 
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error executing import:', error);
+    console.error('Error executing import');
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
