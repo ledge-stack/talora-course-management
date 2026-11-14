@@ -296,6 +296,19 @@ paths:
       responses:
         '200': { description: Institution-scoped offering options }
         '403': { description: Assigned class representative or institution administrator required }
+  /offerings/{offeringId}/work-queue:
+    parameters:
+      - name: offeringId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Read scoped representative work counts
+      description: Assigned representatives and institution administrators receive counts only. Each category independently reports ready with a count or unavailable with a null count.
+      responses:
+        '200': { description: Enrollment, group request, and unresolved issue counts with individual availability }
+        '401': { description: Active session required }
+        '404': { description: Offering unavailable to caller }
   /offerings/{offeringId}/groups:
     parameters:
       - name: offeringId
