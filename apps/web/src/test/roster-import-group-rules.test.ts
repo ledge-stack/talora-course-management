@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
+import { commitImportEnrollment } from '../lib/roster-import-enrollment';
 import { addGroupMember, createGroupWithNextNumber, transferGroupMember } from '../lib/group-membership';
+vi.mock('../lib/roster-import-enrollment', () => ({ commitImportEnrollment: vi.fn(), ImportEnrollmentConflict: class extends Error {} }));
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
 vi.mock('../lib/group-membership', () => ({ createGroupWithNextNumber: vi.fn(), addGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {
@@ -18,6 +20,7 @@ function request(dryRun: boolean, rows = 'Sample,24/U/123,Group A\n') {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: false });
   vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: null, maxGroupSize: 2, minGroupSize: 1 } as never);
   vi.mocked(db.institution.findUnique).mockResolvedValue({ enrollmentRequiresApproval: false } as never);
   vi.mocked(db.user.findFirst).mockResolvedValue({ id: 'student' } as never);
@@ -50,6 +53,7 @@ describe('roster import group rules', () => {
   });
   it('reports an enrollment already written when a later group join fails', async () => {
     vi.mocked(db.enrollment.findUnique).mockResolvedValue(null);
+    vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: true });
     vi.mocked(addGroupMember).mockRejectedValue(new Error('capacity changed'));
     const body = await (await POST(request(false))).json();
     expect(body.data.enrolled).toBe(1);

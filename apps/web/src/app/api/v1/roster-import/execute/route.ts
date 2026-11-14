@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { addGroupMember, createGroupWithNextNumber, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
+import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -195,7 +196,7 @@ export async function POST(request: Request) {
 
       try {
         // 2. Find or Create User
-        let user = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId } });
+        let user: { id: string } | null = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId }, select: { id: true } });
         const enrollmentExists = user ? await db.enrollment.findUnique({
           where: { studentId_offeringId: { studentId: user.id, offeringId: offering.id } },
         }) : null;
@@ -209,59 +210,24 @@ export async function POST(request: Request) {
           results.details.push({ row: data, error: 'This offering requires enrollment approval. Review this student before assigning a group.' });
           continue;
         }
-        if (!user) {
-          if (!email) {
-            // Partial Data - we can't create an account without an email right now.
-            // In a full implementation, we'd create a "PreEnrollment" record here.
-            // For now, we must skip them.
-            results.skipped++;
-            results.details.push({ row: data, warning: 'No email provided. Account cannot be created.' });
-            continue;
-          }
-
-          if (!dryRun) {
-            user = await db.user.create({
-              data: {
-                institutionId: offering.term.institutionId,
-                fullName: data.fullName,
-                studentNumber,
-                email: email,
-                passwordHash: await hashPassword(generateTempPassword()),
-                registrationNumber: data.registrationNumber,
-                isActive: false, // Account owner activates through emailed password reset.
-                isEmailVerified: false,
-              }
-            });
-          } else {
-            user = { id: `temp-user-${studentNumber}` } as any;
-          }
+        if (!user && !email) {
+          results.skipped++;
+          results.details.push({ row: data, warning: 'No email provided. Account cannot be created.' });
+          continue;
         }
-
-        // 3. Add to ClassCohort if it's a CLASS_ROSTER import and they aren't a retaker
-        if (importType === 'CLASS_ROSTER' && !isRetaker) {
-          const roleExists = await db.userRole.findFirst({
-            where: { userId: user!.id, role: 'STUDENT', classId: offering.classId }
+        if (dryRun) {
+          if (!user) user = { id: `temp-user-${studentNumber}` };
+          isNewEnrollment = !enrollmentExists;
+        } else {
+          // Hash outside the transaction; the helper re-reads the user and policy before any write.
+          const passwordHash = !user ? await hashPassword(generateTempPassword()) : undefined;
+          const committed = await commitImportEnrollment({
+            offeringId: offering.id, institutionId: offering.term.institutionId, classId: offering.classId,
+            studentNumber, fullName: data.fullName, email, registrationNumber: data.registrationNumber,
+            passwordHash, addClassRole: importType === 'CLASS_ROSTER' && !isRetaker, actorId: scope.userId,
           });
-          
-          if (!roleExists && !dryRun) {
-            await db.userRole.create({
-              data: {
-                userId: user!.id,
-                role: 'STUDENT',
-                classId: offering.classId
-              }
-            });
-          }
-        }
-
-        // 4. Enroll in CourseOffering
-        if (!enrollmentExists) {
-          if (!dryRun) {
-            await db.enrollment.create({
-              data: { studentId: user!.id, offeringId: offering.id }
-            });
-          }
-          isNewEnrollment = true;
+          user = { id: committed.userId };
+          isNewEnrollment = committed.created;
         }
 
         // 5. Handle Group Assignment
@@ -339,7 +305,7 @@ export async function POST(request: Request) {
         console.error('Error importing row');
         if (!dryRun && isNewEnrollment) results.enrolled++;
         results.errors++;
-        results.details.push({ row: data, error: err instanceof ImportGroupRuleError ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
+        results.details.push({ row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
       }
     }
 
