@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
+import { commitImportEnrollment } from '../lib/roster-import-enrollment';
 
+vi.mock('../lib/roster-import-enrollment', () => ({ commitImportEnrollment: vi.fn(), ImportEnrollmentConflict: class extends Error {} }));
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
 vi.mock('../lib/group-membership', () => ({ createGroupWithNextNumber: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {
@@ -19,6 +21,7 @@ function request(dryRun: boolean, group = 'Group A', importType = 'COURSE_ENROLL
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: false });
   vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: null, maxGroupSize: 5 } as never);
   vi.mocked(db.institution.findUnique).mockResolvedValue({ enrollmentRequiresApproval: false } as never);
   vi.mocked(db.user.findFirst).mockResolvedValue({ id: 'student' } as never);
@@ -54,9 +57,10 @@ describe('roster import enrollment policy', () => {
     vi.mocked(db.institution.findUnique).mockResolvedValue({ enrollmentRequiresApproval: true } as never);
     vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: false, maxGroupSize: 5 } as never);
     vi.mocked(db.enrollment.findUnique).mockResolvedValue(null);
+    vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: true });
     const body = await (await POST(request(false, ''))).json();
     expect(body.data.enrolled).toBe(1);
-    expect(db.enrollment.create).toHaveBeenCalled();
+    expect(commitImportEnrollment).toHaveBeenCalled();
   });
   it('does not return or log internal exception details', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});

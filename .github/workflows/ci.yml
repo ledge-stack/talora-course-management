@@ -355,3 +355,40 @@ jobs:
         if: github.event.pull_request.draft == true
         run: |
           echo "⚠️  This PR is still a draft. Merge checks are informational only."
+
+  import-enrollment-db:
+    name: Roster Import Transaction Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: talora
+          POSTGRES_PASSWORD: talorapassword
+          POSTGRES_DB: talora_import_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://talora:talorapassword@localhost:5432/talora_import_test
+      TALORA_IMPORT_DB_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      - name: Install Dependencies
+        run: npm ci
+      - name: Generate Prisma Client
+        run: npm run prisma:generate -w packages/database
+      - name: Run Migrations
+        run: npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+      - name: Test rollback and concurrent enrollment
+        run: npm run test -w apps/web -- --reporter=dot src/test/roster-import-enrollment-db.test.ts
