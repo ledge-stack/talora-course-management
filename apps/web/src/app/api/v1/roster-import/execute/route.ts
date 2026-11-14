@@ -3,6 +3,7 @@ import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { createGroupWithNextNumber } from '@/lib/group-membership';
+import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
     if (!offering) {
       return NextResponse.json({ error: 'Offering not found' }, { status: 404 });
     }
+    const institution = await db.institution.findUnique({ where: { id: offering.term.institutionId }, select: { enrollmentRequiresApproval: true } });
+    if (!institution) return NextResponse.json({ error: 'Institution not found' }, { status: 404 });
+    const approvalRequired = enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval);
 
     // Attempt to extract year from cohort (e.g. "24/U" -> "24")
     // Fallback to the explicit year field on the ClassCohort model
@@ -186,7 +190,19 @@ export async function POST(request: Request) {
       try {
         // 2. Find or Create User
         let user = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId } });
-        
+        const enrollmentExists = user ? await db.enrollment.findUnique({
+          where: { studentId_offeringId: { studentId: user.id, offeringId: offering.id } },
+        }) : null;
+        if (enrollmentExists && enrollmentExists.status !== 'ACTIVE') {
+          results.errors++;
+          results.details.push({ row: data, error: 'Enrollment is not active. Review the request before assigning a group.' });
+          continue;
+        }
+        if (!enrollmentExists && approvalRequired) {
+          results.errors++;
+          results.details.push({ row: data, error: 'This offering requires enrollment approval. Review this student before assigning a group.' });
+          continue;
+        }
         if (!user) {
           if (!email) {
             // Partial Data - we can't create an account without an email right now.
@@ -233,10 +249,6 @@ export async function POST(request: Request) {
         }
 
         // 4. Enroll in CourseOffering
-        const enrollmentExists = await db.enrollment.findUnique({
-          where: { studentId_offeringId: { studentId: user!.id, offeringId: offering.id } }
-        });
-
         if (!enrollmentExists) {
           if (!dryRun) {
             await db.enrollment.create({
