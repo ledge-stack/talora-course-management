@@ -2,7 +2,7 @@ import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/auth
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
-import { createGroupWithNextNumber } from '@/lib/group-membership';
+import { createGroupWithNextNumber, GroupCreationStateConflict } from '@/lib/group-membership';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +121,7 @@ export async function POST(
     return NextResponse.json({ data: newGroup }, { status: 201 });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (error instanceof GroupCreationStateConflict) return NextResponse.json({ error: 'Enrollment or group capacity changed. Refresh and try again.' }, { status: 409 });
     console.error('Error creating group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }

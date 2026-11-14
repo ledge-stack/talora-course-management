@@ -1,5 +1,7 @@
 import { db, Prisma } from '@talora/database';
 
+export class GroupCreationStateConflict extends Error {}
+
 /** Allocate a never-reused offering-local group number in the same transaction as creation. */
 export async function createGroupWithNextNumber(
   offeringId: string,
@@ -12,8 +14,14 @@ export async function createGroupWithNextNumber(
         const offering = await tx.courseOffering.update({
           where: { id: offeringId },
           data: { nextGroupSequence: { increment: 1 } },
-          select: { nextGroupSequence: true, classId: true },
+          select: { nextGroupSequence: true, classId: true, maxGroupSize: true },
         });
+        if (options.addLeaderAsMember) {
+          const enrollment = await tx.enrollment.findUnique({
+            where: { studentId_offeringId: { studentId: leaderId, offeringId }, status: 'ACTIVE' }, select: { id: true },
+          });
+          if (!enrollment || offering.maxGroupSize < 1) throw new GroupCreationStateConflict('Enrollment or group capacity changed');
+        }
         const sequenceNumber = offering.nextGroupSequence - 1;
         const group = await tx.group.create({
           data: {
