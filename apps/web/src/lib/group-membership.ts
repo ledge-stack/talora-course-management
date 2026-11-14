@@ -152,6 +152,8 @@ export async function removeGroupMember(
   throw new Error('Could not remove group member');
 }
 
+export class GroupTransferStateConflict extends Error {}
+
 /** Transfer leadership without changing the current or next leader's group membership. */
 export async function transferGroupLeadership(groupId: string, actorId: string, newLeaderId: string) {
   return db.$transaction(async tx => {
@@ -207,13 +209,16 @@ export async function transferGroupMember(sourceId: string, targetId: string, st
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await db.$transaction(async tx => {
-        const [source, target, membership] = await Promise.all([
+        const [source, target, membership, enrollment] = await Promise.all([
           tx.group.findUnique({ where: { id: sourceId }, include: { offering: true, _count: { select: { memberships: true } } } }),
           tx.group.findUnique({ where: { id: targetId }, include: { _count: { select: { memberships: true, placeholders: true } } } }),
           tx.groupMembership.findUnique({ where: { studentId_offeringId: { studentId, offeringId } } }),
+          tx.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId }, status: 'ACTIVE' }, select: { id: true } }),
         ]);
         if (!source || !target || source.offeringId !== offeringId || target.offeringId !== offeringId ||
           !membership || membership.groupId !== sourceId) throw new Error('Invalid transfer');
+        if (!enrollment || source.status === 'ARCHIVED' || target.status === 'ARCHIVED')
+          throw new GroupTransferStateConflict('Enrollment or group state changed');
         if (target.isLocked || target._count.memberships + target._count.placeholders >= source.offering.maxGroupSize)
           throw new Error('Target group is unavailable or full');
         if (source.leaderId === studentId && source._count.memberships > 1)

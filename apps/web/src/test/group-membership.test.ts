@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addGroupMember, createGroupWithNextNumber, removeGroupMember, transferGroupLeadership } from '../lib/group-membership';
+import { addGroupMember, createGroupWithNextNumber, removeGroupMember, transferGroupLeadership, transferGroupMember } from '../lib/group-membership';
 import { db } from '@talora/database';
 
 vi.mock('@talora/database', () => ({ db: { $transaction: vi.fn() } }));
@@ -86,6 +86,42 @@ describe('group membership transaction', () => {
     });
     await expect(addGroupMember('group', 'student')).rejects.toThrow('full');
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { sourceStatus: 'FORMING', targetStatus: 'FORMING', active: false },
+    { sourceStatus: 'ARCHIVED', targetStatus: 'FORMING', active: true },
+    { sourceStatus: 'FORMING', targetStatus: 'ARCHIVED', active: true },
+  ])('rejects transfers without an active enrollment or with an archived group', async ({ sourceStatus, targetStatus, active }) => {
+    const move = vi.fn();
+    const tx = {
+      group: { findUnique: vi.fn(async ({ where }: any) => where.id === 'source'
+        ? { id: 'source', offeringId: 'offering', status: sourceStatus, leaderId: 'leader', offering: { maxGroupSize: 5 }, _count: { memberships: 2 } }
+        : { id: 'target', offeringId: 'offering', status: targetStatus, isLocked: false, _count: { memberships: 1, placeholders: 0 } }) },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'source' }), update: move },
+      enrollment: { findUnique: vi.fn().mockResolvedValue(active ? { id: 'enrollment' } : null) },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any, options: any) => {
+      expect(options.isolationLevel).toBe('Serializable');
+      return operation(tx);
+    });
+    await expect(transferGroupMember('source', 'target', 'student', 'offering', 'rep')).rejects.toThrow();
+    expect(move).not.toHaveBeenCalled();
+    expect(tx.enrollment.findUnique).toHaveBeenCalledWith({ where: { studentId_offeringId: { studentId: 'student', offeringId: 'offering' }, status: 'ACTIVE' }, select: { id: true } });
+  });
+  it('transfers an active student between active groups inside the transaction', async () => {
+    const tx = {
+      group: { findUnique: vi.fn(async ({ where }: any) => where.id === 'source'
+        ? { id: 'source', offeringId: 'offering', status: 'FORMING', leaderId: 'leader', offering: { maxGroupSize: 5, minGroupSize: 2 }, _count: { memberships: 2 } }
+        : { id: 'target', offeringId: 'offering', status: 'FORMING', isLocked: false, _count: { memberships: 1, placeholders: 0 } }), update: vi.fn() },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'source' }), update: vi.fn().mockResolvedValue({ groupId: 'target' }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue({ id: 'enrollment' }) },
+      auditLog: { create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+    await expect(transferGroupMember('source', 'target', 'student', 'offering', 'rep')).resolves.toEqual({ groupId: 'target' });
+    expect(tx.groupMembership.update).toHaveBeenCalledOnce();
+    expect(tx.auditLog.create).toHaveBeenCalledOnce();
   });
 
   it('transfers leadership atomically while preserving membership and writing an audit record', async () => {

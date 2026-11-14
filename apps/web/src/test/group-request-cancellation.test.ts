@@ -3,7 +3,7 @@ import { DELETE, PATCH } from '../app/api/v1/group-change-requests/[id]/route';
 import { db } from '@talora/database';
 import { addGroupMember } from '../lib/group-membership';
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'student' })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
-vi.mock('../lib/group-membership', () => ({ addGroupMember: vi.fn(), removeGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
+vi.mock('../lib/group-membership', () => ({ addGroupMember: vi.fn(), removeGroupMember: vi.fn(), transferGroupMember: vi.fn(), GroupTransferStateConflict: class extends Error {} }));
 vi.mock('@talora/database', () => ({ db: {
   groupChangeRequest: { updateMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
   groupMembership: { findUnique: vi.fn() },
