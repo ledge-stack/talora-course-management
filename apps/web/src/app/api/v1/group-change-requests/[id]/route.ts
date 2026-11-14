@@ -54,18 +54,15 @@ export async function PATCH(
     });
 
     if (!changeRequest) return NextResponse.json({ code: 'NOT_FOUND', message: 'Request not found' }, { status: 404 });
-    if (changeRequest.status !== 'PENDING') {
-      return NextResponse.json({ code: 'CONFLICT', message: 'Request is already processed' }, { status: 409 });
-    }
-
     const isRep = await canManageOffering(scope, changeRequest.group.offeringId);
     let isLeader = changeRequest.group.leaderId === scope.userId;
+    let invalidTarget = false;
     
     // For transfers, the target group leader must approve
     if (changeRequest.targetGroupId) {
       const targetGroup = await db.group.findUnique({ where: { id: changeRequest.targetGroupId } });
-      if (!targetGroup || targetGroup.offeringId !== changeRequest.group.offeringId) return NextResponse.json({ error: 'Invalid target group' }, { status: 400 });
-      if (targetGroup?.leaderId === scope.userId) {
+      invalidTarget = !targetGroup || targetGroup.offeringId !== changeRequest.group.offeringId;
+      if (!invalidTarget && targetGroup?.leaderId === scope.userId) {
         isLeader = true;
       } else {
         // Origin group leader cannot approve transfers, only the target can (and reps)
@@ -74,7 +71,11 @@ export async function PATCH(
     }
 
     if (!isRep && !isLeader) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Only Class Reps or the Target Group Leader can process transfer requests' }, { status: 403 });
+      return NextResponse.json({ code: 'NOT_FOUND', message: 'Request not found' }, { status: 404 });
+    }
+    if (invalidTarget) return NextResponse.json({ error: 'Invalid target group' }, { status: 400 });
+    if (changeRequest.status !== 'PENDING') {
+      return NextResponse.json({ code: 'CONFLICT', message: 'Request is already processed' }, { status: 409 });
     }
 
     const { status } = body;
