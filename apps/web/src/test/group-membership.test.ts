@@ -32,7 +32,8 @@ describe('group membership transaction', () => {
   it('allocates a group number and creates the group and membership in one serializable transaction', async () => {
     const groupCreate = vi.fn().mockResolvedValue({ id: 'new-group', sequenceNumber: 8, name: 'Group 8' });
     const tx = {
-      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class' }) },
+      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue({ id: 'enrollment' }) },
       group: { create: groupCreate },
       groupMembership: { create: vi.fn() },
       userRole: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
@@ -47,13 +48,46 @@ describe('group membership transaction', () => {
     expect(tx.courseOffering.update).toHaveBeenCalledWith({
       where: { id: 'offering' },
       data: { nextGroupSequence: { increment: 1 } },
-      select: { nextGroupSequence: true, classId: true },
+      select: { nextGroupSequence: true, classId: true, maxGroupSize: true },
     });
     expect(groupCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
       offeringId: 'offering', sequenceNumber: 8, name: 'Group 8', leaderId: 'leader',
     }) }));
     expect(tx.groupMembership.create).toHaveBeenCalledWith({ data: { groupId: 'new-group', studentId: 'leader', offeringId: 'offering' } });
     expect(tx.userRole.create).toHaveBeenCalled();
+  });
+
+  it.each([{ active: false, capacity: 5 }, { active: true, capacity: 0 }])('rejects first-member creation when enrollment or capacity is unavailable', async ({ active, capacity }) => {
+    const tx = {
+      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: capacity }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue(active ? { id: 'enrollment' } : null) },
+      group: { create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any, options: any) => {
+      expect(options.isolationLevel).toBe('Serializable');
+      return operation(tx);
+    });
+    await expect(createGroupWithNextNumber('offering', 'leader', { addLeaderAsMember: true })).rejects.toThrow('Enrollment or group capacity changed');
+    expect(tx.group.create).not.toHaveBeenCalled();
+    expect(tx.enrollment.findUnique).toHaveBeenCalledWith({ where: { studentId_offeringId: { studentId: 'leader', offeringId: 'offering' }, status: 'ACTIVE' }, select: { id: true } });
+  });
+  it('preserves empty group creation for a representative without enrollment', async () => {
+    const tx = {
+      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn() }, group: { create: vi.fn().mockResolvedValue({ id: 'new-group' }) },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+    await expect(createGroupWithNextNumber('offering', 'rep')).resolves.toEqual({ id: 'new-group' });
+    expect(tx.enrollment.findUnique).not.toHaveBeenCalled();
+  });
+  it('rechecks enrollment after a serialization retry before creating membership', async () => {
+    const groupCreate = vi.fn();
+    vi.mocked(db.$transaction).mockRejectedValueOnce({ code: 'P2034' } as never).mockImplementationOnce(async (operation: any) => operation({
+      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue(null) }, group: { create: groupCreate },
+    }));
+    await expect(createGroupWithNextNumber('offering', 'leader', { addLeaderAsMember: true })).rejects.toThrow('Enrollment or group capacity changed');
+    expect(groupCreate).not.toHaveBeenCalled();
   });
 
   it('does not mutate a group when a requested member is absent', async () => {
