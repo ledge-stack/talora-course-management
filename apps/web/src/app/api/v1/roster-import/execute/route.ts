@@ -307,7 +307,7 @@ export async function POST(request: Request) {
                     source = { id: stored.id, name: stored.name, status: stored.status, isLocked: stored.isLocked, leaderId: stored.leaderId, members: stored._count.memberships, placeholders: stored._count.placeholders };
                     simulatedGroups.set(stored.name, source);
                   }
-                  if (source.status === 'ARCHIVED') throw new ImportGroupRuleError('The current group is unavailable.');
+                  if (source.status === 'ARCHIVED' || source.isLocked) throw new ImportGroupRuleError('The current group is unavailable.');
                   if (source.leaderId === user!.id && source.members > 1) throw new ImportGroupRuleError('Transfer leadership before moving this student.');
                   source.members--;
                   if (source.members === 0) source.status = 'ARCHIVED';

@@ -63,6 +63,14 @@ describe('roster import group rules', () => {
     expect(body.data.details[0].error).toContain('Transfer leadership');
     expect(transferGroupMember).not.toHaveBeenCalled();
   });
+  it('reports a locked source before a simulated move', async () => {
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValue({ groupId: 'source' } as never);
+    vi.mocked(db.group.findUnique).mockResolvedValue({ id: 'source', name: 'Group B', offeringId: 'offering', status: 'FORMING', isLocked: true, leaderId: 'leader', _count: { memberships: 2, placeholders: 0 } } as never);
+    const body = await (await POST(request(true))).json();
+    expect(body.data.errors).toBe(1);
+    expect(body.data.details[0].error).toContain('current group is unavailable');
+    expect(transferGroupMember).not.toHaveBeenCalled();
+  });
   it('does not create a new group for a student who is already in one', async () => {
     vi.mocked(db.groupMembership.findUnique).mockResolvedValue({ groupId: 'source' } as never);
     vi.mocked(db.group.findFirst).mockResolvedValue(null);
