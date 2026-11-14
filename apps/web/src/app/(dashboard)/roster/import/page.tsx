@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { readImportResult, type ImportResult } from '@/lib/roster-import-response';
 
 export default function RosterImportWizard() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -25,8 +26,9 @@ export default function RosterImportWizard() {
 
   // Execute State
   const [isExecuting, setIsExecuting] = useState(false);
-  const [importProgress, setImportProgress] = useState(0);
-  const [results, setResults] = useState<any>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [commitUncertain, setCommitUncertain] = useState(false);
+  const [results, setResults] = useState<ImportResult | null>(null);
 
   // Fetch Offerings (Simulating Class Rep context)
   useEffect(() => {
@@ -80,104 +82,32 @@ export default function RosterImportWizard() {
     }
   };
 
-  const handleExecute = async () => {
+  const executeImport = async (dryRun: boolean) => {
+    if (isExecuting || (!dryRun && commitUncertain)) return;
     setIsExecuting(true);
-    setImportProgress(0);
-    
-    // Smooth simulated progress that slows down as it gets closer to 95%
-    const progressInterval = setInterval(() => {
-      setImportProgress(prev => {
-        if (prev >= 95) return prev;
-        return prev + Math.max(0.5, (95 - prev) * 0.05);
-      });
-    }, 200);
-
+    setImportError(null);
     const formData = new FormData();
     formData.append('file', file!);
     formData.append('offeringId', offeringId);
     formData.append('allowExternalAI', String(allowExternalAI));
     formData.append('importType', importType!);
     formData.append('structureType', previewData.structureType);
-    if (previewData.structureType === 'FLAT') {
-       const backendMapping: Record<string, string> = {};
-       Object.entries(mapping).forEach(([colIndex, field]) => {
-         backendMapping[colIndex] = field;
-       });
-       formData.append('mapping', JSON.stringify(backendMapping));
-    }
-    formData.append('dryRun', 'true');
-
+    if (previewData.structureType === 'FLAT') formData.append('mapping', JSON.stringify(mapping));
+    formData.append('dryRun', String(dryRun));
     try {
-      const res = await fetch('/api/v1/roster-import/execute', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
-      
-      clearInterval(progressInterval);
-      setImportProgress(100);
-      
-      // Wait for progress bar to hit 100% visually before switching steps
-      setTimeout(() => {
-        setResults(data.data);
-        setStep(4);
-      }, 400);
-    } catch (err: any) {
-      clearInterval(progressInterval);
-      toast.error(err.message);
+      const response = await fetch('/api/v1/roster-import/execute', { method: 'POST', body: formData });
+      const data = await readImportResult(response);
+      setResults(data);
+      setStep(dryRun ? 4 : 5);
+    } catch (cause) {
+      setImportError(cause instanceof Error ? cause.message : 'The server could not complete the import.');
+      if (!dryRun) setCommitUncertain(true);
     } finally {
-      setTimeout(() => setIsExecuting(false), 400);
+      setIsExecuting(false);
     }
   };
-
-  const handleApplyChanges = async () => {
-    setIsExecuting(true);
-    setImportProgress(0);
-    
-    const progressInterval = setInterval(() => {
-      setImportProgress(prev => {
-        if (prev >= 95) return prev;
-        return prev + Math.max(0.5, (95 - prev) * 0.05);
-      });
-    }, 200);
-
-    const formData = new FormData();
-    formData.append('file', file!);
-    formData.append('offeringId', offeringId);
-    formData.append('allowExternalAI', String(allowExternalAI));
-    formData.append('importType', importType!);
-    formData.append('structureType', previewData.structureType);
-    if (previewData.structureType === 'FLAT') {
-       const backendMapping: Record<string, string> = {};
-       Object.entries(mapping).forEach(([colIndex, field]) => {
-         backendMapping[colIndex] = field;
-       });
-       formData.append('mapping', JSON.stringify(backendMapping));
-    }
-    formData.append('dryRun', 'false');
-
-    try {
-      const res = await fetch('/api/v1/roster-import/execute', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await res.json();
-      
-      clearInterval(progressInterval);
-      setImportProgress(100);
-      
-      setTimeout(() => {
-        setResults(data.data);
-        setStep(5);
-      }, 400);
-    } catch (err: any) {
-      clearInterval(progressInterval);
-      toast.error(err.message);
-    } finally {
-      setTimeout(() => setIsExecuting(false), 400);
-    }
-  };
-
+  const handleExecute = () => void executeImport(true);
+  const handleApplyChanges = () => void executeImport(false);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '900px', margin: '0 auto' }}>
@@ -196,7 +126,7 @@ export default function RosterImportWizard() {
       </header>
 
       {/* Stepper UI */}
-      <div className="ledger-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="ledger-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         {[
           { num: 1, label: 'Upload' },
           { num: 2, label: 'Map columns' },
@@ -350,32 +280,14 @@ export default function RosterImportWizard() {
           )}
 
           <div style={{ background: 'var(--color-bg-surface)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '2rem', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-             We're ready to import. The background worker will validate retaker status and required fields on the fly during execution.
+             Run a simulation to review the proposed changes before applying them.
           </div>
 
-          {isExecuting ? (
-            <div style={{ marginTop: '2rem', padding: '2rem', background: 'var(--color-bg-surface)', borderRadius: '12px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ marginBottom: '1rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                Importing roster — please wait
-              </div>
-              <div style={{ width: '100%', height: '8px', background: 'var(--border-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{ 
-                  height: '100%', 
-                  width: `${importProgress}%`, 
-                  background: 'var(--color-primary)', 
-                  transition: 'width 0.2s ease-out' 
-                }} />
-              </div>
-              <div className="reg-number" style={{ marginTop: '0.75rem' }}>
-                {Math.round(importProgress)}% complete
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2rem' }}>
-              <button className="btn-secondary" onClick={() => setStep(previewData.structureType === 'SECTION_BASED' ? 1 : 2)}>← Back</button>
-              <button className="btn-primary" onClick={handleExecute} disabled={isExecuting}>
-                Simulate import
-              </button>
+          {importError && <p role="alert">Could not simulate the import: {importError} Your file and mapping are still available; try again.</p>}
+          {isExecuting ? <p role="status">Simulating import…</p> : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2rem', gap: '1rem', flexWrap: 'wrap' }}>
+              <button className="btn-secondary" onClick={() => { setImportError(null); setStep(previewData.structureType === 'SECTION_BASED' ? 1 : 2); }}>← Back</button>
+              <button className="btn-primary" onClick={handleExecute}>Simulate import</button>
             </div>
           )}
         </div>
@@ -386,7 +298,7 @@ export default function RosterImportWizard() {
         <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 4</div>
           <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Simulation complete</h3>
-          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>Review the proposed changes below — nothing has been written to the database yet.</p>
+          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>{commitUncertain ? 'These are the simulation results; the final import outcome could not be confirmed.' : 'Review the proposed changes below — nothing has been written to the database yet.'}</p>
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
             <div className="ledger-panel kpi-card" style={{ minWidth: '120px', borderColor: 'var(--color-success)' }}>
@@ -411,10 +323,10 @@ export default function RosterImportWizard() {
             <div style={{ textAlign: 'left', marginTop: '2rem' }}>
               <div className="eyebrow" style={{ marginBottom: '1rem' }}>Simulation log</div>
               <div style={{ maxHeight: '300px', overflowY: 'auto', background: 'var(--color-bg-surface)', borderRadius: '8px', padding: '1rem', border: '1px solid var(--border-subtle)', fontSize: '0.875rem' }}>
-                {results.details.map((d: any, i: number) => (
+                {results.details.map((d, i) => (
                   <div key={i} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '1rem' }}>
                     <span style={{ color: d.error ? 'var(--color-danger)' : 'var(--color-warning)' }}>{d.error ? 'Error' : 'Warning'}</span>
-                    <span className="reg-number">{d.row.fullName || d.row.studentNumber || 'Unknown row'}</span>
+                    <span className="reg-number">{String(d.row.fullName || d.row.studentNumber || 'Unknown row')}</span>
                     <span style={{ color: 'var(--color-text-primary)' }}>{d.error || d.warning}</span>
                   </div>
                 ))}
@@ -422,26 +334,15 @@ export default function RosterImportWizard() {
             </div>
           )}
 
-          {isExecuting ? (
-            <div style={{ marginTop: '2rem', padding: '2rem', background: 'var(--color-bg-surface)', borderRadius: '12px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-              <div style={{ marginBottom: '1rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                Applying changes — please wait
-              </div>
-              <div style={{ width: '100%', height: '8px', background: 'var(--border-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{ 
-                  height: '100%', 
-                  width: `${importProgress}%`, 
-                  background: 'var(--color-primary)', 
-                  transition: 'width 0.2s ease-out' 
-                }} />
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3rem' }}>
-              <button className="btn-secondary" onClick={() => setStep(3)}>← Discard and go back</button>
-              <button className="btn-primary" onClick={handleApplyChanges} disabled={isExecuting}>
-                Confirm and apply changes
-              </button>
+          {importError && <div role="alert" style={{ textAlign: 'left', marginTop: '1rem' }}>
+            <p>Could not confirm the import: {importError}</p>
+            <p>Some rows may have been applied. Check the roster before starting another import.</p>
+            <Link href="/roster" style={{ textDecoration: 'underline', textUnderlineOffset: '0.2em' }}>Review roster</Link>
+          </div>}
+          {isExecuting ? <p role="status">Applying changes…</p> : !commitUncertain && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3rem', gap: '1rem', flexWrap: 'wrap' }}>
+              <button className="btn-secondary" onClick={() => { setImportError(null); setStep(3); }}>← Discard and go back</button>
+              <button className="btn-primary" onClick={handleApplyChanges} disabled={commitUncertain}>Confirm and apply changes</button>
             </div>
           )}
         </div>
@@ -450,9 +351,8 @@ export default function RosterImportWizard() {
       {/* STEP 5: FINAL RESULTS */}
       {step === 5 && results && (
         <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
-          <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🎉</div>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--color-text-primary)' }}>Import complete</h3>
-          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>Changes have been applied to the database.</p>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--color-text-primary)' }}>{results.errors > 0 ? 'Import completed with errors' : 'Import complete'}</h3>
+          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>{results.errors > 0 ? 'Some rows could not be processed. Review the details and check the roster before another import.' : 'The server confirmed the import results.'}</p>
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
             <div className="ledger-panel kpi-card" style={{ minWidth: '120px' }}>
@@ -463,7 +363,16 @@ export default function RosterImportWizard() {
               <div className="kpi-value" style={{ color: 'var(--color-info)' }}>{results.updated}</div>
               <div className="kpi-label">Groups updated</div>
             </div>
+            <div className="ledger-panel kpi-card" style={{ minWidth: '120px' }}>
+              <div className="kpi-value" style={{ color: 'var(--color-danger)' }}>{results.errors}</div>
+              <div className="kpi-label">Errors</div>
+            </div>
           </div>
+
+          {results.details.length > 0 && <div style={{ textAlign: 'left', marginTop: '2rem' }}>
+            <h4>Import details</h4>
+            {results.details.map((detail, index) => <p key={index}>{String(detail.row.fullName || detail.row.studentNumber || 'Unknown row')}: {detail.error || detail.warning}</p>)}
+          </div>}
 
           <div style={{ marginTop: '3rem' }}>
             <Link href="/roster" className="btn-primary" style={{ textDecoration: 'none' }}>
