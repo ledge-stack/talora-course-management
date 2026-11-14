@@ -55,6 +55,7 @@ export default async function GroupRequestsPage() {
         studentName: studentMap.get(r.studentId)?.fullName || 'Unknown',
         studentNumber: studentMap.get(r.studentId)?.studentNumber || '',
         fromGroupName: r.targetGroupId || isLeaveRequest ? r.group.name : 'No group',
+        kind: r.targetGroupId ? 'transfer' : isLeaveRequest ? 'leave' : 'join',
         targetGroupName: r.targetGroupId
           ? targetGroupMap.get(r.targetGroupId) || 'Unknown group'
           : isLeaveRequest ? 'Leave group' : r.group.name,
@@ -115,7 +116,7 @@ export default async function GroupRequestsPage() {
                     </td>
                     <td data-label="Actions" style={{ textAlign: 'right' }}>
                       {req.status === 'PENDING' ? (
-                        <RequestActionButtons requestId={req.id} />
+                        <RequestActionButtons requestId={req.id} studentName={req.studentName} fromGroup={req.fromGroupName} targetGroup={req.targetGroupName} kind={req.kind} />
                       ) : (
                         <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Processed</span>
                       )}
