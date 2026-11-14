@@ -1,4 +1,4 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { headers, cookies } from 'next/headers';
@@ -7,6 +7,7 @@ import { getCachedOfferingKPIs } from '@/lib/cached-queries';
 import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import DashboardLoadError from './DashboardLoadError';
+import RepresentativeWorkQueue from './RepresentativeWorkQueue';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,7 @@ export default async function Dashboard() {
   const scopeHeader = (await headers()).get('x-user-scope');
   if (!scopeHeader) redirect('/login');
   let offeringName = 'No Offering Selected';
+  let managedOfferingId: string | null = null;
   let stats = {
     ungrouped: 0,
     incomplete: 0,
@@ -84,6 +86,7 @@ export default async function Dashboard() {
 
 
       offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
+      if (await canManageOffering(scope, offering.id)) managedOfferingId = offering.id;
 
       const [kpiData, activityData, myGroupData] = await Promise.all([
         getCachedOfferingKPIs(offering.id, offering.classId, offering.termId),
@@ -230,6 +233,8 @@ export default async function Dashboard() {
           )}
         </div>
       </div>
+
+      {managedOfferingId && <RepresentativeWorkQueue offeringId={managedOfferingId} />}
 
       {/* ── Three dispatch cards ──────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>

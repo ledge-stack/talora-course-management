@@ -103,7 +103,7 @@ function EnrollmentReview({ offeringId, offeringLabel }: Props) {
   };
 
   return (
-    <section className="ledger-panel" aria-labelledby={titleId} style={{ padding: '1.25rem' }}>
+    <section id="enrollment-requests" className="ledger-panel" aria-labelledby={titleId} style={{ padding: '1.25rem' }}>
       <h2 id={titleId} ref={titleRef} tabIndex={-1} style={{ marginTop: 0 }}>Enrollment requests awaiting review</h2>
       {offeringLabel && <p style={{ color: 'var(--color-text-secondary)' }}>{offeringLabel}</p>}
       {notice && <p role="status">{notice}</p>}
