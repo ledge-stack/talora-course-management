@@ -1,6 +1,7 @@
 import { db, Prisma } from '@talora/database';
 
 export class GroupCreationStateConflict extends Error {}
+export class ImportedGroupConflict extends Error {}
 
 /** Allocate a never-reused offering-local group number in the same transaction as creation. */
 export async function createGroupWithNextNumber(
@@ -53,6 +54,56 @@ export async function createGroupWithNextNumber(
     }
   }
   throw new Error('Could not allocate a group number');
+}
+
+/** Serialize import lookup and creation on the offering, then add the first member safely. */
+export async function createOrJoinImportedGroup(offeringId: string, studentId: string, name: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "CourseOffering" WHERE "id" = ${offeringId} FOR UPDATE`;
+        const offering = await tx.courseOffering.findUnique({ where: { id: offeringId }, select: { id: true, classId: true, minGroupSize: true, maxGroupSize: true } });
+        if (!offering) throw new ImportedGroupConflict('The offering is unavailable.');
+        const enrollment = await tx.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId }, status: 'ACTIVE' }, select: { id: true } });
+        if (!enrollment) throw new ImportedGroupConflict('Enrollment is not active. Review this row.');
+        const existing = await tx.group.findFirst({ where: { offeringId, name }, include: { _count: { select: { memberships: true, placeholders: true } } } });
+        const membership = await tx.groupMembership.findUnique({ where: { studentId_offeringId: { studentId, offeringId } } });
+        if (membership) {
+          if (existing && membership.groupId === existing.id && existing.status !== 'ARCHIVED' && !existing.isLocked) return { joined: false };
+          throw new ImportedGroupConflict('Group membership changed. Review this row.');
+        }
+        if (existing) {
+          if (existing.status === 'ARCHIVED' || existing.isLocked) throw new ImportedGroupConflict('The target group is unavailable.');
+          if (existing._count.memberships + existing._count.placeholders >= offering.maxGroupSize) throw new ImportedGroupConflict('The target group is full.');
+          await tx.groupMembership.create({ data: { groupId: existing.id, studentId, offeringId } });
+          const leaderIsMember = await tx.groupMembership.findFirst({ where: { groupId: existing.id, studentId: existing.leaderId }, select: { id: true } });
+          if (!leaderIsMember) {
+            const role = await tx.userRole.findFirst({ where: { userId: studentId, role: 'GROUP_LEADER', classId: offering.classId }, select: { id: true } });
+            if (!role) await tx.userRole.create({ data: { userId: studentId, role: 'GROUP_LEADER', classId: offering.classId } });
+          }
+          await tx.group.update({ where: { id: existing.id }, data: {
+            ...(leaderIsMember ? {} : { leaderId: studentId }),
+            ...(existing.status === 'FORMING' && existing._count.memberships + 1 >= offering.minGroupSize ? { status: 'COMPLETE' as const } : {}),
+          } });
+          return { joined: true };
+        }
+        if (offering.maxGroupSize < 1) throw new ImportedGroupConflict('The target group has no available places.');
+        const sequence = await tx.courseOffering.update({ where: { id: offeringId }, data: { nextGroupSequence: { increment: 1 } }, select: { nextGroupSequence: true } });
+        const group = await tx.group.create({ data: { offeringId, sequenceNumber: sequence.nextGroupSequence - 1, name, leaderId: studentId, isOpen: true, status: 'FORMING' } });
+        await tx.groupMembership.create({ data: { groupId: group.id, studentId, offeringId } });
+        const role = await tx.userRole.findFirst({ where: { userId: studentId, role: 'GROUP_LEADER', classId: offering.classId }, select: { id: true } });
+        if (!role) await tx.userRole.create({ data: { userId: studentId, role: 'GROUP_LEADER', classId: offering.classId } });
+        return { joined: true };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      const dbError = error as { code?: string; meta?: { code?: string } };
+      const retryable = dbError.code === 'P2034' || (dbError.code === 'P2010' && dbError.meta?.code === '40001');
+      if (retryable && attempt < 2) continue;
+      if (retryable) throw new ImportedGroupConflict('Group state changed. Review this row and try again.');
+      throw error;
+    }
+  }
+  throw new ImportedGroupConflict('Group state changed. Review this row and try again.');
 }
 
 /** Final capacity and enrollment checks live in the same serializable transaction as the insert. */

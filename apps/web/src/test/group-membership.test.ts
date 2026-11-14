@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addGroupMember, createGroupWithNextNumber, removeGroupMember, transferGroupLeadership, transferGroupMember } from '../lib/group-membership';
+import { addGroupMember, createGroupWithNextNumber, removeGroupMember, transferGroupLeadership, transferGroupMember, createOrJoinImportedGroup } from '../lib/group-membership';
 import { db } from '@talora/database';
 
 vi.mock('@talora/database', () => ({ db: { $transaction: vi.fn() } }));
@@ -100,6 +100,30 @@ describe('group membership transaction', () => {
     }));
     await expect(createGroupWithNextNumber('offering', 'leader', { addLeaderAsMember: true })).rejects.toThrow('Enrollment or group capacity changed');
     expect(groupCreate).not.toHaveBeenCalled();
+  });
+
+  it('rechecks imported group state after a raw-query serialization failure', async () => {
+    vi.mocked(db.$transaction).mockClear();
+    const tx = {
+      $queryRaw: vi.fn(),
+      courseOffering: { findUnique: vi.fn().mockResolvedValue({ id: 'offering', classId: 'class', minGroupSize: 1, maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue({ id: 'enrollment' }) },
+      group: { findFirst: vi.fn().mockResolvedValue({ id: 'group', status: 'FORMING', isLocked: false, _count: { memberships: 1, placeholders: 0 } }) },
+      groupMembership: { findUnique: vi.fn().mockResolvedValue({ groupId: 'group' }) },
+    };
+    vi.mocked(db.$transaction).mockRejectedValueOnce({ code: 'P2010', meta: { code: '40001' } } as never).mockImplementationOnce(async (operation: any) => operation(tx));
+    await expect(createOrJoinImportedGroup('offering', 'student', 'Group A')).resolves.toEqual({ joined: false });
+    expect(db.$transaction).toHaveBeenCalledTimes(2);
+  });
+  it('does not look up or create an imported group for an inactive student', async () => {
+    const tx = {
+      $queryRaw: vi.fn(),
+      courseOffering: { findUnique: vi.fn().mockResolvedValue({ id: 'offering', classId: 'class', minGroupSize: 1, maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue(null) }, group: { findFirst: vi.fn(), create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+    await expect(createOrJoinImportedGroup('offering', 'student', 'Group A')).rejects.toThrow('Enrollment is not active');
+    expect(tx.group.findFirst).not.toHaveBeenCalled(); expect(tx.group.create).not.toHaveBeenCalled();
   });
 
   it('does not mutate a group when a requested member is absent', async () => {

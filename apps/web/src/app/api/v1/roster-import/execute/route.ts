@@ -2,7 +2,7 @@ import { canManageOffering } from '@/lib/authorization';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
-import { addGroupMember, createGroupWithNextNumber, transferGroupMember } from '@/lib/group-membership';
+import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
 import type { UserScope } from '@talora/auth';
@@ -254,9 +254,10 @@ export async function POST(request: Request) {
               simulatedGroups.set(name, simulated);
               simulatedAssignments.set(user!.id, simulated.id);
             } else {
-              await createGroupWithNextNumber(offering.id, user!.id, { addLeaderAsMember: true, displayName: name });
+              const outcome = await createOrJoinImportedGroup(offering.id, user!.id, name);
+              isGroupUpdated = outcome.joined;
             }
-            isGroupUpdated = true;
+            if (dryRun) isGroupUpdated = true;
           } else {
             const targetId = simulated?.id ?? group!.id;
             if ((simulated?.status ?? group!.status) === 'ARCHIVED' || (simulated?.isLocked ?? group!.isLocked)) throw new ImportGroupRuleError('The target group is unavailable.');
@@ -304,7 +305,7 @@ export async function POST(request: Request) {
         console.error('Error importing row');
         if (!dryRun && isNewEnrollment) results.enrolled++;
         results.errors++;
-        results.details.push({ row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
+        results.details.push({ row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
       }
     }
 

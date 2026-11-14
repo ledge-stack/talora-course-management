@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
-vi.mock('../lib/group-membership', () => ({ createGroupWithNextNumber: vi.fn(), addGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
+vi.mock('../lib/group-membership', () => ({ createOrJoinImportedGroup: vi.fn(), ImportedGroupConflict: class extends Error {}, addGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {
   $transaction: vi.fn(), courseOffering: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() },
   user: { findFirst: vi.fn() }, enrollment: { findUnique: vi.fn() }, groupMembership: { create: vi.fn(), update: vi.fn() },
