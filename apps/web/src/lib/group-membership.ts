@@ -6,7 +6,7 @@ export class GroupCreationStateConflict extends Error {}
 export async function createGroupWithNextNumber(
   offeringId: string,
   leaderId: string,
-  options: { addLeaderAsMember?: boolean; isOpen?: boolean } = {},
+  options: { addLeaderAsMember?: boolean; isOpen?: boolean; displayName?: string } = {},
 ) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -27,7 +27,7 @@ export async function createGroupWithNextNumber(
           data: {
             offeringId,
             sequenceNumber,
-            name: `Group ${sequenceNumber}`,
+            name: options.displayName?.trim() || `Group ${sequenceNumber}`,
             leaderId,
             isOpen: options.isOpen ?? true,
             status: 'FORMING',

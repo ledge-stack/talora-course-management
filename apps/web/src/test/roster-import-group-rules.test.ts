@@ -99,7 +99,8 @@ describe('roster import group rules', () => {
     vi.mocked(db.group.findFirst).mockResolvedValue(null);
     vi.mocked(createGroupWithNextNumber).mockResolvedValue({ id: 'new', name: 'Group 1' } as never);
     const body = await (await POST(request(false))).json();
-    expect(createGroupWithNextNumber).toHaveBeenCalledWith('offering', 'student', { addLeaderAsMember: true });
+    expect(createGroupWithNextNumber).toHaveBeenCalledWith('offering', 'student', { addLeaderAsMember: true, displayName: 'Group A' });
+    expect(db.group.update).not.toHaveBeenCalled();
     expect(body.data.updated).toBe(1);
     expect(db.groupMembership.create).not.toHaveBeenCalled();
   });

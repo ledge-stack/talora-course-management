@@ -71,6 +71,18 @@ describe('group membership transaction', () => {
     expect(tx.group.create).not.toHaveBeenCalled();
     expect(tx.enrollment.findUnique).toHaveBeenCalledWith({ where: { studentId_offeringId: { studentId: 'leader', offeringId: 'offering' }, status: 'ACTIVE' }, select: { id: true } });
   });
+  it('writes an imported group name as part of creation before adding its first member', async () => {
+    const tx = {
+      courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: 5 }) },
+      enrollment: { findUnique: vi.fn().mockResolvedValue({ id: 'enrollment' }) },
+      group: { create: vi.fn().mockResolvedValue({ id: 'new-group' }) },
+      groupMembership: { create: vi.fn() }, userRole: { findFirst: vi.fn().mockResolvedValue({ id: 'role' }), create: vi.fn() },
+    };
+    vi.mocked(db.$transaction).mockImplementationOnce(async (operation: any) => operation(tx));
+    await createGroupWithNextNumber('offering', 'leader', { addLeaderAsMember: true, displayName: '  Project team  ' });
+    expect(tx.group.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ sequenceNumber: 8, name: 'Project team' }) }));
+    expect(tx.groupMembership.create).toHaveBeenCalledOnce();
+  });
   it('preserves empty group creation for a representative without enrollment', async () => {
     const tx = {
       courseOffering: { update: vi.fn().mockResolvedValue({ nextGroupSequence: 9, classId: 'class', maxGroupSize: 5 }) },
