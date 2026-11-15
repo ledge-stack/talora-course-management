@@ -85,7 +85,7 @@ paths:
   /auth/reset-password:
     post:
       security: []
-      summary: Reset password with emailed code; imported accounts are activated
+      summary: Reset password with a single-use emailed code; imported accounts are activated
       responses:
         '200': { description: Password changed and prior sessions invalidated }
   /auth/change-password:
