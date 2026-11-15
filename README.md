@@ -94,6 +94,16 @@ npm run dev
 - Web UI & API: [http://localhost:3000](http://localhost:3000)
 - API Health Check: [http://localhost:3000/api/v1/health](http://localhost:3000/api/v1/health)
 
+### Destructive development seed
+
+The legacy Prisma seed deletes existing records and is not yet a verified current-schema fixture. Do not use it with real data. It refuses to run unless `NODE_ENV` is `development` or `test`, `TALORA_ALLOW_DESTRUCTIVE_SEED=yes`, and `DATABASE_URL` points to a local PostgreSQL database named `talora_seed_disposable` (optionally with `schema=public`). For example, after creating and migrating a truly disposable local database:
+
+```bash
+NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes DATABASE_URL='postgresql://user:password@localhost:5432/talora_seed_disposable?schema=public' npx prisma db seed --schema=packages/database/prisma/schema.prisma
+```
+
+The name and local address are safeguards, not proof that the database is disposable: never point a tunnel or proxy at real data. A replacement, repeatable synthetic fixture is tracked in issue #19.
+
 ---
 
 ## 🧪 Testing & Linting

@@ -1,11 +1,14 @@
 import { PrismaClient, RoleType, GroupStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { assertSafeSeedTarget } from './seed-safety.cjs';
+
+assertSafeSeedTarget(process.env);
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Clearing old data...');
-  // Clear existing data due to cascading relations (run this with caution in production)
+  // Clear existing data in the explicitly selected disposable database.
   await prisma.notification.deleteMany({});
   await prisma.issue.deleteMany({});
   await prisma.announcement.deleteMany({});
