@@ -166,7 +166,7 @@ export default function AcademicPlanningPage() {
       {error && <div role="alert" className="ledger-panel" style={{ padding: '1rem' }}><p style={{ margin: 0 }}>{error}</p></div>}
       {notice && <div role="status" aria-live="polite" className="ledger-panel" style={{ padding: '1rem' }}>{notice}</div>}
       {loading ? <p role="status" aria-live="polite">Loading academic records…</p> : null}
-      {!loading && !error && programs.length === 0 && <p className="ledger-panel" style={{ padding: '1rem' }}>Start by adding a program. No academic records have been created yet.</p>}
+      {!loading && !error && programs.length === 0 && <p className="ledger-panel" style={{ padding: '1rem' }}>No programs have been added yet. Start by adding a program.</p>}
       <nav aria-label="Academic setup sections" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
         <a href="#programs-heading">Programs</a><a href="#units-heading">Course units</a><a href="#curriculum-heading">Curriculum plans</a><a href="#year-heading">Academic years</a><a href="#history-heading">Generation history</a>
       </nav>
