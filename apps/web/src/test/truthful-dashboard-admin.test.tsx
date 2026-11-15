@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { db } from '@talora/database';
-import { loadCurrentScope } from '../lib/authorization';
+import { canManageOffering, loadCurrentScope } from '../lib/authorization';
+import { resolveAuthorizedOffering } from '../lib/getActiveOffering';
+import { getCachedOfferingKPIs } from '../lib/cached-queries';
 import InstitutionsPage from '../app/(dashboard)/admin/institutions/page';
 import Dashboard from '../app/(dashboard)/page';
 import DashboardLoadError from '../app/(dashboard)/DashboardLoadError';
@@ -13,16 +15,34 @@ vi.mock('next/navigation', () => ({
   redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }),
   useRouter: vi.fn(),
 }));
-vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn() }));
+vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(), canManageOffering: vi.fn() }));
 vi.mock('../lib/getActiveOffering', () => ({ resolveAuthorizedOffering: vi.fn() }));
 vi.mock('../lib/cached-queries', () => ({ getCachedOfferingKPIs: vi.fn() }));
+vi.mock('../app/(dashboard)/RepresentativeWorkQueue', () => ({ default: () => null }));
 vi.mock('@talora/database', () => ({
-  db: { user: { findUnique: vi.fn() }, institution: { findMany: vi.fn() } },
+  db: { user: { findUnique: vi.fn() }, institution: { findMany: vi.fn() }, notification: { findMany: vi.fn() }, groupMembership: { findFirst: vi.fn() } },
 }));
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('truthful dashboard and institution states', () => {
+  it('gives a student representative useful destinations without invented submission progress', async () => {
+    vi.mocked(loadCurrentScope).mockResolvedValue({ userId: 'rep', roles: [{ role: 'STUDENT' }, { role: 'CLASS_REPRESENTATIVE' }] } as never);
+    vi.mocked(canManageOffering).mockResolvedValue(true);
+    vi.mocked(resolveAuthorizedOffering).mockResolvedValue({ id: 'offering', classId: 'class', termId: 'term', term: { name: 'Term' }, unit: { title: 'Unit' }, class: { name: 'Class' } } as never);
+    vi.mocked(getCachedOfferingKPIs).mockResolvedValue({ ungrouped: 1, incomplete: 1, requests: 0, issues: 0, deadlines: 1, totalEnrolled: 1, latestAssignment: { title: 'Synthetic assignment' }, dbDeadlines: [] } as never);
+    vi.mocked(db.notification.findMany).mockResolvedValue([]);
+    vi.mocked(db.groupMembership.findFirst).mockResolvedValue(null);
+
+    const markup = renderToStaticMarkup(await Dashboard());
+    expect(markup).toContain('Synthetic assignment');
+    expect(markup).toContain('href="/assignments"');
+    expect(markup).toContain('href="/groups"');
+    expect(markup).toContain('href="/issues"');
+    expect(markup).not.toContain('href="#"');
+    expect(markup).not.toContain('Submission progress');
+    expect(markup).not.toContain('pending</span>');
+  });
   it('does not render zero KPIs after a dashboard read fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(loadCurrentScope).mockRejectedValue(new Error('database unavailable'));
