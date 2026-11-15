@@ -5,7 +5,7 @@ import { db } from '@talora/database';
 import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
-import { importIdentifiersConflict, IMPORT_IDENTIFIER_CONFLICT, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from '@/lib/roster-import-identifiers';
+import { duplicateImportRowIndexes, importIdentifiersConflict, IMPORT_IDENTIFIER_CONFLICT, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from '@/lib/roster-import-identifiers';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -153,6 +153,9 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!Array.isArray(extractedData) || extractedData.length > 2000) return NextResponse.json({ error: 'Could not read a valid import of at most 2,000 rows.' }, { status: 400 });
+    const duplicateRows = duplicateImportRowIndexes(extractedData);
+
     // --- EXECUTION PHASE ---
     const results = {
       enrolled: 0,
@@ -167,10 +170,19 @@ export async function POST(request: Request) {
     // Track simulated changes across rows so the preview cannot promise the same place twice.
     const simulatedGroups = new Map<string, SimulatedGroup>();
     const simulatedAssignments = new Map<string, string>();
-    for (const data of extractedData) {
-      if (!data.studentNumber || !data.fullName) {
+    for (let index = 0; index < extractedData.length; index++) {
+      const data = extractedData[index];
+      if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.studentNumber !== 'string' || typeof data.fullName !== 'string' || !data.studentNumber.trim() || !data.fullName.trim()) {
         results.errors++;
-        results.details.push({ row: data, error: 'Missing required fields (Name or Student Number)' });
+        const row = data && typeof data === 'object' && !Array.isArray(data)
+          ? { fullName: typeof data.fullName === 'string' ? data.fullName : '', studentNumber: typeof data.studentNumber === 'string' ? data.studentNumber : '' }
+          : {};
+        results.details.push({ row, error: 'Missing required fields (Name or Student Number)' });
+        continue;
+      }
+      if (duplicateRows.has(index)) {
+        results.errors++;
+        results.details.push({ row: data, error: 'Duplicate student or registration number in this file. Correct each duplicate row before importing.' });
         continue;
       }
 

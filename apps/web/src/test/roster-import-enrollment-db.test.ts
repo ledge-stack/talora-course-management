@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@talora/database';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '../lib/roster-import-enrollment';
 import { createGroupWithNextNumber, createOrJoinImportedGroup, ImportedGroupConflict } from '../lib/group-membership';
+import { POST as executeImport } from '../app/api/v1/roster-import/execute/route';
+
+const auth = vi.hoisted(() => ({ actorId: '' }));
+vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: auth.actorId, roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
 
 const enabled = process.env.TALORA_IMPORT_DB_TEST === '1';
 if (enabled) {
@@ -23,7 +27,7 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     const cohort = await db.classCohort.create({ data: { name: 'Synthetic class', year: 2026, institutionId } }); classId = cohort.id;
     const unit = await db.courseUnit.create({ data: { institutionId, code: `unit-${id}`, title: 'Synthetic course' } }); unitId = unit.id;
     const offering = await db.courseOffering.create({ data: { unitId, termId, classId } }); offeringId = offering.id;
-    const actor = await db.user.create({ data: { institutionId, email: `actor-${id}@example.test`, fullName: 'Synthetic representative', passwordHash: 'synthetic-hash' } }); actorId = actor.id;
+    const actor = await db.user.create({ data: { institutionId, email: `actor-${id}@example.test`, fullName: 'Synthetic representative', passwordHash: 'synthetic-hash' } }); actorId = actor.id; auth.actorId = actor.id;
   }, 30000);
   afterAll(async () => {
     if (offeringId) {
@@ -128,5 +132,26 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
       await db.user.deleteMany({ where: { institutionId: other.id } });
       await db.institution.delete({ where: { id: other.id } });
     }
+  }, 30000);
+  it('previews and commits only unrelated rows when a file repeats a student number', async () => {
+    const validNumber = `26valid${id}`;
+    const duplicateNumber = `26dup${id}`;
+    const registrationNumber = `VALID${id.toUpperCase()}`;
+    const valid = await db.user.create({ data: { institutionId, email: `valid-${id}@example.test`, fullName: 'Synthetic Valid', studentNumber: validNumber, registrationNumber, passwordHash: 'synthetic-hash' } });
+    const importRequest = (dryRun: boolean) => {
+      const csv = `Name,Number,Registration\nOne,${duplicateNumber},DUPA${id}\nTwo,26 dup${id},DUPB${id}\nValid,${validNumber},${registrationNumber}\n`;
+      const form = new FormData();
+      form.append('file', new File([csv], 'sample.csv', { type: 'text/csv' }));
+      form.append('offeringId', offeringId); form.append('importType', 'COURSE_ENROLLMENT'); form.append('structureType', 'FLAT'); form.append('dryRun', String(dryRun));
+      form.append('mapping', JSON.stringify({ 0: 'fullName', 1: 'studentNumber', 2: 'registrationNumber' }));
+      return new Request('http://localhost', { method: 'POST', headers: { 'x-user-scope': 'synthetic' }, body: form });
+    };
+    const preview = await (await executeImport(importRequest(true))).json();
+    expect(preview.data.errors).toBe(2); expect(preview.data.enrolled).toBe(1);
+    expect(await db.enrollment.count({ where: { offeringId, studentId: valid.id } })).toBe(0);
+    const committed = await (await executeImport(importRequest(false))).json();
+    expect(committed.data.errors).toBe(2); expect(committed.data.enrolled).toBe(1);
+    expect(await db.enrollment.count({ where: { offeringId, studentId: valid.id } })).toBe(1);
+    expect(await db.user.count({ where: { institutionId, studentNumber: duplicateNumber } })).toBe(0);
   }, 30000);
 });
