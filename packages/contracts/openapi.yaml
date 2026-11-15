@@ -42,7 +42,7 @@ paths:
     post:
       security: []
       summary: Verify a pending sign-in email with a six-digit code
-      description: The code expires in 15 minutes. Successful web verification sets a session cookie; mobile receives a revocable bearer token. Phone and school webmail remain separate facts.
+      description: The code expires in 15 minutes and is single-use. Successful web verification sets a session cookie; mobile receives a revocable bearer token. Phone and school webmail remain separate facts. Invalid account and challenge states receive the same public error.
       responses:
         '200': { description: Sign-in email verified; returns school mailbox next-step flags }
         '400': { description: Invalid or expired code }
