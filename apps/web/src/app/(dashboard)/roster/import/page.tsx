@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { readImportResult, type ImportResult } from '@/lib/roster-import-response';
 
+type Offering = { id: string; unit?: { code?: string; title?: string }; class?: { name?: string }; term?: { name?: string } };
+
 export default function RosterImportWizard() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const router = useRouter();
@@ -13,7 +15,9 @@ export default function RosterImportWizard() {
   // Selections
   const [importType, setImportType] = useState<'CLASS_ROSTER' | 'COURSE_ENROLLMENT' | null>(null);
   const [offeringId, setOfferingId] = useState<string>('');
-  const [offerings, setOfferings] = useState<any[]>([]);
+  const [offerings, setOfferings] = useState<Offering[]>([]);
+  const [offeringsStatus, setOfferingsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [offeringsAttempt, setOfferingsAttempt] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [allowExternalAI, setAllowExternalAI] = useState(false);
 
@@ -30,18 +34,23 @@ export default function RosterImportWizard() {
   const [commitUncertain, setCommitUncertain] = useState(false);
   const [results, setResults] = useState<ImportResult | null>(null);
 
-  // Fetch Offerings (Simulating Class Rep context)
   useEffect(() => {
-    fetch('/api/v1/offerings')
-      .then(res => res.json())
+    const controller = new AbortController();
+    setOfferingsStatus('loading');
+    fetch('/api/v1/offerings', { signal: controller.signal })
+      .then(res => { if (!res.ok) throw new Error('Unable to load offerings'); return res.json(); })
       .then(data => {
-        if (data.data) {
-          setOfferings(data.data);
-          if (data.data.length > 0) setOfferingId(data.data[0].id);
-        }
+        if (!Array.isArray(data.data)) throw new Error('Invalid offerings response');
+        setOfferings(data.data);
+        setOfferingsStatus('ready');
       })
-      .catch(err => console.error(err));
-  }, []);
+      .catch(() => { if (!controller.signal.aborted) setOfferingsStatus('error'); });
+    return () => controller.abort();
+  }, [offeringsAttempt]);
+
+  const selectedOffering = offerings.find(offering => offering.id === offeringId);
+  const offeringLabel = (offering: Offering) => [offering.unit?.code, offering.unit?.title, offering.class?.name, offering.term?.name].filter(Boolean).join(' · ') || offering.id;
+  const stepLabels = ['Upload', 'Map columns', 'Review', 'Simulate', 'Complete'];
 
   const handleUpload = async () => {
     if (!file || !importType || !offeringId) {
@@ -126,68 +135,61 @@ export default function RosterImportWizard() {
       </header>
 
       {/* Stepper UI */}
-      <div className="ledger-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        {[
-          { num: 1, label: 'Upload' },
-          { num: 2, label: 'Map columns' },
-          { num: 3, label: 'Review' },
-          { num: 4, label: 'Simulate' },
-          { num: 5, label: 'Complete' }
-        ].map((s, i, arr) => (
-          <React.Fragment key={s.num}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: step >= s.num ? 'var(--color-primary)' : 'var(--color-text-secondary)' }}>
-              <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: step >= s.num ? 'var(--color-primary)' : 'transparent', border: step >= s.num ? 'none' : '2px solid var(--border-strong)', color: step >= s.num ? 'white' : 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontFamily: 'var(--font-mono)', fontWeight: 500 }}>{s.num}</div>
-              <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{s.label}</span>
-            </div>
-            {i < arr.length - 1 && <div style={{ flex: 1, height: '2px', background: step > s.num ? 'var(--color-primary)' : 'var(--border-strong)', margin: '0 1rem' }}></div>}
-          </React.Fragment>
-        ))}
-      </div>
+      <nav className="ledger-panel" aria-label="Import progress" style={{ padding: '1.25rem 1.5rem' }}>
+        <strong>Step {step} of 5: {stepLabels[step - 1]}</strong>
+        <details style={{ marginTop: '0.5rem' }}>
+          <summary style={{ cursor: 'pointer', color: 'var(--color-text-secondary)' }}>All import steps</summary>
+          <ol style={{ paddingLeft: '1.5rem', marginTop: '0.75rem' }}>
+            {stepLabels.map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined}>{label}</li>)}
+          </ol>
+        </details>
+      </nav>
 
       {/* STEP 1: UPLOAD */}
       {step === 1 && (
         <div className="ledger-panel" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
           
-          <div>
-            <div className="eyebrow" style={{ marginBottom: '1rem' }}>1. What are you importing?</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div 
-                onClick={() => setImportType('CLASS_ROSTER')}
-                style={{ border: `2px solid ${importType === 'CLASS_ROSTER' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'CLASS_ROSTER' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}
-              >
-                <div style={{ fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>🏫 Class roster</div>
-                <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>The definitive list of students in this cohort. Creates accounts and adds them to the class record. Retakers will be flagged as errors.</div>
-              </div>
-              <div 
-                onClick={() => setImportType('COURSE_ENROLLMENT')}
-                style={{ border: `2px solid ${importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}
-              >
-                <div style={{ fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>📝 Course enrollment list</div>
-                <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Registrar list for a specific course. Allows and flags retakers correctly. Only affects enrollment, not the core cohort record.</div>
-              </div>
+          <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <legend className="eyebrow" style={{ marginBottom: '1rem' }}>1. What are you importing?</legend>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))', gap: '1rem' }}>
+              <label style={{ border: `2px solid ${importType === 'CLASS_ROSTER' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'CLASS_ROSTER' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
+                <input type="radio" name="importType" value="CLASS_ROSTER" checked={importType === 'CLASS_ROSTER'} onChange={() => setImportType('CLASS_ROSTER')} />
+                <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>🏫 Class roster</span>
+                <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>The definitive list of students in this cohort. Creates accounts and adds them to the class record. Retakers will be flagged as errors.</span>
+              </label>
+              <label style={{ border: `2px solid ${importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
+                <input type="radio" name="importType" value="COURSE_ENROLLMENT" checked={importType === 'COURSE_ENROLLMENT'} onChange={() => setImportType('COURSE_ENROLLMENT')} />
+                <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>📝 Course enrollment list</span>
+                <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Registrar list for a specific course. Allows and flags retakers correctly. Only affects enrollment, not the core cohort record.</span>
+              </label>
             </div>
-          </div>
+          </fieldset>
 
           <div>
-             <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.875rem' }}>Course offering</label>
+             <label htmlFor="import-offering" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.875rem' }}>Course offering</label>
               <select 
+                id="import-offering"
+                disabled={offeringsStatus !== 'ready'}
                 value={offeringId} 
                 onChange={e => setOfferingId(e.target.value)}
                 className="select"
                 style={{ width: '100%' }}
               >
-                {offerings.length === 0 && <option value="">Loading offerings…</option>}
+                <option value="">{offeringsStatus === 'loading' ? 'Loading offerings…' : 'Select a course offering'}</option>
                 {offerings.map(o => (
                   <option key={o.id} value={o.id}>
-                    {o.class?.name || o.id} - {o.unit?.code || 'Course'} {o.unit?.title ? `(${o.unit.title})` : ''}
+                    {offeringLabel(o) || o.id}
                   </option>
                 ))}
               </select>
+              {offeringsStatus === 'ready' && offerings.length === 0 && <p role="status">No course offerings are available to your account.</p>}
+              {offeringsStatus === 'error' && <p role="alert">Could not load course offerings. <button type="button" className="btn-inline" onClick={() => setOfferingsAttempt(value => value + 1)}>Try again</button></p>}
           </div>
 
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.875rem' }}>Spreadsheet file (.xlsx or .csv)</label>
+            <label htmlFor="import-file" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.875rem' }}>Spreadsheet file (.xlsx or .csv)</label>
             <input 
+              id="import-file"
               type="file" 
               accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
               onChange={(e) => {
@@ -197,12 +199,12 @@ export default function RosterImportWizard() {
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
             <label style={{ marginRight: 'auto', fontSize: '0.8rem' }}>
               <input type="checkbox" checked={allowExternalAI} onChange={e => setAllowExternalAI(e.target.checked)} />
               {' '}Allow sending roster rows to the external AI parser if this file uses section headings. This may include student names and identifiers.
             </label>
-            <button className="btn-primary" disabled={!file || !importType || isParsing} onClick={handleUpload}>
+            <button className="btn-primary" disabled={!file || !importType || !offeringId || offeringsStatus !== 'ready' || isParsing} onClick={handleUpload}>
               {isParsing ? 'Analyzing structure…' : 'Next step →'}
             </button>
           </div>
@@ -268,6 +270,7 @@ export default function RosterImportWizard() {
         <div className="ledger-panel" style={{ padding: '2rem' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 3</div>
           <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Review extracted data</h3>
+          {selectedOffering && <p>Importing to <strong>{offeringLabel(selectedOffering)}</strong> · {importType === 'CLASS_ROSTER' ? 'Class roster' : 'Course enrollment list'}</p>}
           
           {previewData.structureType === 'SECTION_BASED' && (
              <div style={{ background: 'var(--color-primary-transparent)', color: 'var(--color-primary)', padding: '1rem', borderRadius: '8px', marginBottom: '2rem', fontSize: '0.875rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -298,6 +301,7 @@ export default function RosterImportWizard() {
         <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 4</div>
           <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Simulation complete</h3>
+          {selectedOffering && <p>Importing to <strong>{offeringLabel(selectedOffering)}</strong> · {importType === 'CLASS_ROSTER' ? 'Class roster' : 'Course enrollment list'}</p>}
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>{commitUncertain ? 'These are the simulation results; the final import outcome could not be confirmed.' : 'Review the proposed changes below — nothing has been written to the database yet.'}</p>
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
