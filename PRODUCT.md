@@ -8,7 +8,7 @@ adaptive
 
 ## Users
 
-- **Class representatives (primary users):** Maintain their assigned class roster and student identifiers, create and manage course offerings and groups within their scope, review enrollment or group requests when approval is enabled, and coordinate academic information for students.
+- **Class representatives (primary users):** Are always students. Their representative privileges supplement their student participation: they maintain their assigned class roster and student identifiers, create and manage course offerings and groups within their scope, review enrollment or group requests when approval is enabled, and coordinate academic information for students.
 - **Students:** Register, choose individual course offerings, join or form groups, follow course information, and submit assignments. They can withdraw from an offering and request to join a group.
 - **Institution administrators:** Set up the institution's academic years, classes, course units, recurring curriculum plan, enrollment defaults, and class representatives. They review duplicate student or registration number claims.
 

@@ -3,11 +3,13 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { clearRecoveryEmail, readRecoveryEmail } from '@/lib/recovery-email';
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const emailQuery = searchParams.get('email') || '';
+  const queryValue = searchParams.get('email') || '';
+  const emailQuery = queryValue === 'undefined' ? '' : queryValue;
 
   const [formData, setFormData] = useState({
     email: emailQuery,
@@ -22,9 +24,8 @@ function ResetPasswordForm() {
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (emailQuery) {
-      setFormData(prev => ({ ...prev, email: emailQuery }));
-    }
+    const email = readRecoveryEmail(emailQuery);
+    if (email) setFormData(prev => ({ ...prev, email }));
   }, [emailQuery]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -55,6 +56,7 @@ function ResetPasswordForm() {
         throw new Error(data.error || 'Failed to reset password');
       }
 
+      clearRecoveryEmail();
       setSuccess(true);
       setTimeout(() => {
         router.push('/login');
@@ -76,11 +78,11 @@ function ResetPasswordForm() {
             <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)', letterSpacing: '-0.02em', color: 'var(--color-text-primary)' }}>Talora</span>
           </div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>Reset Password</h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>Enter the 6-digit code sent to your email</p>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>If an account matches, a reset code may have been sent. Check your inbox and enter the 6-digit code below.</p>
         </div>
 
         {error && (
-          <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+          <div role="alert" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
             {error}
           </div>
         )}
@@ -99,22 +101,29 @@ function ResetPasswordForm() {
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
-              <label className="label">Email Address</label>
+              <label htmlFor="reset-email" className="label">Email Address</label>
               <input 
+                id="reset-email"
+                name="email"
                 type="email" 
+                autoComplete="email"
+                spellCheck={false}
                 className="input" 
                 value={formData.email} 
                 onChange={e => setFormData({...formData, email: e.target.value})} 
                 required 
-                readOnly={!!emailQuery}
-                style={{ opacity: emailQuery ? 0.7 : 1 }}
               />
             </div>
 
             <div>
-              <label className="label">6-Digit Code</label>
+              <label htmlFor="reset-code" className="label">6-Digit Code</label>
               <input 
+                id="reset-code"
+                name="code"
                 type="text" 
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
                 className="input" 
                 placeholder="123456"
                 value={formData.code} 
@@ -126,9 +135,12 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="label">New Password</label>
+              <label htmlFor="reset-password" className="label">New Password</label>
               <div style={{ position: 'relative' }}>
                 <input 
+                  id="reset-password"
+                  name="newPassword"
+                  autoComplete="new-password"
                   type={showPassword ? "text" : "password"}
                   className="input" 
                   value={formData.newPassword} 
@@ -139,6 +151,8 @@ function ResetPasswordForm() {
                 />
                 <button 
                   type="button"
+                  aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', padding: 0 }}
                 >
@@ -152,9 +166,12 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="label">Confirm New Password</label>
+              <label htmlFor="reset-confirm-password" className="label">Confirm New Password</label>
               <div style={{ position: 'relative' }}>
                 <input 
+                  id="reset-confirm-password"
+                  name="confirmPassword"
+                  autoComplete="new-password"
                   type={showPassword ? "text" : "password"}
                   className="input" 
                   value={formData.confirmPassword} 
