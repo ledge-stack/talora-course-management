@@ -81,15 +81,11 @@ export default async function GroupsPage() {
         });
 
         if (scopeHeader) {
-          if (!isRep) {
-            const userMembership = await db.groupMembership.findUnique({
-              where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } }
-            });
-            userGroupId = userMembership?.groupId || null;
-            canCreateGroup = !userMembership;
-          } else {
-            canCreateGroup = true;
-          }
+          const userMembership = await db.groupMembership.findUnique({
+            where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } }
+          });
+          userGroupId = userMembership?.groupId || null;
+          canCreateGroup = isRep || !userMembership;
         }
       }
     } catch (e) {
@@ -147,7 +143,7 @@ export default async function GroupsPage() {
         ownRequestDetails={ownRequests.map(request => ({ id: request.id, groupId: request.targetGroupId || request.groupId }))}
         ownPendingGroupIds={ownPendingGroupIds}
         groups={groups} 
-        isUserInGroup={!canCreateGroup}
+        isUserInGroup={!!userGroupId}
         userGroupId={userGroupId}
         currentUserId={currentUserId}
         isRep={isRep}
