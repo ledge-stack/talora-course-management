@@ -10,6 +10,10 @@ This file applies to the entire repository. More specific `AGENTS.md` files may 
 - Where product behavior is unspecified, make the smallest reversible choice consistent with the product record and document the assumption. Ask the product owner only when the missing decision changes access, privacy, institutional policy, or academic records.
 - Avoid representing sample, placeholder, or inferred data as real institutional data.
 
+## Modern web guidance
+
+For web UI, HTML, CSS, and client-side JavaScript tasks, also use the Google Chrome [Modern Web Guidance skill](.agents/skills/modern-web-guidance/SKILL.md). Search for applicable platform guidance before implementation, retrieve relevant guides, and verify compatibility and fallbacks as the skill directs. Use it alongside Impeccable and frontend-design; product, privacy, security, accessibility, and established design requirements in this file still apply. The guidance CLI requires Node.js 22 or newer (the application's Node.js 20 CI target is unchanged). Set `DISABLE_TELEMETRY=1` when invoking the CLI. Source, attribution, and update instructions are recorded in [UPSTREAM.md](.agents/skills/modern-web-guidance/UPSTREAM.md).
+
 ## Impeccable is required for UI and UX work
 
 The Impeccable skill is the project's primary UI/UX design and quality authority. Its project copy is at [`.agents/skills/impeccable/SKILL.md`](.agents/skills/impeccable/SKILL.md), with command references beside it. Follow it for every user-facing web or mobile design change, including copy, forms, empty/error/success states, responsive behavior, accessibility, and visual refinements.
