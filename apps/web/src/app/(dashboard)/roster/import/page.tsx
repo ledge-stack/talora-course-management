@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { readImportResult, type ImportResult } from '@/lib/roster-import-response';
+import { createImportIssueReport } from '@/lib/roster-import-report';
 
 type Offering = { id: string; unit?: { code?: string; title?: string }; class?: { name?: string }; term?: { name?: string } };
 
@@ -117,6 +118,17 @@ export default function RosterImportWizard() {
   };
   const handleExecute = () => void executeImport(true);
   const handleApplyChanges = () => void executeImport(false);
+  const downloadIssues = () => {
+    if (!results) return;
+    const url = URL.createObjectURL(new Blob([createImportIssueReport(results.details)], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'roster-import-issues.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '900px', margin: '0 auto' }}>
@@ -338,6 +350,8 @@ export default function RosterImportWizard() {
             </div>
           )}
 
+          {results.details.some(detail => detail.error || detail.warning) && <button type="button" className="btn-secondary" onClick={downloadIssues}>Download import issues (CSV)</button>}
+
           {importError && <div role="alert" style={{ textAlign: 'left', marginTop: '1rem' }}>
             <p>Could not confirm the import: {importError}</p>
             <p>Some rows may have been applied. Check the roster before starting another import.</p>
@@ -377,6 +391,7 @@ export default function RosterImportWizard() {
             <h4>Import details</h4>
             {results.details.map((detail, index) => <p key={index}>{String(detail.row.fullName || detail.row.studentNumber || 'Unknown row')}: {detail.error || detail.warning}</p>)}
           </div>}
+          {results.details.some(detail => detail.error || detail.warning) && <button type="button" className="btn-secondary" onClick={downloadIssues}>Download import issues (CSV)</button>}
 
           <div style={{ marginTop: '3rem' }}>
             <Link href="/roster" className="btn-primary" style={{ textDecoration: 'none' }}>
