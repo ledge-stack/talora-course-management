@@ -15,7 +15,7 @@ export async function getActiveOfferingId(): Promise<string | null> {
  *
  * Resolution order:
  *  1. The `active_offering_id` cookie — validated against the user's access
- *  2. The user's first enrollment (for students)
+ *  2. The student's most recent active-group membership or enrollment, including representatives
  *  3. The first offering belonging to the user's assigned class (for reps)
  *  4. null — if none of the above match
  *
@@ -25,15 +25,9 @@ export async function getActiveOfferingId(): Promise<string | null> {
 export async function resolveAuthorizedOffering(scope: UserScope): Promise<any | null> {
   const includeRelations = { unit: true, term: true, class: true };
 
-  const isRep = scope.roles.some(
-    (r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN'
-  );
-
   // Determine which classIds this user is authorized to access as a rep
-  const repClassIds = scope.roles
-    .filter((r: any) => r.role === 'CLASS_REPRESENTATIVE' && r.classId)
-    .map((r: any) => r.classId);
-  const isPlatformAdmin = scope.roles.some((r: any) => r.role === 'PLATFORM_ADMIN');
+  const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);
+  const isPlatformAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
 
   // Step 1: Try the cookie value, but validate it
   const cookieOfferingId = await getActiveOfferingId();
@@ -48,12 +42,9 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
   }
 
   // Step 2: For students — try to find an offering where they have an active group membership first
-  if (!isRep) {
-    const account = await db.user.findUnique({ where: { id: scope.userId }, select: { schoolEmailVerifiedAt: true } });
-    if (!account?.schoolEmailVerifiedAt) return null;
-
+  if (scope.roles.some(r => r.role === 'STUDENT')) {
     const latestMembership = await db.groupMembership.findFirst({
-      where: { studentId: scope.userId },
+      where: { studentId: scope.userId, group: { status: { not: 'ARCHIVED' } } },
       orderBy: { joinedAt: 'desc' },
       include: { group: { include: { offering: { include: includeRelations } } } }
     });
