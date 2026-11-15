@@ -5,6 +5,7 @@ import { sendEmail, escapeHtml } from '@/lib/email';
 import { createOtp, hashOtp } from '@/lib/otp';
 
 export const dynamic = 'force-dynamic';
+const publicMessage = 'If an account matches, a reset email has been sent.';
 
 export async function POST(req: Request) {
   try {
@@ -26,14 +27,14 @@ export async function POST(req: Request) {
     }
     const email = identifier.trim().toLowerCase();
     if (!(await rateLimit(`forgot:${email}`, 3, 60 * 60 * 1000)).success)
-      return NextResponse.json({ message: 'If an account matches, a reset email has been sent.' });
+      return NextResponse.json({ message: publicMessage });
 
     // Recovery is email-only; student and registration numbers are not credentials.
     const user = await db.user.findUnique({ where: { email } });
 
     if (!user) {
       // Return success anyway to prevent user enumeration
-      return NextResponse.json({ message: 'If an account matches, a reset email has been sent to your registered address.' });
+      return NextResponse.json({ message: publicMessage });
     }
 
     // Generate OTP
@@ -64,9 +65,9 @@ export async function POST(req: Request) {
       `
     });
     if (!delivery.success) console.error('Password reset email delivery failed');
-    return NextResponse.json({ message: 'If an account matches, a reset email has been sent.' });
-  } catch (error) {
-    console.error('Error in forgot-password:', error);
+    return NextResponse.json({ message: publicMessage });
+  } catch {
+    console.error('Password reset request failed');
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'An error occurred while submitting the request' }, { status: 500 });
   }
 }
