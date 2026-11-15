@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 
 function VerifyForm() {
   const router = useRouter();
@@ -124,7 +125,7 @@ function VerifyForm() {
               : 'Enter the code sent to your school webmail. This unlocks private class, group, and assignment information; it does not verify your student or registration numbers.'
             : deliveryFailed
             ? <>Your account was saved, but we could not send a code to <strong>{email}</strong>. Request a new code below. You can return later by signing in.</>
-            : <>Enter the 6-digit code sent to <strong>{email}</strong>. If it has not arrived, request a new one below.</>}
+            : <>Enter the 6-digit code for <strong>{email}</strong>. If it has not arrived, request a new one below.</>}
         </p>
       </div>
 
@@ -184,6 +185,7 @@ function VerifyForm() {
             </button>
           </p>
           <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Codes expire after 15 minutes. You can request up to 3 new codes per hour. If delivery keeps failing, contact your institution administrator.</p>
+          {!schoolEmailStep && <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Already verified? <Link href="/login" style={{ color: 'var(--color-primary)' }}>Sign in</Link>.</p>}
         </div>
       </form>}
     </>

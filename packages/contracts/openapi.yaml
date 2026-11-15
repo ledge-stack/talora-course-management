@@ -51,11 +51,11 @@ paths:
     post:
       security: []
       summary: Request another sign-in email code
-      description: At most three requests per hour per account address and per client IP. A new code expires in 15 minutes.
+      description: At most three requests per hour per account address and per client IP. A new code expires in 15 minutes. The public response does not disclose account or delivery status.
       responses:
-        '200': { description: Code submitted for delivery }
-        '429': { description: Too many requests }
-        '500': { description: Delivery failed; the pending account remains available for later sign-in and retry }
+        '200': { description: Request processed without revealing account or delivery status; a previous code remains valid if delivery fails }
+        '429': { description: Client IP rate limit exceeded }
+        '500': { description: Request could not be processed }
   /auth/school-email:
     post:
       summary: Attach a configured institutional webmail address and send a mailbox verification code
