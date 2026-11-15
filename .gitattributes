@@ -1,0 +1,2 @@
+# Upstream guides are vendored verbatim; their Markdown includes intentional trailing spaces.
+.agents/skills/modern-web-guidance/guides/** whitespace=-blank-at-eol,-blank-at-eof
