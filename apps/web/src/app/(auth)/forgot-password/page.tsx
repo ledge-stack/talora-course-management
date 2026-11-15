@@ -3,14 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { saveRecoveryEmail } from '@/lib/recovery-email';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [success, setSuccess] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,11 +26,11 @@ export default function ForgotPasswordPage() {
       const data = await res.json();
       
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to process request');
+        throw new Error(data.message || data.error || 'Failed to process request');
       }
 
-      setSuccess(true);
-      router.push(`/reset-password?email=${encodeURIComponent(data.email)}`);
+      saveRecoveryEmail(identifier);
+      router.push('/reset-password');
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -53,18 +52,22 @@ export default function ForgotPasswordPage() {
         </div>
 
         {error && (
-          <div style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+          <div role="alert" style={{ marginBottom: '1.5rem', padding: '0.875rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
             {error}
           </div>
         )}
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <div>
-              <label className="label" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Account email</label>
+              <label htmlFor="recovery-email" className="label" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Account email</label>
               <input 
-                type="text" 
+                id="recovery-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
                 className="input" 
-                placeholder="e.g. 2100700123"
+                placeholder="name@example.com"
                 value={identifier} 
                 onChange={e => setIdentifier(e.target.value)} 
                 required 
