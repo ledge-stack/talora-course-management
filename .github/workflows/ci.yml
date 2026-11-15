@@ -131,6 +131,9 @@ jobs:
       - name: Run Unit Tests (all workspaces)
         run: npm test --workspaces --if-present
 
+      - name: Test destructive seed guard
+        run: node --test packages/database/prisma/seed-safety.test.cjs
+
       - name: Run Web API Tests
         run: npm run test -w apps/web
 
