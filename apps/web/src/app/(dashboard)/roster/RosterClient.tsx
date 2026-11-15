@@ -71,7 +71,8 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
           <div style={{ position: 'relative', maxWidth: '340px', width: '100%' }}>
             <svg style={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input 
-              type="text" 
+              aria-label="Search roster by name or ID"
+              type="search"
               placeholder="Search register by name or ID..." 
               className="input-line"
               value={searchTerm}
@@ -83,6 +84,7 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
           {/* Filter — ruled style */}
           <div style={{ position: 'relative', width: '160px' }}>
             <select 
+              aria-label="Filter roster by group"
               className="input-line" 
               value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
