@@ -478,13 +478,17 @@ export default function GroupsClient({
       const res = await fetch(`/api/v1/groups/${archiveTarget.id}`, {
         method: 'DELETE'
       });
+      if (res.status === 409) {
+        const result = await res.json().catch(() => null);
+        if (result?.code === 'GROUP_HAS_MEMBERS') throw new Error('Groups with members cannot be archived yet. Refresh the group list.');
+      }
       if (!res.ok) throw new Error('Could not archive this group. Please try again.');
       setLocalGroups(prev => prev.filter(g => g.id !== archiveTarget.id));
       setArchiveNotice(`${archiveTarget.name} archived. Its history was retained.`);
       setArchiveTarget(null);
       router.refresh();
-    } catch {
-      setArchiveError('Could not archive this group. Please try again.');
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : 'Could not archive this group. Please try again.');
     } finally {
       archiveBusy.current = false;
       setLoading(false);
@@ -562,7 +566,7 @@ export default function GroupsClient({
   return (
     <>
       {archiveNotice && <p role="status" className="ledger-panel p-4">{archiveNotice}</p>}
-      {archiveTarget && <ArchiveGroupDialog name={archiveTarget.name} busy={loading} error={archiveError}
+      {archiveTarget && <ArchiveGroupDialog name={archiveTarget.name} hasMembers={archiveTarget.membersCount > 0} busy={loading} error={archiveError}
         onConfirm={() => void handleArchiveGroup()}
         onClose={() => { setArchiveTarget(null); setArchiveError(''); requestAnimationFrame(() => groupActionsRef.current?.focus()); }} />}
       {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" aria-label="Your pending requests">
