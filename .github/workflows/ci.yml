@@ -378,3 +378,5 @@ jobs:
         run: npm run test -w apps/web -- --reporter=dot src/test/roster-import-enrollment-db.test.ts
       - name: Test concurrent password reset
         run: npm run test -w apps/web -- --reporter=dot src/test/reset-password-db.test.ts
+      - name: Test concurrent email verification
+        run: npm run test -w apps/web -- --reporter=dot src/test/verify-email-db.test.ts

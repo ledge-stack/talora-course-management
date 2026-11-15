@@ -8,6 +8,7 @@ import { matchesOtp } from '@/lib/otp';
 import { isSchoolEmailAddress } from '@/lib/school-email';
 
 export const dynamic = 'force-dynamic';
+const invalidChallenge = () => NextResponse.json({ error: 'Invalid or expired code. Request a new code, or sign in if already verified.' }, { status: 400 });
 
 
 export async function POST(req: NextRequest) {
@@ -37,25 +38,16 @@ export async function POST(req: NextRequest) {
       include: { roles: true, institution: { select: { schoolEmailDomains: true } } }
     });
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found.' }, { status: 404 });
-    }
-
-    if (user.isEmailVerified) {
-      return NextResponse.json({ error: 'Email is already verified. Please log in.' }, { status: 400 });
-    }
-
-    if (!matchesOtp(user.verificationToken, String(otp).trim())) {
-      return NextResponse.json({ error: 'Invalid verification code.' }, { status: 400 });
-    }
-
-    if (!user.verificationTokenExpires || user.verificationTokenExpires < new Date()) {
-      return NextResponse.json({ error: 'Verification code has expired. Please request a new one.' }, { status: 400 });
-    }
+    if (!user || user.isEmailVerified || !matchesOtp(user.verificationToken, otp.trim()) ||
+        !user.verificationTokenExpires || user.verificationTokenExpires <= new Date()) return invalidChallenge();
 
     // Mark as verified and clear token
-    await db.user.update({
-      where: { id: user.id },
+    const consumed = await db.user.updateMany({
+      where: {
+        id: user.id, email: user.email, isEmailVerified: false, sessionVersion: user.sessionVersion,
+        schoolEmail: user.schoolEmail, verificationToken: user.verificationToken,
+        verificationTokenExpires: { equals: user.verificationTokenExpires, gt: new Date() },
+      },
       data: {
         isEmailVerified: true,
         ...(user.schoolEmail?.toLowerCase() === user.email.toLowerCase() &&
@@ -66,6 +58,7 @@ export async function POST(req: NextRequest) {
         verificationTokenExpires: null,
       }
     });
+    if (consumed.count !== 1) return invalidChallenge();
 
     // Generate JWT and log them in
     const payload: UserScope = {
@@ -107,7 +100,7 @@ export async function POST(req: NextRequest) {
           <p>Best,<br/>The Talora Team</p>
         </div>
       `
-    }).catch(err => console.error('Failed to send welcome email:', err));
+    }).catch(() => console.error('Failed to send welcome email'));
 
     const response = NextResponse.json({
       success: true,
@@ -132,8 +125,8 @@ export async function POST(req: NextRequest) {
     });
 
     return response;
-  } catch (err: any) {
-    console.error('Verification Error:', err);
+  } catch {
+    console.error('Verification failed');
     return NextResponse.json({ error: 'Internal server error during verification.' }, { status: 500 });
   }
 }
