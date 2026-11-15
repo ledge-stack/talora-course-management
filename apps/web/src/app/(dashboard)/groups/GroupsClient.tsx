@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import ClassSettingsModal from './ClassSettingsModal';
 import AssignUngroupedDnD from './AssignUngroupedDnD';
+import ArchiveGroupDialog from './ArchiveGroupDialog';
 
 type Group = {
   id: string;
@@ -83,6 +84,11 @@ export default function GroupsClient({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const groupActionsRef = useRef<HTMLButtonElement | null>(null);
+  const archiveBusy = useRef(false);
+  const [archiveTarget, setArchiveTarget] = useState<Group | null>(null);
+  const [archiveError, setArchiveError] = useState('');
+  const [archiveNotice, setArchiveNotice] = useState('');
   const [dropdownPos, setDropdownPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const MENU_WIDTH = 180;
   const [showRequestsFor, setShowRequestsFor] = useState<string | null>(null);
@@ -463,21 +469,28 @@ export default function GroupsClient({
     }
   };
 
-  const handleDeleteGroup = async (groupId: string) => {
-    if (!confirm('Are you sure you want to delete this group? All members will be removed and groups will be renumbered.')) return;
+  const handleArchiveGroup = async () => {
+    if (!archiveTarget || archiveBusy.current) return;
+    archiveBusy.current = true;
     setLoading(true);
-    // Optimistic UI update
-    setLocalGroups(prev => prev.filter(g => g.id !== groupId));
+    setArchiveError('');
     try {
-      const res = await fetch(`/api/v1/groups/${groupId}`, {
+      const res = await fetch(`/api/v1/groups/${archiveTarget.id}`, {
         method: 'DELETE'
       });
-      if (!res.ok) throw new Error('Failed to delete group');
+      if (res.status === 409) {
+        const result = await res.json().catch(() => null);
+        if (result?.code === 'GROUP_HAS_MEMBERS') throw new Error('Groups with members cannot be archived yet. Refresh the group list.');
+      }
+      if (!res.ok) throw new Error('Could not archive this group. Please try again.');
+      setLocalGroups(prev => prev.filter(g => g.id !== archiveTarget.id));
+      setArchiveNotice(`${archiveTarget.name} archived. Its history was retained.`);
+      setArchiveTarget(null);
       router.refresh();
-    } catch (err: any) {
-      alert(err.message);
-      router.refresh(); // Revert optimistic update on failure
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : 'Could not archive this group. Please try again.');
     } finally {
+      archiveBusy.current = false;
       setLoading(false);
     }
   };
@@ -552,6 +565,10 @@ export default function GroupsClient({
 
   return (
     <>
+      {archiveNotice && <p role="status" className="ledger-panel p-4">{archiveNotice}</p>}
+      {archiveTarget && <ArchiveGroupDialog name={archiveTarget.name} hasMembers={archiveTarget.membersCount > 0} busy={loading} error={archiveError}
+        onConfirm={() => void handleArchiveGroup()}
+        onClose={() => { setArchiveTarget(null); setArchiveError(''); requestAnimationFrame(() => groupActionsRef.current?.focus()); }} />}
       {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" aria-label="Your pending requests">
         <h2 className="text-lg font-semibold">Your pending group requests</h2>
         <p className="text-sm text-text-secondary">Cancelling a request keeps your current group membership.</p>
@@ -828,9 +845,11 @@ export default function GroupsClient({
                           <>
                             <button 
                               className="btn-ghost" 
+                              aria-label={`Actions for ${group.name}`}
                               style={{ padding: '0.4rem', color: 'var(--color-text-muted)' }}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                groupActionsRef.current = e.currentTarget;
                                 if (openDropdownId === group.id) {
                                   setOpenDropdownId(null);
                                   setDropdownPos(null);
@@ -951,9 +970,11 @@ export default function GroupsClient({
                   {canManage && (
                     <button
                       className="btn-ghost"
+                      aria-label={`Actions for ${group.name}`}
                       style={{ padding: '0.4rem', color: 'var(--color-text-muted)', flexShrink: 0 }}
                       onClick={(e) => {
                         e.stopPropagation();
+                        groupActionsRef.current = e.currentTarget;
                         if (openDropdownId === group.id) {
                           setOpenDropdownId(null); setDropdownPos(null);
                         } else {
@@ -1123,10 +1144,10 @@ export default function GroupsClient({
                 Lock group
               </button>
             )}
-            {(isRep || group.leaderId === currentUserId) && (
+            {isRep && (
               <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start', color: 'var(--color-danger)' }}
-                onClick={() => { handleDeleteGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
-                Delete group
+                onClick={() => { setArchiveNotice(''); setArchiveError(''); setArchiveTarget(group); setOpenDropdownId(null); setDropdownPos(null); }}>
+                Archive group
               </button>
             )}
           </div>,

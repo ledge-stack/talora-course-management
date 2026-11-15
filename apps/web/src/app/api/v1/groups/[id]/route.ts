@@ -5,6 +5,7 @@ import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
+class GroupHasMembersError extends Error {}
 
 
 export async function PATCH(
@@ -82,9 +83,12 @@ export async function DELETE(
     if (group.status === 'ARCHIVED') return NextResponse.json({ message: 'Group is already archived', archived: true });
 
     await db.$transaction(async tx => {
+      // Retained memberships are still treated as active throughout the application.
+      // Until history and active membership are separated, archiving would strand students.
+      if (await tx.groupMembership.count({ where: { groupId: group.id } })) throw new GroupHasMembersError();
       await tx.group.update({ where: { id: group.id }, data: { status: 'ARCHIVED', isOpen: false, isLocked: true } });
       await tx.groupChangeRequest.updateMany({
-        where: { groupId: group.id, status: 'PENDING' },
+        where: { OR: [{ groupId: group.id }, { targetGroupId: group.id }], status: 'PENDING' },
         data: { status: 'GROUP_ARCHIVED' },
       });
       await tx.auditLog.create({
@@ -98,6 +102,7 @@ export async function DELETE(
 
     return NextResponse.json({ message: 'Group archived; history has been retained', archived: true });
   } catch (error) {
+    if (error instanceof GroupHasMembersError) return NextResponse.json({ code: 'GROUP_HAS_MEMBERS', message: 'Groups with members cannot be archived yet.' }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     console.error('Error deleting group:', error);
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
