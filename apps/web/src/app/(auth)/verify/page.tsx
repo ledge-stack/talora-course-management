@@ -143,15 +143,19 @@ function VerifyForm() {
 
       {schoolEmailSetup ? <form onSubmit={handleSchoolEmailSetup} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label className="label">School webmail address</label>
-          <input type="email" className="input" placeholder="name@students.mak.ac.ug" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} required />
+          <label htmlFor="school-email" className="label">School webmail address</label>
+          <input id="school-email" name="schoolEmail" autoComplete="email" type="email" className="input" placeholder="name@students.mak.ac.ug" value={schoolEmail} onChange={event => setSchoolEmail(event.target.value)} required />
         </div>
         <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>{loading ? 'Sending code…' : 'Send verification code'}</button>
         <button type="button" className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} onClick={() => { window.location.href = '/'; }}>Continue with limited access</button>
       </form> : <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label className="label">{schoolEmailStep ? 'School webmail code' : 'Verification code'}</label>
+          <label htmlFor="verification-code" className="label">{schoolEmailStep ? 'School webmail code' : 'Verification code'}</label>
           <input 
+            id="verification-code"
+            name="verificationCode"
+            autoComplete="one-time-code"
+            inputMode="numeric"
             type="text" 
             className="input" 
             placeholder="e.g. 123456"
