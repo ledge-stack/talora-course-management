@@ -57,7 +57,6 @@ export const getCachedOfferingKPIs = (offeringId: string, classId: string, termI
         requests,
         issues,
         deadlines,
-        totalSubmissions,
         latestAssignment,
         dbDeadlines,
         offeringSettings,
@@ -71,7 +70,6 @@ export const getCachedOfferingKPIs = (offeringId: string, classId: string, termI
         db.groupChangeRequest.count({ where: { status: 'PENDING', group: { offeringId } } }),
         db.issue.count({ where: { offeringId, status: 'OPEN' } }),
         db.assignment.count({ where: { offeringId, dueDate: { gte: new Date() } } }),
-        db.submission.count({ where: { assignment: { offeringId } } }),
         db.assignment.findFirst({
           where: { offeringId, dueDate: { gte: new Date() } },
           orderBy: { dueDate: 'asc' },
@@ -93,7 +91,6 @@ export const getCachedOfferingKPIs = (offeringId: string, classId: string, termI
         requests,
         issues,
         deadlines,
-        totalSubmissions,
         latestAssignment,
         dbDeadlines,
       };

@@ -23,8 +23,6 @@ export default async function Dashboard() {
     requests: 0,
     issues: 0,
     deadlines: 0,
-    totalEnrolled: 0,
-    totalSubmissions: 0,
   };
 
   let recentActivity: any[] = [];
@@ -107,8 +105,6 @@ export default async function Dashboard() {
         requests: kpiData.requests,
         issues: kpiData.issues,
         deadlines: kpiData.deadlines,
-        totalEnrolled: kpiData.totalEnrolled,
-        totalSubmissions: kpiData.totalSubmissions,
       };
       recentActivity = activityData;
       dbDeadlines = kpiData.dbDeadlines;
@@ -127,7 +123,7 @@ export default async function Dashboard() {
       value: stats.ungrouped.toString(),
       label: 'Ungrouped Students',
       sub: 'Students not yet assigned to any group',
-      link: 'Assign to groups',
+      link: '/groups',
       color: 'var(--color-danger)',
       iconBg: 'var(--color-danger-bg)',
       badge: { text: 'Needs action', cls: 'badge-danger' },
@@ -138,7 +134,7 @@ export default async function Dashboard() {
       value: stats.incomplete.toString(),
       label: 'Incomplete Groups',
       sub: 'Groups below minimum required size',
-      link: 'Review groups',
+      link: '/groups',
       color: 'var(--color-warning)',
       iconBg: 'var(--color-warning-bg)',
       badge: { text: 'Min size: 4', cls: 'badge-warning' },
@@ -160,7 +156,7 @@ export default async function Dashboard() {
       value: stats.issues.toString(),
       label: 'Unresolved Issues',
       sub: 'Open issues requiring your attention',
-      link: 'Go to issues',
+      link: '/issues',
       color: 'var(--color-danger)',
       iconBg: 'var(--color-danger-bg)',
       badge: null,
@@ -177,17 +173,7 @@ export default async function Dashboard() {
       badge: { text: 'Next: Nov 14', cls: 'badge-primary' },
       icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>),
     },
-    {
-      key: 'submissions',
-      value: stats.totalSubmissions.toString(),
-      label: 'Submissions Received',
-      sub: `Out of ${stats.totalEnrolled} students — ${latestAssignment ? latestAssignment.title : 'No active assignments'}`,
-      link: 'View submissions',
-      color: 'var(--color-success)',
-      iconBg: 'var(--color-success-bg)',
-      badge: { text: `${stats.totalEnrolled ? Math.round((stats.totalSubmissions/stats.totalEnrolled)*100) : 0}% submitted`, cls: 'badge-success' },
-      icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>),
-    },
+
   ];
 
   const userRoles = scopeHeader ? (await loadCurrentScope(scopeHeader)).roles.map(r => r.role) : [];
@@ -370,31 +356,13 @@ export default async function Dashboard() {
             ))}
           </div>
 
-          {/* Submission progress */}
           {latestAssignment && (
-            <div className="ledger-panel" style={{ padding: '1.25rem 1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.875rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Submission progress</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>
-                    {latestAssignment.title}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.04em', color: 'var(--color-accent-teal)', lineHeight: 1 }}>
-                    {stats.totalEnrolled ? Math.round((stats.totalSubmissions / stats.totalEnrolled) * 100) : 0}%
-                  </span>
-                  <a href="/assignments" className="btn-inline">View →</a>
-                </div>
+            <div className="ledger-panel" style={{ padding: '1.25rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Next assignment</div>
+                <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>{latestAssignment.title}</div>
               </div>
-              <div className="progress-track" style={{ height: '5px', marginBottom: '0.75rem' }}>
-                <div className="progress-fill" style={{ width: `${stats.totalEnrolled ? (stats.totalSubmissions / stats.totalEnrolled) * 100 : 0}%`, background: 'var(--color-accent-teal)' }} />
-              </div>
-              <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                <span><span style={{ color: 'var(--color-accent-teal)' }}>●</span> {stats.totalSubmissions} submitted</span>
-                <span><span style={{ color: 'var(--color-danger)' }}>●</span> {stats.totalEnrolled - stats.totalSubmissions} pending</span>
-                <span><span style={{ color: 'var(--color-text-muted)' }}>●</span> {stats.totalEnrolled} total</span>
-              </div>
+              <a href="/assignments" className="btn-inline">View assignments →</a>
             </div>
           )}
         </div>
