@@ -85,7 +85,7 @@ export default async function GroupsPage() {
             where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } }
           });
           userGroupId = userMembership?.groupId || null;
-          canCreateGroup = isRep || !userMembership;
+          canCreateGroup = !scope.roles.some((role: { role: string }) => role.role === 'STUDENT') || !userMembership;
         }
       }
     } catch (e) {

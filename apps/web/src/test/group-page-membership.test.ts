@@ -4,7 +4,7 @@ import { canManageOffering } from '@/lib/authorization';
 import GroupsPage from '../app/(dashboard)/groups/page';
 
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-user-scope': 'scope' }) }));
-vi.mock('@/lib/authorization', () => ({ loadCurrentScope: async () => ({ userId: 'student' }), canManageOffering: vi.fn() }));
+vi.mock('@/lib/authorization', () => ({ loadCurrentScope: async () => ({ userId: 'student', roles: [{ role: 'STUDENT' }] }), canManageOffering: vi.fn() }));
 vi.mock('@/lib/getActiveOffering', () => ({ resolveAuthorizedOffering: async () => ({ id: 'offering', term: { name: 'Term' }, unit: { title: 'Unit' }, class: { name: 'Class' }, minGroupSize: 2, maxGroupSize: 5 }) }));
 vi.mock('@/lib/visible-group-requests', () => ({ loadVisibleGroupRequests: async () => [] }));
 vi.mock('../app/(dashboard)/groups/GroupsClient', () => ({ default: () => null }));
@@ -26,7 +26,7 @@ beforeEach(() => {
 
 describe('student membership on the group page', () => {
   it.each([
-    { representative: true, groupId: 'group', canCreate: true },
+    { representative: true, groupId: 'group', canCreate: false },
     { representative: true, groupId: null, canCreate: true },
     { representative: false, groupId: 'group', canCreate: false },
     { representative: false, groupId: null, canCreate: true },
