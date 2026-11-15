@@ -94,6 +94,7 @@ export default function GroupsClient({
   const [showRequestsFor, setShowRequestsFor] = useState<string | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [loading, setLoading] = useState(false);
+  const groupMutationBusy = useRef(false);
   const [leaderContacts, setLeaderContacts] = useState<Record<string, string | null>>({});
   const [contactErrors, setContactErrors] = useState<Record<string, string>>({});
   const [loadingContactFor, setLoadingContactFor] = useState<string | null>(null);
@@ -130,7 +131,7 @@ export default function GroupsClient({
       g.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
       g.leader.toLowerCase().includes(searchTerm.toLowerCase());
       
-    const matchesStatus = statusFilter === 'all' ? true : g.status === statusFilter;
+    const matchesStatus = statusFilter === 'all' || (statusFilter === 'LOCKED' ? !!g.isLocked || g.status === 'LOCKED' : g.status === statusFilter);
     
     return matchesSearch && matchesStatus;
   }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -279,7 +280,9 @@ export default function GroupsClient({
 
   const handleToggleOpen = async (groupId: string, currentIsOpen: boolean, e: React.MouseEvent) => {
     e.stopPropagation();
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, isOpen: !currentIsOpen } : g));
+    if (groupMutationBusy.current) return;
+    groupMutationBusy.current = true;
+    setLoading(true);
     try {
       const res = await fetch(`/api/v1/groups/${groupId}`, {
         method: 'PATCH',
@@ -287,17 +290,23 @@ export default function GroupsClient({
         body: JSON.stringify({ isOpen: !currentIsOpen })
       });
       if (!res.ok) throw new Error('Failed to toggle open status');
+      const result = await res.json();
+      setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, isOpen: result.data.isOpen } : g));
       router.refresh();
     } catch (err: any) {
       alert(err.message);
+    } finally {
+      groupMutationBusy.current = false;
+      setLoading(false);
     }
   };
 
   const handleAddByStudentNumber = async (groupId: string) => {
+    if (groupMutationBusy.current) return;
     const studentNumber = prompt('Enter the student number to add to this group:')?.trim();
     if (!studentNumber) return;
+    groupMutationBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: g.membersCount + 1 } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members`, {
         method: 'POST',
@@ -306,11 +315,13 @@ export default function GroupsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to add student');
+      setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: g.membersCount + 1 } : g));
       alert('Student added successfully!');
       router.refresh();
     } catch (err: any) {
       alert(err.message);
     } finally {
+      groupMutationBusy.current = false;
       setLoading(false);
     }
   };
@@ -388,29 +399,32 @@ export default function GroupsClient({
   };
 
   const handleRemoveMember = async (groupId: string, memberId: string) => {
+    if (groupMutationBusy.current) return;
     if (!confirm('Are you sure you want to remove this member from the group?')) return;
+    groupMutationBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: Math.max(0, g.membersCount - 1) } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}/members/${memberId}`, {
         method: 'DELETE'
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to remove member');
+      setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, membersCount: data.remainingCount } : g));
       setGroupMembers(prev => prev.filter(m => m.id !== memberId));
       router.refresh();
     } catch (err: any) {
       alert(err.message);
     } finally {
+      groupMutationBusy.current = false;
       setLoading(false);
     }
   };
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!showRenameGroup || !newGroupName.trim()) return;
+    if (!showRenameGroup || !newGroupName.trim() || groupMutationBusy.current) return;
+    groupMutationBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === showRenameGroup.id ? { ...g, name: newGroupName } : g));
     try {
       const res = await fetch(`/api/v1/groups/${showRenameGroup.id}`, {
         method: 'PATCH',
@@ -418,20 +432,23 @@ export default function GroupsClient({
         body: JSON.stringify({ name: newGroupName })
       });
       if (!res.ok) throw new Error('Failed to rename group');
+      const result = await res.json();
+      setLocalGroups(prev => prev.map(g => g.id === showRenameGroup.id ? { ...g, name: result.data.name } : g));
       setShowRenameGroup(null);
       router.refresh();
     } catch (err: any) {
       alert(err.message);
     } finally {
+      groupMutationBusy.current = false;
       setLoading(false);
     }
   };
 
   const handleReserveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!showReserveSpot || !reserveStudentNumber.trim()) return;
+    if (!showReserveSpot || !reserveStudentNumber.trim() || groupMutationBusy.current) return;
+    groupMutationBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === showReserveSpot ? { ...g, membersCount: g.membersCount + 1 } : g));
     try {
       const res = await fetch(`/api/v1/groups/${showReserveSpot}/placeholders`, {
         method: 'POST',
@@ -440,20 +457,23 @@ export default function GroupsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to reserve spot');
+      setLocalGroups(prev => prev.map(g => g.id === showReserveSpot ? { ...g, reservedPlaces: (g.reservedPlaces || 0) + 1 } : g));
       setShowReserveSpot(null);
       setReserveStudentNumber('');
       router.refresh();
     } catch (err: any) {
       alert(err.message);
     } finally {
+      groupMutationBusy.current = false;
       setLoading(false);
     }
   };
 
   const handleLockGroup = async (groupId: string) => {
+    if (groupMutationBusy.current) return;
     if (!confirm('Lock this group? Students will no longer be able to join.')) return;
+    groupMutationBusy.current = true;
     setLoading(true);
-    setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, status: 'LOCKED' } : g));
     try {
       const res = await fetch(`/api/v1/groups/${groupId}`, {
         method: 'PATCH',
@@ -461,10 +481,13 @@ export default function GroupsClient({
         body: JSON.stringify({ isLocked: true })
       });
       if (!res.ok) throw new Error('Failed to lock group');
+      const result = await res.json();
+      setLocalGroups(prev => prev.map(g => g.id === groupId ? { ...g, isLocked: result.data.isLocked } : g));
       router.refresh();
     } catch (err: any) {
       alert(err.message);
     } finally {
+      groupMutationBusy.current = false;
       setLoading(false);
     }
   };
@@ -738,6 +761,7 @@ export default function GroupsClient({
                           {canManage ? (
                             <button 
                               onClick={(e) => handleToggleOpen(group.id, group.isOpen, e)}
+                              disabled={loading}
                               className={`badge ${group.isOpen ? 'badge-primary' : 'badge-subtle'}`}
                               style={{ cursor: 'pointer', border: 'none', background: group.isOpen ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.05)' }}
                               title="Click to toggle group open/closed"
@@ -814,7 +838,7 @@ export default function GroupsClient({
                             {group.status === 'COMPLETE' && <span className="badge badge-success">Complete</span>}
                             {group.status === 'FORMING' && <span className="badge badge-primary">Forming</span>}
                             {group.status === 'INCOMPLETE' && <span className="badge badge-warning">Incomplete</span>}
-                            {group.status === 'LOCKED' && <span className="badge badge-subtle">Locked</span>}
+                            {(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-subtle">Locked</span>}
                           </>
                         )}
                       </td>
@@ -946,6 +970,7 @@ export default function GroupsClient({
                     {canManage ? (
                       <button
                         onClick={(e) => handleToggleOpen(group.id, group.isOpen, e)}
+                        disabled={loading}
                         className={`badge ${group.isOpen ? 'badge-primary' : 'badge-subtle'}`}
                         style={{ cursor: 'pointer', border: 'none', background: group.isOpen ? 'var(--color-primary-transparent)' : undefined }}
                         title="Click to toggle open/closed"
@@ -1049,7 +1074,7 @@ export default function GroupsClient({
                         {group.status === 'COMPLETE' && <span className="badge badge-success">Complete</span>}
                         {group.status === 'FORMING' && <span className="badge badge-primary">Forming</span>}
                         {group.status === 'INCOMPLETE' && <span className="badge badge-warning">Incomplete</span>}
-                        {group.status === 'LOCKED' && <span className="badge badge-subtle">Locked</span>}
+                        {(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-subtle">Locked</span>}
                       </>
                     )}
                   </div>
@@ -1126,7 +1151,7 @@ export default function GroupsClient({
               onClick={() => { handleFetchMembers(group.id, 'transfer'); setOpenDropdownId(null); setDropdownPos(null); }}>
               Transfer leadership
             </button>
-            {group.status !== 'LOCKED' && group.membersCount < group.capacity && (
+            {!group.isLocked && group.status !== 'LOCKED' && group.membersCount + (group.reservedPlaces || 0) < group.capacity && (
               <>
                 <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start' }}
                   onClick={() => { handleAddByStudentNumber(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
@@ -1138,7 +1163,7 @@ export default function GroupsClient({
                 </button>
               </>
             )}
-            {group.status !== 'LOCKED' && (
+            {isRep && !group.isLocked && group.status !== 'LOCKED' && (
               <button className="btn-ghost" style={{ padding: '0.5rem', fontSize: '0.8125rem', justifyContent: 'flex-start', color: 'var(--color-warning)' }}
                 onClick={() => { handleLockGroup(group.id); setOpenDropdownId(null); setDropdownPos(null); }}>
                 Lock group
@@ -1374,7 +1399,7 @@ export default function GroupsClient({
           {showUngrouped && (
             <AssignUngroupedDnD
               ungroupedStudents={ungroupedStudents}
-              groups={groups.filter(g => g.status !== 'LOCKED')}
+              groups={localGroups.filter(g => !g.isLocked && g.status !== 'LOCKED')}
               loading={loading}
               onClose={() => setShowUngrouped(false)}
               onBulkAssign={handleBulkAutoAssign}
