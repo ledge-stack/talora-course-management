@@ -81,7 +81,7 @@ paths:
       security: []
       summary: Request a 15-minute email password-reset code
       responses:
-        '200': { description: Request processed }
+        '200': { description: Request processed; the response does not disclose whether an account exists or delivery succeeded }
   /auth/reset-password:
     post:
       security: []
