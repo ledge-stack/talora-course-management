@@ -30,7 +30,7 @@ describe('roster import identifier conflicts', () => {
     vi.mocked(db.user.findFirst).mockResolvedValueOnce({ id: 'student', registrationNumber: 'REG-B' } as never).mockResolvedValueOnce({ id: 'student' } as never);
     const body = await (await POST(request(false, ' reg - b ', '24 / U / 123'))).json();
     expect(body.data.errors).toBe(0);
-    expect(db.user.findFirst).toHaveBeenNthCalledWith(1, { where: { studentNumber: '24/U/123', institutionId: 'institution' }, select: { id: true, registrationNumber: true } });
+    expect(db.user.findFirst).toHaveBeenNthCalledWith(1, { where: { studentNumber: '24/U/123', institutionId: 'institution' }, select: { id: true, registrationNumber: true, email: true } });
     expect(commitImportEnrollment).toHaveBeenCalledWith(expect.objectContaining({ studentNumber: '24/U/123', registrationNumber: 'REG-B' }));
   });
   it('does not silently fill a missing registration number on an existing account', async () => {

@@ -5,7 +5,7 @@ import { db } from '@talora/database';
 import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
-import { duplicateImportRowIndexes, importIdentifiersConflict, IMPORT_IDENTIFIER_CONFLICT, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from '@/lib/roster-import-identifiers';
+import { duplicateImportRowIndexes, importEmailConflict, importIdentifiersConflict, IMPORT_EMAIL_CONFLICT, IMPORT_IDENTIFIER_CONFLICT, normalizeImportEmail, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from '@/lib/roster-import-identifiers';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -182,7 +182,7 @@ export async function POST(request: Request) {
       }
       if (duplicateRows.has(index)) {
         results.errors++;
-        results.details.push({ row: data, error: 'Duplicate student or registration number in this file. Correct each duplicate row before importing.' });
+        results.details.push({ row: data, error: 'Duplicate student number, registration number, or email in this file. Correct each duplicate row before importing.' });
         continue;
       }
 
@@ -190,7 +190,7 @@ export async function POST(request: Request) {
       let isGroupUpdated = false;
 
       const studentNumber = normalizeImportStudentNumber(data.studentNumber);
-      const email = data.email?.trim() || null;
+      const email = typeof data.email === 'string' ? normalizeImportEmail(data.email) || null : null;
       const registrationNumber = typeof data.registrationNumber === 'string' ? normalizeImportRegistrationNumber(data.registrationNumber) || null : null;
       if (!studentNumber) {
         results.errors++;
@@ -215,11 +215,17 @@ export async function POST(request: Request) {
 
       try {
         // 2. Find or Create User
-        let user: { id: string; registrationNumber: string | null } | null = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId }, select: { id: true, registrationNumber: true } });
+        let user: { id: string; registrationNumber: string | null; email: string } | null = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId }, select: { id: true, registrationNumber: true, email: true } });
         const registrationOwner = registrationNumber ? await db.user.findFirst({ where: { registrationNumber, institutionId: offering.term.institutionId }, select: { id: true } }) : null;
         if (importIdentifiersConflict(user, registrationOwner, registrationNumber)) {
           results.errors++;
           results.details.push({ row: data, error: IMPORT_IDENTIFIER_CONFLICT });
+          continue;
+        }
+        const otherEmailOwner = email ? await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, ...(user ? { id: { not: user.id } } : {}) }, select: { id: true } }) : null;
+        if (importEmailConflict(user, otherEmailOwner, email)) {
+          results.errors++;
+          results.details.push({ row: data, error: IMPORT_EMAIL_CONFLICT });
           continue;
         }
         const enrollmentExists = user ? await db.enrollment.findUnique({
@@ -241,7 +247,7 @@ export async function POST(request: Request) {
           continue;
         }
         if (dryRun) {
-          if (!user) user = { id: `temp-user-${studentNumber}`, registrationNumber };
+          if (!user) user = { id: `temp-user-${studentNumber}`, registrationNumber, email: email! };
           isNewEnrollment = !enrollmentExists;
         } else {
           // Hash outside the transaction; the helper re-reads the user and policy before any write.
@@ -251,7 +257,7 @@ export async function POST(request: Request) {
             studentNumber, fullName: data.fullName, email, registrationNumber: registrationNumber ?? undefined,
             passwordHash, addClassRole: importType === 'CLASS_ROSTER' && !isRetaker, actorId: scope.userId,
           });
-          user = { id: committed.userId, registrationNumber };
+          user = { id: committed.userId, registrationNumber, email: email ?? user?.email ?? '' };
           isNewEnrollment = committed.created;
         }
 

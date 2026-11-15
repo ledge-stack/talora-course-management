@@ -133,6 +133,40 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
       await db.institution.delete({ where: { id: other.id } });
     }
   }, 30000);
+  it('rejects a globally claimed email regardless of case without creating a local account', async () => {
+    const other = await db.institution.create({ data: { name: 'Synthetic email institution', code: `email-other-${id}` } });
+    const email = `Shared-${id}@example.test`;
+    const localNumber = `email-local-${id}`;
+    try {
+      await db.user.create({ data: { institutionId: other.id, email, fullName: 'Synthetic Foreign', studentNumber: `email-foreign-${id}`, passwordHash: 'synthetic-hash' } });
+      await expect(commitImportEnrollment({ ...input(), studentNumber: localNumber, registrationNumber: `EMAIL-${id.toUpperCase()}`, email: `  ${email.toLowerCase()}  ` })).rejects.toThrow('The email address needs administrator review.');
+      expect(await db.user.count({ where: { institutionId, studentNumber: localNumber } })).toBe(0);
+    } finally {
+      await db.user.deleteMany({ where: { institutionId: other.id } });
+      await db.institution.delete({ where: { id: other.id } });
+    }
+  }, 30000);
+  it('matches email case without changing an existing verified address', async () => {
+    const email = `Mixed-${id}@example.test`;
+    const student = await db.user.create({ data: { institutionId, email, fullName: 'Synthetic Existing', studentNumber: `mixed-${id}`, passwordHash: 'synthetic-hash', isEmailVerified: true } });
+    const result = await commitImportEnrollment({ ...input(), studentNumber: `mixed-${id}`, registrationNumber: undefined, email: ` ${email.toLowerCase()} ` });
+    expect(result.userId).toBe(student.id);
+    const after = await db.user.findUniqueOrThrow({ where: { id: student.id }, select: { email: true, isEmailVerified: true } });
+    expect(after).toEqual({ email, isEmailVerified: true });
+  }, 30000);
+  it('does not write duplicate email rows and still processes an unrelated row', async () => {
+    const number = `26email-valid-${id}`;
+    const valid = await db.user.create({ data: { institutionId, email: `unique-${id}@example.test`, fullName: 'Synthetic Valid', studentNumber: number, passwordHash: 'synthetic-hash' } });
+    const csv = `Name,Number,Email\nOne,26email-a-${id},Shared-${id}@example.test\nTwo,26email-b-${id}, shared-${id}@example.test \nValid,${number},unique-${id}@example.test\n`;
+    const form = new FormData(); form.append('file', new File([csv], 'sample.csv', { type: 'text/csv' }));
+    form.append('offeringId', offeringId); form.append('importType', 'COURSE_ENROLLMENT'); form.append('structureType', 'FLAT'); form.append('dryRun', 'false');
+    form.append('mapping', JSON.stringify({ 0: 'fullName', 1: 'studentNumber', 2: 'email' }));
+    const response = await executeImport(new Request('http://localhost', { method: 'POST', headers: { 'x-user-scope': 'synthetic' }, body: form }));
+    const body = await response.json();
+    expect(body.data.errors).toBe(2); expect(body.data.enrolled).toBe(1);
+    expect(await db.enrollment.count({ where: { offeringId, studentId: valid.id } })).toBe(1);
+    expect(await db.user.count({ where: { institutionId, email: { equals: `shared-${id}@example.test`, mode: 'insensitive' } } })).toBe(0);
+  }, 30000);
   it('previews and commits only unrelated rows when a file repeats a student number', async () => {
     const validNumber = `26valid${id}`;
     const duplicateNumber = `26dup${id}`;

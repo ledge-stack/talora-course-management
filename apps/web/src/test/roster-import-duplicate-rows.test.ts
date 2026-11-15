@@ -30,9 +30,9 @@ describe('duplicate import rows', () => {
     const response = await POST(request(dryRun)); const body = await response.json();
     expect(response.status).toBe(200); expect(body.data.errors).toBe(3); expect(body.data.unchanged).toBe(1);
     expect(body.data.details).toHaveLength(3);
-    expect(body.data.details.every((detail: { error: string }) => detail.error.includes('Duplicate student or registration number'))).toBe(true);
+    expect(body.data.details.every((detail: { error: string }) => detail.error.includes('Duplicate student number, registration number, or email'))).toBe(true);
     expect(db.user.findFirst).toHaveBeenCalledTimes(2);
-    expect(db.user.findFirst).toHaveBeenNthCalledWith(1, { where: { studentNumber: '24/U/444', institutionId: 'institution' }, select: { id: true, registrationNumber: true } });
+    expect(db.user.findFirst).toHaveBeenNthCalledWith(1, { where: { studentNumber: '24/U/444', institutionId: 'institution' }, select: { id: true, registrationNumber: true, email: true } });
     expect(commitImportEnrollment).toHaveBeenCalledTimes(dryRun ? 0 : 1);
   });
 });
