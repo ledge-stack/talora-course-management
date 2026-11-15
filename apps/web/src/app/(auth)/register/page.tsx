@@ -259,33 +259,36 @@ export default function RegisterPage() {
           {!otpSent ? (
             <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
               <div>
-                <label style={mono6}>Full name</label>
-                <input type="text" style={lineInput} placeholder="e.g. Nakato Amina" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                <label htmlFor="registration-name" style={mono6}>Full name</label>
+                <input id="registration-name" name="name" autoComplete="name" type="text" style={lineInput} placeholder="e.g. Nakato Amina" value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
               </div>
               <div>
-                <label style={mono6}>Email address for sign-in</label>
-                <input type="email" style={lineInput} placeholder="name@example.com" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                <label htmlFor="registration-email" style={mono6}>Email address for sign-in</label>
+                <input id="registration-email" name="email" autoComplete="email" type="email" style={lineInput} placeholder="name@example.com" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
               </div>
               <div>
-                <label style={mono6}>School webmail (optional)</label>
-                <input type="email" style={lineInput} placeholder="name@students.mak.ac.ug" value={formData.schoolEmail} onChange={e => setFormData({...formData, schoolEmail: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} />
-                <p style={{ margin: '0.45rem 0 0', color: 'var(--color-text-muted)', fontSize: '0.75rem', lineHeight: 1.5 }}>
+                <label htmlFor="registration-school-email" style={mono6}>School webmail (optional)</label>
+                <input id="registration-school-email" name="schoolEmail" aria-describedby="school-email-help" type="email" style={lineInput} placeholder="name@students.mak.ac.ug" value={formData.schoolEmail} onChange={e => setFormData({...formData, schoolEmail: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} />
+                <p id="school-email-help" style={{ margin: '0.45rem 0 0', color: 'var(--color-text-muted)', fontSize: '0.75rem', lineHeight: 1.5 }}>
                   Verify your school mailbox to access private class, group, and assignment information. If unavailable, you can still enroll with your sign-in email. Email verification confirms mailbox access, not your student or registration numbers.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '1.25rem' }}>
                 <div style={{ flex: 1 }}>
-                  <label style={mono6}>Student number</label>
-                  <input type="text" style={lineInput} placeholder="21007…" value={formData.studentNumber} onChange={e => setFormData({...formData, studentNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                  <label htmlFor="registration-student-number" style={mono6}>Student number</label>
+                  <input id="registration-student-number" name="studentNumber" type="text" style={lineInput} placeholder="21007…" value={formData.studentNumber} onChange={e => setFormData({...formData, studentNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={mono6}>Reg. number</label>
-                  <input type="text" style={lineInput} placeholder="21/U/…" value={formData.registrationNumber} onChange={e => setFormData({...formData, registrationNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
+                  <label htmlFor="registration-number" style={mono6}>Reg. number</label>
+                  <input id="registration-number" name="registrationNumber" type="text" style={lineInput} placeholder="21/U/…" value={formData.registrationNumber} onChange={e => setFormData({...formData, registrationNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
               </div>
               <div>
-                <label style={mono6}>Phone number</label>
+                <label htmlFor="registration-phone" style={mono6}>Phone number</label>
                 <PhoneInput
+                  id="registration-phone"
+                  name="phoneNumber"
+                  autoComplete="tel"
                   flags={flags}
                   international
                   defaultCountry="UG"
@@ -296,20 +299,17 @@ export default function RegisterPage() {
                 />
               </div>
               <div>
-                <label style={mono6}>Password</label>
+                <label htmlFor="registration-password" style={mono6}>Password</label>
                 <div style={{ position: 'relative' }}>
-                  <input type={showPassword ? 'text' : 'password'} style={{ ...lineInput, paddingRight: '2rem' }} placeholder="Create a strong password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required minLength={8} />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}>
+                  <input id="registration-password" name="password" autoComplete="new-password" type={showPassword ? 'text' : 'password'} style={{ ...lineInput, paddingRight: '3rem' }} placeholder="Create a strong password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required minLength={8} />
+                  <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} style={{ minWidth: '44px', minHeight: '44px', justifyContent: 'center', position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', padding: 0, cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}>
                     {showPassword ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>}
                   </button>
                 </div>
               </div>
 
               <label htmlFor="accept-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', padding: '0.875rem', borderRadius: '8px', background: acceptedTerms ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.02)', border: `1.5px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-subtle)'}`, transition: 'all 0.2s ease' }}>
-                <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }} />
-                <div style={{ flexShrink: 0, width: '18px', height: '18px', borderRadius: '4px', border: `2px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-strong)'}`, background: acceptedTerms ? 'var(--color-primary)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease', marginTop: '1px' }}>
-                  {acceptedTerms && <svg width="10" height="10" viewBox="0 0 13 13" fill="none"><path d="M2 6.5L5 9.5L11 3.5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                </div>
+                <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ flexShrink: 0, width: '18px', height: '18px', accentColor: 'var(--color-primary)', marginTop: '1px' }} />
                 <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.5, userSelect: 'none' }}>
                   I agree to the{' '}
                   <Link href="/terms" target="_blank" style={{ color: 'var(--color-primary)', fontWeight: 500 }}>Terms and Conditions</Link>
