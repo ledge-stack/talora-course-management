@@ -158,8 +158,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://talora:talorapassword@localhost:5432/taloradb
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-disposable-local-setup-secret-at-least-32-characters
     steps:
       - uses: actions/checkout@v4
 
@@ -191,6 +202,11 @@ jobs:
 
       - name: Verify reapplication approval backfill
         run: node scripts/test-reapplication-migration.cjs
+
+      - name: Verify local web and worker startup
+        env:
+          TALORA_LOCAL_SMOKE: '1'
+        run: bash scripts/smoke-local-startup.sh
 
   # Test upgrading an existing installation as well as creating a fresh one.
   # This database is disposable and contains synthetic data only.
