@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@talora/database', () => ({
   db: {
-    user: { findUnique: vi.fn(), update: vi.fn() },
+    user: { findUnique: vi.fn(), updateMany: vi.fn() },
     mobileSession: { create: vi.fn() },
   },
 }));
@@ -14,6 +14,7 @@ vi.mock('@/lib/school-email', () => ({ isSchoolEmailAddress: vi.fn().mockReturnV
 
 import { db } from '@talora/database';
 import { signJwt } from '@talora/auth';
+import { isSchoolEmailAddress } from '@/lib/school-email';
 import { POST } from '../app/api/v1/auth/verify/route';
 
 describe('mobile email verification session', () => {
@@ -29,6 +30,7 @@ describe('mobile email verification session', () => {
       institution: { schoolEmailDomains: ['students.mak.ac.ug'] },
     } as never);
     vi.mocked(db.mobileSession.create).mockResolvedValue({ id: 'session-1' } as never);
+    vi.mocked(db.user.updateMany).mockResolvedValue({ count: 1 });
   });
 
   it('returns a revocable bearer token to mobile without a browser cookie', async () => {
@@ -70,7 +72,55 @@ describe('mobile email verification session', () => {
       body: JSON.stringify({ email: 'student@example.edu', otp: '123456' }),
     }) as never);
     expect(response.status).toBe(400);
-    expect(db.user.update).not.toHaveBeenCalled();
+    expect(db.user.updateMany).not.toHaveBeenCalled();
     expect(signJwt).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a session when the challenge was already consumed or replaced', async () => {
+    vi.mocked(db.user.updateMany).mockResolvedValueOnce({ count: 0 });
+    const response = await POST(new Request('https://talora.test/api/v1/auth/verify', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.edu', otp: '123456' }),
+    }) as never);
+    expect(response.status).toBe(400);
+    expect(signJwt).not.toHaveBeenCalled();
+    expect(db.mobileSession.create).not.toHaveBeenCalled();
+  });
+
+  it('does not distinguish unknown, verified, invalid and expired challenges', async () => {
+    const request = () => new Request('https://talora.test/api/v1/auth/verify', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'student@example.edu', otp: '123456' }),
+    }) as never;
+    vi.mocked(db.user.findUnique).mockResolvedValueOnce(null);
+    const unknown = await POST(request());
+    const expected = { status: unknown.status, body: await unknown.json() };
+    vi.mocked(db.user.findUnique).mockResolvedValueOnce({ isEmailVerified: true } as never);
+    const verified = await POST(request());
+    expect({ status: verified.status, body: await verified.json() }).toEqual(expected);
+    vi.mocked(db.user.findUnique).mockResolvedValueOnce({ isEmailVerified: false, verificationToken: null, verificationTokenExpires: null } as never);
+    const invalid = await POST(request());
+    expect({ status: invalid.status, body: await invalid.json() }).toEqual(expected);
+    vi.mocked(db.user.findUnique).mockResolvedValueOnce({ isEmailVerified: false, verificationToken: 'hashed', verificationTokenExpires: new Date(Date.now() - 1_000) } as never);
+    const expired = await POST(request());
+    expect({ status: expired.status, body: await expired.json() }).toEqual(expected);
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+    expect(signJwt).not.toHaveBeenCalled();
+  });
+
+  it('preserves school mailbox verification when the trusted address matches', async () => {
+    vi.mocked(isSchoolEmailAddress).mockReturnValue(true);
+    vi.mocked(db.user.findUnique).mockResolvedValueOnce({
+      id: 'student-1', email: 'student@example.edu', fullName: 'Student',
+      isEmailVerified: false, verificationToken: 'hashed', verificationTokenExpires: new Date(Date.now() + 60_000),
+      schoolEmail: 'student@example.edu', sessionVersion: 3, roles: [], institution: { schoolEmailDomains: ['example.edu'] },
+    } as never);
+    const response = await POST(new Request('https://talora.test/api/v1/auth/verify', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'student@example.edu', otp: '123456' }),
+    }) as never);
+    expect(response.status).toBe(200);
+    expect(db.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      schoolEmailVerifiedAt: expect.any(Date), schoolEmailVerificationToken: null, schoolEmailVerificationExpires: null,
+    }) }));
   });
 });
