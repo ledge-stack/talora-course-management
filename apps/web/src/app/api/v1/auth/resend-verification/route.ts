@@ -5,6 +5,8 @@ import { rateLimit } from '@/lib/rateLimit';
 import { createOtp, hashOtp } from '@/lib/otp';
 
 export const dynamic = 'force-dynamic';
+const publicMessage = 'If the account needs verification, a code may be sent. Check your inbox and spam folder, or try again later.';
+const publicResponse = () => NextResponse.json({ success: true, message: publicMessage });
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,18 +29,12 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!(await rateLimit(`resend-verification:${normalizedEmail}`, 3, 60 * 60 * 1000)).success) {
-      return NextResponse.json({ error: 'Too many requests. Please wait before requesting another code.' }, { status: 429 });
+      return publicResponse();
     }
 
     const user = await db.user.findUnique({ where: { email: normalizedEmail } });
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found.' }, { status: 404 });
-    }
-
-    if (user.isEmailVerified) {
-      return NextResponse.json({ error: 'Email is already verified. Please log in.' }, { status: 400 });
-    }
+    if (!user || user.isEmailVerified) return publicResponse();
 
     const otp = createOtp();
     const hashedOtp = hashOtp(otp);
@@ -75,12 +71,12 @@ export async function POST(req: NextRequest) {
         where: { id: user.id, verificationToken: hashedOtp, isEmailVerified: false },
         data: { verificationToken: user.verificationToken, verificationTokenExpires: user.verificationTokenExpires },
       });
-      return NextResponse.json({ error: 'Failed to resend verification email. Please check your email configuration or try again.' }, { status: 500 });
+      return publicResponse();
     }
 
-    return NextResponse.json({ success: true, message: 'A new verification code has been sent.' }, { status: 200 });
-  } catch (err: any) {
-    console.error('Resend Verification Error:', err);
+    return publicResponse();
+  } catch {
+    console.error('Verification resend failed');
     return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
   }
 }
