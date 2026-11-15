@@ -1,7 +1,7 @@
 import { PrismaClient, RoleType, GroupStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { assertSafeSeedTarget } from './seed-safety.cjs';
 
-const { assertSafeSeedTarget } = require('./seed-safety.cjs');
 assertSafeSeedTarget(process.env);
 
 const prisma = new PrismaClient();
