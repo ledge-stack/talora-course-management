@@ -17,6 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let userInitials = 'U';
   let userName = 'Unknown User';
   let userRole = 'Student';
+  let canAccessRoster = false;
   let unreadCount = 0;
   let userNeedsOnboarding = false;
   let currentUserId = '';
@@ -30,6 +31,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
+      canAccessRoster = payload.roles.some(role => role.role === 'PLATFORM_ADMIN' || role.role === 'CLASS_REPRESENTATIVE');
       const { db } = await import('@talora/database');
       const user = await db.user.findUnique({ where: { id: payload.userId } });
       if (user) {
@@ -117,7 +119,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <DashboardClientShell sidebarContent={sidebarContent} topbarContent={topbarContent}>
+    <DashboardClientShell sidebarContent={sidebarContent} topbarContent={topbarContent} canAccessRoster={canAccessRoster}>
       {children}
     </DashboardClientShell>
   );

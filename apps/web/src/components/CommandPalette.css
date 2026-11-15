@@ -8,15 +8,17 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 100;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 15vh;
   animation: cmdkOverlayFadeIn 0.2s ease-out;
 }
 
 .cmdk-dialog {
-  width: 100%;
+  position: fixed;
+  top: 15vh;
+  left: 0;
+  right: 0;
+  z-index: 101;
+  margin: auto;
+  width: calc(100% - 2rem);
   max-width: 640px;
   background: var(--color-bg-sidebar);
   border: 1px solid var(--border-subtle);
@@ -24,6 +26,18 @@
   box-shadow: 0 16px 70px rgba(0, 0, 0, 0.4);
   overflow: hidden;
   animation: cmdkDialogSlideIn 0.2s ease-out;
+}
+
+.cmdk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .cmdk-input-wrapper {
@@ -53,7 +67,10 @@
 .cmdk-close {
   background: var(--color-bg-surface-hover);
   border-radius: 6px;
-  padding: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
   display: flex;
   color: var(--color-text-secondary);
   transition: all var(--transition-fast);
@@ -65,9 +82,13 @@
 }
 
 .cmdk-dialog [cmdk-list] {
-  max-height: 400px;
+  max-height: min(400px, 60dvh);
   overflow: auto;
   padding: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmdk-dialog-overlay, .cmdk-dialog { animation: none; }
 }
 
 .cmdk-dialog [cmdk-empty] {

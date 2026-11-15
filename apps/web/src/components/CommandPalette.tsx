@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
+import * as Dialog from '@radix-ui/react-dialog';
 import { Search, Compass, Users, LayoutDashboard, Settings, LogOut, X } from 'lucide-react';
 import './CommandPalette.css';
 
-export default function CommandPalette() {
+export default function CommandPalette({ canAccessRoster = false }: { canAccessRoster?: boolean }) {
   const [open, setOpen] = useState(false);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const router = useRouter();
 
   // Toggle the menu when ⌘K is pressed
@@ -15,31 +17,35 @@ export default function CommandPalette() {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((open) => !open);
+        if (!open) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setOpen(!open);
       }
     };
 
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
-  }, []);
+  }, [open]);
 
   const runCommand = (command: () => void) => {
     setOpen(false);
     command();
   };
 
-  if (!open) return null;
-
   return (
-    <div className="cmdk-dialog-overlay" onClick={() => setOpen(false)}>
-      <div className="cmdk-dialog" onClick={(e) => e.stopPropagation()}>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="cmdk-dialog-overlay" />
+        <Dialog.Content className="cmdk-dialog" aria-describedby={undefined} onCloseAutoFocus={(event) => {
+          if (previousFocus.current?.isConnected) { event.preventDefault(); previousFocus.current.focus(); }
+        }}>
+        <Dialog.Title className="cmdk-visually-hidden">Search Talora</Dialog.Title>
         <Command label="Global Command Menu">
           <div className="cmdk-input-wrapper">
             <Search className="cmdk-icon" size={18} />
-            <Command.Input placeholder="Search pages or type a command..." autoFocus />
-            <button className="cmdk-close" onClick={() => setOpen(false)}>
+            <Command.Input aria-label="Search pages and commands" placeholder="Search pages…" autoFocus />
+            <Dialog.Close className="cmdk-close" aria-label="Close search">
               <X size={16} />
-            </button>
+            </Dialog.Close>
           </div>
 
           <Command.List>
@@ -50,10 +56,10 @@ export default function CommandPalette() {
                 <LayoutDashboard className="cmdk-item-icon" size={16} />
                 Dashboard
               </Command.Item>
-              <Command.Item onSelect={() => runCommand(() => router.push('/roster'))}>
+              {canAccessRoster && <Command.Item onSelect={() => runCommand(() => router.push('/roster'))}>
                 <Users className="cmdk-item-icon" size={16} />
                 Class Roster
-              </Command.Item>
+              </Command.Item>}
               <Command.Item onSelect={() => runCommand(() => router.push('/groups'))}>
                 <Compass className="cmdk-item-icon" size={16} />
                 Groups
@@ -83,7 +89,8 @@ export default function CommandPalette() {
             </Command.Group>
           </Command.List>
         </Command>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
