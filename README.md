@@ -98,6 +98,8 @@ docker compose exec -T redis redis-cli ping
 
 Wait until PostgreSQL accepts connections and Redis responds `PONG` before proceeding. Compose does not configure health checks or persistent volumes; removing or recreating containers can discard local data. MinIO is optional and is not a substitute for the R2 configuration used by the current course-material upload code.
 
+If you need the optional MinIO container, start it with `docker compose up -d minio` and check `curl -f http://localhost:9000/minio/health/ready`. It requires access to its image registry and has no Compose health check. It is not required for the web startup below.
+
 ```bash
 npm run prisma:generate -w packages/database
 npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
