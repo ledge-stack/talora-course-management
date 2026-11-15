@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
 import { commitImportEnrollment } from '../lib/roster-import-enrollment';
-import { addGroupMember, createGroupWithNextNumber, transferGroupMember } from '../lib/group-membership';
+import { addGroupMember, createOrJoinImportedGroup, transferGroupMember } from '../lib/group-membership';
 vi.mock('../lib/roster-import-enrollment', () => ({ commitImportEnrollment: vi.fn(), ImportEnrollmentConflict: class extends Error {} }));
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
-vi.mock('../lib/group-membership', () => ({ createGroupWithNextNumber: vi.fn(), addGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
+vi.mock('../lib/group-membership', () => ({ createOrJoinImportedGroup: vi.fn(), ImportedGroupConflict: class extends Error {}, addGroupMember: vi.fn(), transferGroupMember: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {
   courseOffering: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() }, user: { findFirst: vi.fn() },
   enrollment: { findUnique: vi.fn(), create: vi.fn() }, group: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
@@ -21,6 +21,7 @@ function request(dryRun: boolean, rows = 'Sample,24/U/123,Group A\n') {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: false });
+  vi.mocked(createOrJoinImportedGroup).mockResolvedValue({ joined: true });
   vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: null, maxGroupSize: 2, minGroupSize: 1 } as never);
   vi.mocked(db.institution.findUnique).mockResolvedValue({ enrollmentRequiresApproval: false } as never);
   vi.mocked(db.user.findFirst).mockResolvedValue({ id: 'student' } as never);
@@ -81,7 +82,7 @@ describe('roster import group rules', () => {
     const body = await (await POST(request(false))).json();
     expect(body.data.errors).toBe(1);
     expect(body.data.details[0].error).toContain('Create the target group');
-    expect(createGroupWithNextNumber).not.toHaveBeenCalled();
+    expect(createOrJoinImportedGroup).not.toHaveBeenCalled();
   });
   it('rejects an archived target during simulation', async () => {
     vi.mocked(db.group.findFirst).mockResolvedValue({ id: 'target', offeringId: 'offering', name: 'Group A', status: 'ARCHIVED', isLocked: false, _count: { memberships: 0, placeholders: 0 } } as never);
@@ -97,9 +98,8 @@ describe('roster import group rules', () => {
   });
   it('creates a new group with its first member using the shared allocator', async () => {
     vi.mocked(db.group.findFirst).mockResolvedValue(null);
-    vi.mocked(createGroupWithNextNumber).mockResolvedValue({ id: 'new', name: 'Group 1' } as never);
     const body = await (await POST(request(false))).json();
-    expect(createGroupWithNextNumber).toHaveBeenCalledWith('offering', 'student', { addLeaderAsMember: true, displayName: 'Group A' });
+    expect(createOrJoinImportedGroup).toHaveBeenCalledWith('offering', 'student', 'Group A');
     expect(db.group.update).not.toHaveBeenCalled();
     expect(body.data.updated).toBe(1);
     expect(db.groupMembership.create).not.toHaveBeenCalled();

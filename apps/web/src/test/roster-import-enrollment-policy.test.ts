@@ -5,7 +5,7 @@ import { commitImportEnrollment } from '../lib/roster-import-enrollment';
 
 vi.mock('../lib/roster-import-enrollment', () => ({ commitImportEnrollment: vi.fn(), ImportEnrollmentConflict: class extends Error {} }));
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
-vi.mock('../lib/group-membership', () => ({ createGroupWithNextNumber: vi.fn() }));
+vi.mock('../lib/group-membership', () => ({ createOrJoinImportedGroup: vi.fn(), ImportedGroupConflict: class extends Error {} }));
 vi.mock('@talora/database', () => ({ db: {
   courseOffering: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() },
   user: { findFirst: vi.fn(), create: vi.fn() }, userRole: { findFirst: vi.fn(), create: vi.fn() },

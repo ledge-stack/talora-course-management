@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '@talora/database';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '../lib/roster-import-enrollment';
-import { createGroupWithNextNumber } from '../lib/group-membership';
+import { createGroupWithNextNumber, createOrJoinImportedGroup, ImportedGroupConflict } from '../lib/group-membership';
 
 const enabled = process.env.TALORA_IMPORT_DB_TEST === '1';
 if (enabled) {
@@ -70,5 +70,43 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     const after = await db.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { nextGroupSequence: true } });
     expect(after.nextGroupSequence).toBe(before.nextGroupSequence);
     expect(await db.group.count({ where: { offeringId, name: 'Duplicate' } })).toBe(0);
+  }, 30000);
+  it('serializes concurrent imports to one named group and makes retries idempotent', async () => {
+    const first = await db.user.create({ data: { institutionId, email: `first-${id}@example.test`, fullName: 'Synthetic First', studentNumber: `first-${id}`, passwordHash: 'synthetic-hash' } });
+    const second = await db.user.create({ data: { institutionId, email: `second-${id}@example.test`, fullName: 'Synthetic Second', studentNumber: `second-${id}`, passwordHash: 'synthetic-hash' } });
+    await db.enrollment.createMany({ data: [{ offeringId, studentId: first.id, status: 'ACTIVE' }, { offeringId, studentId: second.id, status: 'ACTIVE' }] });
+    const before = await db.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { nextGroupSequence: true } });
+    const name = `Concurrent ${id}`;
+    const outcomes = await Promise.all([createOrJoinImportedGroup(offeringId, first.id, name), createOrJoinImportedGroup(offeringId, second.id, name)]);
+    expect(outcomes.every(result => result.joined)).toBe(true);
+    const groups = await db.group.findMany({ where: { offeringId, name }, include: { _count: { select: { memberships: true } } } });
+    expect(groups).toHaveLength(1); expect(groups[0]._count.memberships).toBe(2);
+    expect(await createOrJoinImportedGroup(offeringId, first.id, name)).toEqual({ joined: false });
+    const after = await db.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { nextGroupSequence: true } });
+    expect(after.nextGroupSequence).toBe(before.nextGroupSequence + 1);
+  }, 30000);
+  it('assigns leadership and its role when joining an empty representative-created group', async () => {
+    const student = await db.user.create({ data: { institutionId, email: `empty-${id}@example.test`, fullName: 'Synthetic Student', studentNumber: `empty-${id}`, passwordHash: 'synthetic-hash' } });
+    await db.enrollment.create({ data: { offeringId, studentId: student.id, status: 'ACTIVE' } });
+    const group = await createGroupWithNextNumber(offeringId, actorId, { displayName: `Empty ${id}` });
+    expect(await createOrJoinImportedGroup(offeringId, student.id, group.name)).toEqual({ joined: true });
+    const updated = await db.group.findUniqueOrThrow({ where: { id: group.id } });
+    expect(updated.leaderId).toBe(student.id);
+    expect(await db.userRole.count({ where: { userId: student.id, classId, role: 'GROUP_LEADER' } })).toBe(1);
+  }, 30000);
+  it('does not add a member to a full or locked imported group', async () => {
+    const first = await db.user.create({ data: { institutionId, email: `full-first-${id}@example.test`, fullName: 'Synthetic First', studentNumber: `full-first-${id}`, passwordHash: 'synthetic-hash' } });
+    const second = await db.user.create({ data: { institutionId, email: `full-second-${id}@example.test`, fullName: 'Synthetic Second', studentNumber: `full-second-${id}`, passwordHash: 'synthetic-hash' } });
+    await db.enrollment.createMany({ data: [{ offeringId, studentId: first.id, status: 'ACTIVE' }, { offeringId, studentId: second.id, status: 'ACTIVE' }] });
+    const name = `Full ${id}`;
+    await db.courseOffering.update({ where: { id: offeringId }, data: { maxGroupSize: 1 } });
+    try {
+      await createOrJoinImportedGroup(offeringId, first.id, name);
+      await expect(createOrJoinImportedGroup(offeringId, second.id, name)).rejects.toBeInstanceOf(ImportedGroupConflict);
+      const group = await db.group.findFirstOrThrow({ where: { offeringId, name } });
+      await db.group.update({ where: { id: group.id }, data: { isLocked: true } });
+      await expect(createOrJoinImportedGroup(offeringId, second.id, name)).rejects.toBeInstanceOf(ImportedGroupConflict);
+      expect(await db.groupMembership.count({ where: { groupId: group.id } })).toBe(1);
+    } finally { await db.courseOffering.update({ where: { id: offeringId }, data: { maxGroupSize: 10 } }); }
   }, 30000);
 });
