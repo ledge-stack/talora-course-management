@@ -59,40 +59,64 @@ talora/
 ## 🚦 Quickstart (Local Development)
 
 ### 1. Prerequisites
-- Node.js `>=20.0.0`
-- npm `>=10.0.0`
-- Flutter SDK (optional for mobile development)
+- Node.js `>=20.0.0` and npm `>=10.0.0`
+- Docker and Docker Compose for local services
+- Flutter development is paused; its SDK is not needed for web development.
 
-### 2. Install Monorepo Dependencies
+### 2. Install dependencies
+
 ```bash
-npm install
+npm ci
 ```
 
-### 3. Configure Environment Variables
-Create a `.env` file from `.env.example` and add your PostgreSQL connection string (e.g. from Neon or Supabase) and Brevo SMTP credentials.
+### 3. Configure environment variables
 
-```env
-DATABASE_URL=postgresql://...
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_USER=your-brevo-login@smtp-brevo.com
-SMTP_PASSWORD=your-brevo-smtp-key
-EMAIL_FROM="Talora System <talora.system@yourdomain.com>"
-JWT_SECRET=your-long-random-secret-at-least-32-characters
+From the repository root, copy the example and replace the JWT placeholder with a unique local secret of at least 32 characters. The example database URL matches the disposable PostgreSQL service in Compose; do not use a production database for local development.
+
+```bash
+cp .env.example .env
+openssl rand -hex 32 # paste the result as JWT_SECRET in .env
 ```
 
-### 4. Generate Prisma Client & Push Schema
+The worker and standalone commands do not automatically load the root `.env`. In each shell used for development, export its trusted contents before running commands (only source files you control):
+
+```bash
+set -a
+source .env
+set +a
+```
+
+SMTP credentials and a verified sender are needed for real password-reset email. Phone verification uses the Firebase web client configured in `apps/web/src/lib/firebase.ts`; the server project ID must match that client, and Firebase authentication, authorized domains, and provider configuration must be set up for the environment. Test numbers do not demonstrate real SMS delivery. Do not put production credentials in local files or commit `.env`.
+
+### 4. Start local services and apply migrations
+
+```bash
+docker compose up -d postgres redis
+docker compose exec -T postgres pg_isready -U talora -d taloradb
+docker compose exec -T redis redis-cli ping
+```
+
+Wait until PostgreSQL accepts connections and Redis responds `PONG` before proceeding. Compose does not configure health checks or persistent volumes; removing or recreating containers can discard local data. MinIO is optional and is not a substitute for the R2 configuration used by the current course-material upload code.
+
 ```bash
 npm run prisma:generate -w packages/database
 npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
 ```
 
-### 5. Start Development Servers
+Run migrations only against the disposable database selected in `DATABASE_URL`. The legacy seed is not required to start the app and is not yet a verified fixture.
+
+### 5. Start and check the web app
+
 ```bash
-npm run dev
+npm run dev -w apps/web
+# In another shell, once the app is running:
+curl -f http://localhost:3000/api/v1/health
 ```
-- Web UI & API: [http://localhost:3000](http://localhost:3000)
-- API Health Check: [http://localhost:3000/api/v1/health](http://localhost:3000/api/v1/health)
+
+- Web UI and API: [http://localhost:3000](http://localhost:3000).
+- The health endpoint returns `200` when the database connection and required schema are ready; `503` indicates degraded readiness.
+
+To start the separate legacy background worker when needed, use `npm run dev -w apps/worker` in another shell after exporting `.env`. The root `npm run dev` starts both web and worker; the worker requires Redis. The current web roster-import path does not enqueue its `import-jobs` queue, so starting it is not required for the web import flow.
 
 ### Destructive development seed
 
