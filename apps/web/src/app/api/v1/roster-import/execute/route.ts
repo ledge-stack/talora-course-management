@@ -5,6 +5,7 @@ import { db } from '@talora/database';
 import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
 import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
+import { importIdentifiersConflict, IMPORT_IDENTIFIER_CONFLICT } from '@/lib/roster-import-identifiers';
 import type { UserScope } from '@talora/auth';
 import ExcelJS from 'exceljs';
 import crypto from 'crypto';
@@ -178,6 +179,7 @@ export async function POST(request: Request) {
 
       const studentNumber = data.studentNumber.trim();
       const email = data.email?.trim() || null;
+      const registrationNumber = typeof data.registrationNumber === 'string' ? data.registrationNumber.trim() || null : null;
       
       // 1. Check Retaker Status
       // E.g. "23/U/1234" vs cohort year "24"
@@ -196,7 +198,13 @@ export async function POST(request: Request) {
 
       try {
         // 2. Find or Create User
-        let user: { id: string } | null = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId }, select: { id: true } });
+        let user: { id: string; registrationNumber: string | null } | null = await db.user.findFirst({ where: { studentNumber, institutionId: offering.term.institutionId }, select: { id: true, registrationNumber: true } });
+        const registrationOwner = registrationNumber ? await db.user.findFirst({ where: { registrationNumber, institutionId: offering.term.institutionId }, select: { id: true } }) : null;
+        if (importIdentifiersConflict(user, registrationOwner, registrationNumber)) {
+          results.errors++;
+          results.details.push({ row: data, error: IMPORT_IDENTIFIER_CONFLICT });
+          continue;
+        }
         const enrollmentExists = user ? await db.enrollment.findUnique({
           where: { studentId_offeringId: { studentId: user.id, offeringId: offering.id } },
         }) : null;
@@ -216,17 +224,17 @@ export async function POST(request: Request) {
           continue;
         }
         if (dryRun) {
-          if (!user) user = { id: `temp-user-${studentNumber}` };
+          if (!user) user = { id: `temp-user-${studentNumber}`, registrationNumber };
           isNewEnrollment = !enrollmentExists;
         } else {
           // Hash outside the transaction; the helper re-reads the user and policy before any write.
           const passwordHash = !user ? await hashPassword(generateTempPassword()) : undefined;
           const committed = await commitImportEnrollment({
             offeringId: offering.id, institutionId: offering.term.institutionId, classId: offering.classId,
-            studentNumber, fullName: data.fullName, email, registrationNumber: data.registrationNumber,
+            studentNumber, fullName: data.fullName, email, registrationNumber: registrationNumber ?? undefined,
             passwordHash, addClassRole: importType === 'CLASS_ROSTER' && !isRetaker, actorId: scope.userId,
           });
-          user = { id: committed.userId };
+          user = { id: committed.userId, registrationNumber };
           isNewEnrollment = committed.created;
         }
 
