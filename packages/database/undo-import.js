@@ -1,3 +1,6 @@
+const { assertSafeSeedTarget } = require('./prisma/seed-safety.cjs');
+assertSafeSeedTarget(process.env);
+
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 

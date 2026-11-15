@@ -1,7 +1,7 @@
 'use strict';
 
 function assertSafeSeedTarget(env) {
-  const reject = () => { throw new Error('Refusing destructive seed: use an explicitly enabled disposable local database. See README.'); };
+  const reject = () => { throw new Error('Refusing unsafe database script: use an explicitly enabled disposable local database. See README.'); };
   if (!['development', 'test'].includes(env.NODE_ENV) ||
       env.VERCEL_ENV === 'production' ||
       env.TALORA_ALLOW_DESTRUCTIVE_SEED !== 'yes') reject();

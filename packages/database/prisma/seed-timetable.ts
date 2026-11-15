@@ -1,4 +1,7 @@
 import { PrismaClient } from '@prisma/client';
+import { assertSafeSeedTarget } from './seed-safety.cjs';
+
+assertSafeSeedTarget(process.env);
 
 const prisma = new PrismaClient();
 

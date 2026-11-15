@@ -102,7 +102,7 @@ The legacy Prisma seed deletes existing records and is not yet a verified curren
 NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes DATABASE_URL='postgresql://user:password@localhost:5432/talora_seed_disposable?schema=public' npx prisma db seed --schema=packages/database/prisma/schema.prisma
 ```
 
-The name and local address are safeguards, not proof that the database is disposable: never point a tunnel or proxy at real data. A replacement, repeatable synthetic fixture is tracked in issue #19.
+The same safeguard applies to the legacy cleanup, import undo, bulk verification, and timetable fixture scripts. These are not production recovery tools. The name and local address are safeguards, not proof that the database is disposable: never point a tunnel or proxy at real data. A replacement, repeatable synthetic fixture is tracked in issue #19.
 
 ---
 
