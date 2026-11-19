@@ -1,4 +1,4 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { canViewOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -22,7 +22,7 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         include: { offering: { include: { unit: true, class: true } } }
       });
 
-      if (dbAssignment) {
+      if (dbAssignment && (await canViewOffering(payload, dbAssignment.offeringId))) {
         assignment = {
           id: dbAssignment.id,
           title: dbAssignment.title,
@@ -34,14 +34,16 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         };
 
         const dbMembership = await db.groupMembership.findUnique({
-          where: { studentId_offeringId: { studentId: payload.userId, offeringId: dbAssignment.offeringId } }
+          where: { studentId_offeringId: { studentId: payload.userId, offeringId: dbAssignment.offeringId } },
+          select: { groupId: true, group: { select: { status: true } } },
         });
 
-        hasGroup = !!dbMembership;
+        const activeMembership = dbMembership && dbMembership.group?.status !== 'ARCHIVED' ? dbMembership : null;
+        hasGroup = !!activeMembership;
 
-        const dbSubmission = dbMembership
+        const dbSubmission = activeMembership
           ? await db.submission.findUnique({
-              where: { assignmentId_groupId: { assignmentId: dbAssignment.id, groupId: dbMembership.groupId } },
+              where: { assignmentId_groupId: { assignmentId: dbAssignment.id, groupId: activeMembership.groupId } },
               include: { student: { select: { fullName: true } } }
             })
           : null;
@@ -56,7 +58,7 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         }
       }
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load assignment details');
     }
   }
 
@@ -104,7 +106,7 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         </div>
       </div>
 
-      <SubmissionClient assignmentId={assignment.id} initialSubmission={submission} hasGroup={hasGroup} />
+      <SubmissionClient assignmentId={assignment.id} initialSubmission={submission} hasGroup={hasGroup} isPast={assignment.isPast} />
     </div>
   );
 }

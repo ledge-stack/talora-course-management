@@ -1,10 +1,80 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { validateUpdateAssignmentInput } from '@/lib/academic-work-validation';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const scopeHeader = request.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+
+    const scope = await loadCurrentScope(scopeHeader) as UserScope;
+    const { id } = await params;
+
+    const assignment = await db.assignment.findUnique({
+      where: { id },
+      include: { _count: { select: { submissions: true } } },
+    });
+    if (!assignment) {
+      return NextResponse.json({ code: 'NOT_FOUND', message: 'Assignment not found' }, { status: 404 });
+    }
+    if (!(await canViewOffering(scope, assignment.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const isManager = await canManageOffering(scope, assignment.offeringId);
+    let submissions: Array<{
+      id: string;
+      groupId: string;
+      fileUrl: string;
+      submittedAt: Date;
+      group: { name: string };
+      student: { fullName: string };
+    }> = [];
+
+    if (isManager) {
+      submissions = await db.submission.findMany({
+        where: { assignmentId: assignment.id },
+        orderBy: { submittedAt: 'desc' },
+        select: {
+          id: true,
+          groupId: true,
+          fileUrl: true,
+          submittedAt: true,
+          group: { select: { name: true } },
+          student: { select: { fullName: true } },
+        },
+      });
+    } else {
+      const membership = await db.groupMembership.findUnique({
+        where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+        select: { groupId: true, group: { select: { status: true } } },
+      });
+      if (membership && membership.group?.status !== 'ARCHIVED') {
+        submissions = await db.submission.findMany({
+          where: { assignmentId: assignment.id, groupId: membership.groupId },
+          select: {
+            id: true,
+            groupId: true,
+            fileUrl: true,
+            submittedAt: true,
+            group: { select: { name: true } },
+            student: { select: { fullName: true } },
+          },
+        });
+      }
+    }
+
+    return NextResponse.json({ data: { ...assignment, submissions } });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    console.error('Error fetching assignment');
+    return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
+  }
+}
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -12,42 +82,46 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.assignment.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
-    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    
-    // Only reps or admins can edit assignments
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-    if (!isRep) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to edit assignments' }, { status: 403 });
+    const { id } = await params;
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Invalid JSON request body.' }, { status: 400 });
     }
 
-    const assignmentId = (await params).id;
-    const body = await request.json();
-    const { title, description, dueDate, type } = body;
+    const parsed = validateUpdateAssignmentInput(rawBody);
+    if (!parsed.ok) {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: parsed.error }, { status: 400 });
+    }
 
-    const existingAssignment = await db.assignment.findUnique({
-      where: { id: assignmentId }
+    const existing = await db.assignment.findUnique({
+      where: { id },
+      select: { id: true, offeringId: true },
     });
-
-    if (!existingAssignment) {
+    if (!existing) {
       return NextResponse.json({ code: 'NOT_FOUND', message: 'Assignment not found' }, { status: 404 });
+    }
+    if (!(await canManageOffering(scope, existing.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const updatedAssignment = await db.assignment.update({
-      where: { id: assignmentId },
+      where: { id },
       data: {
-        title: title !== undefined ? title : undefined,
-        description: description !== undefined ? description : undefined,
-        dueDate: dueDate ? new Date(dueDate) : undefined,
-        type: type !== undefined ? type : undefined,
-      }
+        ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
+        ...(parsed.data.description !== undefined ? { description: parsed.data.description } : {}),
+        ...(parsed.data.dueDate !== undefined ? { dueDate: parsed.data.dueDate } : {}),
+        ...(parsed.data.type !== undefined ? { type: parsed.data.type } : {}),
+      },
     });
 
     return NextResponse.json({ data: updatedAssignment }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating assignment:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    console.error('Error updating assignment');
+    return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
 
@@ -57,33 +131,34 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    const resource = await db.assignment.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
-    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    
-    // Only reps or admins can delete assignments
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-    if (!isRep) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to delete assignments' }, { status: 403 });
-    }
+    const { id } = await params;
 
-    const assignmentId = (await params).id;
-
-    const existingAssignment = await db.assignment.findUnique({
-      where: { id: assignmentId }
+    const existing = await db.assignment.findUnique({
+      where: { id },
+      select: { id: true, offeringId: true },
     });
-
-    if (!existingAssignment) {
+    if (!existing) {
       return NextResponse.json({ code: 'NOT_FOUND', message: 'Assignment not found' }, { status: 404 });
     }
+    if (!(await canManageOffering(scope, existing.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
-    await db.assignment.delete({
-      where: { id: assignmentId }
+    await db.$transaction(async tx => {
+      await tx.assignment.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: 'ASSIGNMENT_DELETED',
+          details: JSON.stringify({ assignmentId: id, offeringId: existing.offeringId }),
+        },
+      });
     });
 
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error deleting assignment:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    console.error('Error deleting assignment');
+    return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

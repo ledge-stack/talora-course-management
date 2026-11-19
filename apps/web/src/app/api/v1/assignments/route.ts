@@ -1,12 +1,11 @@
-import { canManageOffering, canViewOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { parsePositiveInt, validateCreateAssignmentInput } from '@/lib/academic-work-validation';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
-import { sendEmail } from '@/lib/email';
+import { escapeHtml, sendEmail } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
-
 
 export async function GET(request: Request) {
   try {
@@ -14,9 +13,9 @@ export async function GET(request: Request) {
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const url = new URL(request.url);
-    const offeringId = url.searchParams.get('offeringId');
-    const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10));
-    const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') ?? '25', 10)));
+    const offeringId = url.searchParams.get('offeringId')?.trim() ?? '';
+    const page = parsePositiveInt(url.searchParams.get('page'), 1, 10000);
+    const limit = parsePositiveInt(url.searchParams.get('limit'), 25, 50);
     const skip = (page - 1) * limit;
 
     if (!offeringId) {
@@ -53,7 +52,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching assignments:', error);
+    console.error('Error fetching assignments');
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -64,74 +63,104 @@ export async function POST(request: Request) {
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
     const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    
-    // Only reps or admins can create assignments
-    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-    if (!isRep) {
-      return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to create assignments' }, { status: 403 });
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Invalid JSON request body.' }, { status: 400 });
     }
 
-    const { offeringId, title, description, dueDate, type } = await request.json();
-    if (!(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-
-    if (!offeringId || !title || !dueDate || !type) {
-      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Missing required fields' }, { status: 400 });
+    const parsed = validateCreateAssignmentInput(rawBody);
+    if (!parsed.ok) {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: parsed.error }, { status: 400 });
     }
 
-    const assignment = await db.assignment.create({
-      data: {
-        offeringId,
-        title,
-        description,
-        dueDate: new Date(dueDate),
-        type,
-      }
-    });
+    if (!(await canManageOffering(scope, parsed.data.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
-    // Notify all enrolled students
-    const enrollments = await db.enrollment.findMany({ 
-      where: {
-        offeringId,
-        status: 'ACTIVE',
-        student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
-      },
-      include: { student: { select: { email: true } } }
-    });
-    
-    if (enrollments.length > 0) {
-      await db.notification.createMany({
-        data: enrollments.map((e) => ({
-          userId: e.studentId,
-          title: `New Assignment: ${title}`,
-          message: `A new ${type.toLowerCase()} has been posted. Due: ${new Date(dueDate).toLocaleDateString()}`,
-          isRead: false,
-        })),
+    const { assignment, bccList } = await db.$transaction(async tx => {
+      const created = await tx.assignment.create({
+        data: {
+          offeringId: parsed.data.offeringId,
+          title: parsed.data.title,
+          description: parsed.data.description,
+          dueDate: parsed.data.dueDate,
+          type: parsed.data.type,
+        },
       });
 
-      // Send email blast
-      const bccList = enrollments.map(e => e.student.email).filter(Boolean);
-      if (bccList.length > 0) {
-        sendEmail({
-          to: bccList, // Since our email utility uses an array or string, it will put them in the 'to' field. Brevo handles array of strings well.
-          subject: `New Assignment Posted: ${title}`,
-          html: `
-            <div style="font-family: Arial, sans-serif; padding: 20px;">
-              <h2>New Assignment: ${title}</h2>
-              <p>A new <strong>${type.toLowerCase()}</strong> has been posted for your class.</p>
-              <p><strong>Due Date:</strong> ${new Date(dueDate).toLocaleString()}</p>
-              ${description ? `<p><strong>Description:</strong> ${description}</p>` : ''}
-              <br/>
-              <a href="https://talora-course-management.vercel.app/assignments" style="background-color: #4F46E5; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View on Talora</a>
-            </div>
-          `
-        }).catch(err => console.error('Failed to send assignment blast:', err));
+      const enrollments = await tx.enrollment.findMany({
+        where: {
+          offeringId: parsed.data.offeringId,
+          status: 'ACTIVE',
+          student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
+        },
+        include: { student: { select: { email: true } } },
+      });
+
+      if (enrollments.length > 0) {
+        await tx.notification.createMany({
+          data: enrollments.map(enrollment => ({
+            userId: enrollment.studentId,
+            title: `New Assignment: ${parsed.data.title}`,
+            message: `A new ${parsed.data.type.toLowerCase()} has been posted. Due: ${parsed.data.dueDate.toLocaleDateString()}`,
+            isRead: false,
+          })),
+        });
       }
+
+      await tx.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: 'ASSIGNMENT_CREATED',
+          details: JSON.stringify({
+            assignmentId: created.id,
+            offeringId: parsed.data.offeringId,
+            type: parsed.data.type,
+            notifiedCount: enrollments.length,
+          }),
+        },
+      });
+
+      return {
+        assignment: created,
+        bccList: enrollments.map(enrollment => enrollment.student.email).filter(Boolean),
+      };
+    });
+
+    if (bccList.length > 0) {
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://talora-course-management.vercel.app').replace(/\/$/, '');
+      const escapedTitle = escapeHtml(parsed.data.title);
+      const escapedType = escapeHtml(parsed.data.type.toLowerCase());
+      const escapedDescription = escapeHtml(parsed.data.description);
+      const formattedDue = escapeHtml(parsed.data.dueDate.toISOString());
+
+      void Promise.resolve(
+        sendEmail({
+          bcc: bccList,
+          subject: `New Assignment Posted: ${parsed.data.title}`,
+          html: `
+            <div style="font-family: system-ui, -apple-system, sans-serif; padding: 20px;">
+              <h2>New Assignment: ${escapedTitle}</h2>
+              <p>A new <strong>${escapedType}</strong> has been posted for your class.</p>
+              <p><strong>Due Date (UTC):</strong> ${formattedDue}</p>
+              <p><strong>Description:</strong> ${escapedDescription}</p>
+              <br/>
+              <a href="${escapeHtml(appUrl)}/assignments" style="background-color: #d95d24; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View on Talora</a>
+            </div>
+          `,
+        }),
+      ).catch(() => {
+        console.error('Failed to dispatch assignment notification emails');
+      });
     }
 
     return NextResponse.json({ data: assignment }, { status: 201 });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating assignment:', error);
+    console.error('Error creating assignment');
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

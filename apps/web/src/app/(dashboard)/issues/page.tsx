@@ -42,6 +42,7 @@ export default async function IssuesPage() {
           id: i.id,
           title: i.title,
           description: i.description,
+          resolutionNotes: i.resolutionNotes,
           category: i.category,
           status: i.status,
           author: i.student.fullName,
@@ -106,6 +107,11 @@ export default async function IssuesPage() {
                     <div className="text-text-muted text-xs line-clamp-1">
                       {issue.description}
                     </div>
+                    {issue.resolutionNotes && (
+                      <div className="text-xs text-text-secondary mt-1">
+                        Resolution note: {issue.resolutionNotes}
+                      </div>
+                    )}
                   </td>
                   <td className="py-4 px-6 text-text-secondary text-sm">{issue.author}</td>
                   <td className="py-4 px-6">
@@ -143,6 +149,9 @@ export default async function IssuesPage() {
                 <div>
                   <div className="text-base font-semibold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>{issue.title}</div>
                   <div className="text-xs text-text-muted line-clamp-2">{issue.description}</div>
+                  {issue.resolutionNotes && (
+                    <div className="text-xs text-text-secondary mt-1">Resolution note: {issue.resolutionNotes}</div>
+                  )}
                 </div>
                 <Badge variant={getStatusBadgeVariant(issue.status) as any}>{issue.status.charAt(0) + issue.status.slice(1).toLowerCase()}</Badge>
               </div>
