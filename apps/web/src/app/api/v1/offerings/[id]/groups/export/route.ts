@@ -1,48 +1,57 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
-import { NextRequest, NextResponse } from 'next/server';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { sanitizeSpreadsheetCell } from '@/lib/spreadsheet-safety';
 import { db } from '@talora/database';
 import * as ExcelJS from 'exceljs';
+import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
-    if (!scopeHeader) return new NextResponse('Unauthorized', { status: 401 });
+    if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canManageOffering(scope, (await params).id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    
-    const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-    if (!isRep) return new NextResponse('Forbidden', { status: 403 });
+    const { id: offeringId } = await params;
+
+    if (!(await canManageOffering(scope, offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const isRep = scope.roles.some(
+      role => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN'
+    );
+    if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const offering = await db.courseOffering.findUnique({
-      where: { id: (await params).id },
-      include: { unit: true, class: true }
+      where: { id: offeringId },
+      include: { unit: true, class: true },
     });
 
-    if (!offering) return new NextResponse('Offering not found', { status: 404 });
+    if (!offering) return NextResponse.json({ error: 'Offering not found' }, { status: 404 });
 
     const rosterUsers = await db.user.findMany({
       where: {
         OR: [
-          { enrollments: { some: { offeringId: (await params).id, status: 'ACTIVE' } } },
-          { memberships: { some: { offeringId: (await params).id } } }
-        ]
+          { enrollments: { some: { offeringId, status: 'ACTIVE' } } },
+          { memberships: { some: { offeringId, group: { status: { not: 'ARCHIVED' } } } } },
+        ],
       },
-      include: {
+      select: {
+        fullName: true,
+        studentNumber: true,
+        registrationNumber: true,
         memberships: {
-          where: { offeringId: (await params).id },
-          include: { group: true }
-        }
-      }
+          where: { offeringId, group: { status: { not: 'ARCHIVED' } } },
+          select: { group: { select: { name: true } } },
+        },
+      },
     });
 
     const students = rosterUsers.map(user => ({
       fullName: user.fullName,
       studentNumber: user.studentNumber || '',
       registrationNumber: user.registrationNumber || '',
-      group: user.memberships[0]?.group?.name || 'Unassigned'
+      group: user.memberships[0]?.group?.name || 'Unassigned',
     }));
 
     // Sort by group name (natural numeric sort), then by full name
@@ -52,7 +61,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return a.fullName.localeCompare(b.fullName);
     });
 
-    // Group students for formatting
     const groupedStudents: Record<string, typeof students> = {};
     for (const student of students) {
       if (!groupedStudents[student.group]) {
@@ -64,17 +72,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Groups Roster');
 
-    // Define columns
     worksheet.columns = [
       { header: 'Group', key: 'group', width: 25 },
       { header: 'Full Name', key: 'fullName', width: 35 },
       { header: 'Student Number', key: 'studentNumber', width: 20 },
-      { header: 'Registration Number', key: 'registrationNumber', width: 25 }
+      { header: 'Registration Number', key: 'registrationNumber', width: 25 },
     ];
 
-    worksheet.getRow(1).eachCell((cell) => {
+    worksheet.getRow(1).eachCell(cell => {
       cell.font = { bold: true };
-      cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' },
+      };
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     });
 
@@ -84,36 +96,54 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const groupName = groupNames[i];
       const members = groupedStudents[groupName];
       const startRow = currentRow;
-      
+
       for (const member of members) {
         const row = worksheet.getRow(currentRow);
-        row.getCell(1).value = member.group;
-        row.getCell(2).value = member.fullName;
-        row.getCell(3).value = member.studentNumber;
-        row.getCell(4).value = member.registrationNumber;
-        
+        row.getCell(1).value = sanitizeSpreadsheetCell(member.group);
+        row.getCell(2).value = sanitizeSpreadsheetCell(member.fullName);
+        row.getCell(3).value = sanitizeSpreadsheetCell(member.studentNumber);
+        row.getCell(4).value = sanitizeSpreadsheetCell(member.registrationNumber);
+
         [2, 3, 4].forEach(colIndex => {
           const cell = row.getCell(colIndex);
-          cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+          cell.border = {
+            top: { style: 'thin' },
+            left: { style: 'thin' },
+            bottom: { style: 'thin' },
+            right: { style: 'thin' },
+          };
         });
-        
+
         currentRow++;
       }
-      
+
       const endRow = currentRow - 1;
       if (startRow < endRow) worksheet.mergeCells(startRow, 1, endRow, 1);
-      
+
       const groupCell = worksheet.getCell(startRow, 1);
+      groupCell.value = sanitizeSpreadsheetCell(groupName);
       groupCell.alignment = { vertical: 'middle', horizontal: 'center' };
-      groupCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      groupCell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' },
+      };
       groupCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8EA9DB' } };
-      
+
       if (i < groupNames.length - 1) currentRow++;
     }
 
     const buffer = await workbook.xlsx.writeBuffer();
-    
-    // Proper filename with unit code
+
+    await db.auditLog.create({
+      data: {
+        userId: scope.userId,
+        action: 'ROSTER_GROUPS_EXPORTED',
+        details: JSON.stringify({ offeringId }),
+      },
+    });
+
     const unitCode = offering.unit.code.replace(/[^a-zA-Z0-9]/g, '_');
     const filename = `groups_roster_${unitCode}.xlsx`;
 
@@ -121,12 +151,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${filename}"`
-      }
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
     });
-  } catch (err: any) {
-    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Export Error:', err);
-    return new NextResponse('Internal Server Error', { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof UnauthorizedError) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    console.error('Export Error:', err instanceof Error ? err.message : 'Unknown error');
+    return NextResponse.json({ error: 'Unable to export group roster' }, { status: 500 });
   }
 }
