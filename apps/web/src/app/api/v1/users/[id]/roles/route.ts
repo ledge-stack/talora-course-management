@@ -49,9 +49,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     if (roles.some((r: any) => !['PLATFORM_ADMIN', 'CLASS_REPRESENTATIVE', 'GROUP_LEADER', 'STUDENT'].includes(r.role)))
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
-    const selectedClasses = roles.map((r: any) => r.classId).filter(Boolean);
-    const existingClasses = await db.classCohort.count({ where: { id: { in: selectedClasses }, offerings: { some: { term: { institutionId: caller.institutionId } } } } });
-    if (existingClasses !== new Set(selectedClasses).size) return NextResponse.json({ error: 'Invalid class' }, { status: 400 });
+    const distinctClasses = Array.from(new Set(roles.map((r: any) => r.classId).filter(Boolean))) as string[];
+    const existingClasses = distinctClasses.length
+      ? await db.classCohort.count({
+          where: {
+            id: { in: distinctClasses },
+            OR: [
+              { institutionId: caller.institutionId },
+              { offerings: { some: { term: { institutionId: caller.institutionId } } } },
+            ],
+          },
+        })
+      : 0;
+    if (existingClasses !== distinctClasses.length) return NextResponse.json({ error: 'Invalid class' }, { status: 400 });
 
     const targetUser = await db.user.findUnique({ where: { id: targetUserId } });
     if (!targetUser) {
@@ -79,7 +89,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           }))
         });
       }
+      await tx.mobileSession.updateMany({
+        where: { userId: targetUserId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       await tx.user.update({ where: { id: targetUserId }, data: { sessionVersion: { increment: 1 } } });
+      await tx.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: 'USER_ROLES_UPDATED',
+          details: JSON.stringify({
+            targetUserId,
+            roles: roles.map((r: any) => ({ role: r.role, classId: r.classId || null })),
+          }),
+        },
+      });
     });
 
     const updatedUser = await db.user.findUnique({
@@ -92,7 +116,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Update User Roles Error:', error);
+    console.error('Update user roles failed');
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

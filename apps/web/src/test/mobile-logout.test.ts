@@ -4,6 +4,7 @@ vi.mock('@talora/database', () => ({
   db: {
     user: { findUnique: vi.fn() },
     mobileSession: { findUnique: vi.fn(), updateMany: vi.fn() },
+    auditLog: { create: vi.fn() },
   },
 }));
 
@@ -48,6 +49,9 @@ describe('mobile logout', () => {
     expect(db.mobileSession.updateMany).toHaveBeenCalledWith({
       where: { id: 'mobile-session-1', userId: 'student-1', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
+    });
+    expect(db.auditLog.create).toHaveBeenCalledWith({
+      data: { userId: 'student-1', action: 'USER_LOGOUT', details: JSON.stringify({ client: 'mobile' }) },
     });
   });
 });

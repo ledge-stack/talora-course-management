@@ -7,10 +7,18 @@ import { rateLimit } from '@/lib/rateLimit';
 export const dynamic = 'force-dynamic';
 
 
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip')?.trim() ||
+    '127.0.0.1'
+  );
+}
+
 export async function POST(request: Request) {
   try {
-    const ip = request.headers.get('x-forwarded-for') ?? '127.0.0.1';
-    const { success } = await rateLimit(new URL(request.url).pathname + ":" + ip, 5, 60 * 1000); // 5 requests per minute
+    const ip = getClientIp(request);
+    const { success } = await rateLimit(`${new URL(request.url).pathname}:${ip}`, 5, 15 * 60 * 1000); // 5 requests per 15 minutes
     
     if (!success) {
       return NextResponse.json(
@@ -51,6 +59,13 @@ export async function POST(request: Request) {
     const isPasswordValid = await verifyPassword(password, user.passwordHash);
 
     if (!isPasswordValid) {
+      await db.auditLog.create({
+        data: {
+          userId: user.id,
+          action: 'USER_LOGIN_FAILED',
+          details: JSON.stringify({ reason: 'INVALID_CREDENTIALS', client: isMobileClient ? 'mobile' : 'web' }),
+        },
+      });
       return NextResponse.json(
         { code: 'UNAUTHORIZED', message: 'Invalid email or password' },
         { status: 401 }
@@ -95,6 +110,14 @@ export async function POST(request: Request) {
       ...(mobileSession ? { mobileSessionId: mobileSession.id } : {}),
     }, mobileSession ? '12h' : rememberMe ? '30d' : '7d');
 
+    await db.auditLog.create({
+      data: {
+        userId: user.id,
+        action: 'USER_LOGIN',
+        details: JSON.stringify({ client: mobileSession ? 'mobile' : 'web' }),
+      },
+    });
+
     const response = NextResponse.json({
       message: 'Logged in successfully',
       token: token,
@@ -120,8 +143,8 @@ export async function POST(request: Request) {
     }
 
     return response;
-  } catch (error) {
-    console.error('Login error:', error);
+  } catch {
+    console.error('Login error');
     return NextResponse.json(
       { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
       { status: 500 }
