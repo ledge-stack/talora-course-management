@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { ConfirmModal } from '@/components/ui/Modals';
 import ViewAssignmentButton from './ViewAssignmentButton';
 import EditAssignmentModal from './EditAssignmentModal';
 
@@ -13,21 +15,21 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
   const [sortCol, setSortCol] = useState<SortColumn>('dueDate');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
   const [editingAssignment, setEditingAssignment] = useState<any>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this assignment? All submissions will also be deleted. This action cannot be undone.")) return;
-    
     try {
       const res = await fetch(`/api/v1/assignments/${id}`, {
         method: 'DELETE'
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || 'Failed to delete assignment');
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || data.error || 'Failed to delete assignment');
       }
+      toast.success('Assignment deleted.');
       router.refresh();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete assignment');
     }
   };
 
@@ -162,21 +164,25 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', alignItems: 'center' }}>
                         {canManage && (
                           <>
-                            <button 
-                              className="btn-ghost" 
+                            <button
+                              type="button"
+                              className="btn-ghost"
                               style={{ padding: '0.4rem', color: 'var(--color-text-secondary)' }}
                               onClick={() => setEditingAssignment(assignment)}
-                              title="Edit Assignment"
+                              title="Edit assignment"
+                              aria-label={`Edit ${assignment.title}`}
                             >
-                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                             </button>
-                            <button 
-                              className="btn-ghost" 
+                            <button
+                              type="button"
+                              className="btn-ghost"
                               style={{ padding: '0.4rem', color: 'var(--color-danger)' }}
-                              onClick={() => handleDelete(assignment.id)}
-                              title="Delete Assignment"
+                              onClick={() => setPendingDeleteId(assignment.id)}
+                              title="Delete assignment"
+                              aria-label={`Delete ${assignment.title}`}
                             >
-                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                             </button>
                           </>
                         )}
@@ -197,6 +203,18 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
           onClose={() => setEditingAssignment(null)} 
         />
       )}
+
+      <ConfirmModal
+        isOpen={pendingDeleteId !== null}
+        onClose={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId) void handleDelete(pendingDeleteId);
+        }}
+        title="Delete assignment?"
+        description="All group submissions for this assignment will also be deleted. This action cannot be undone."
+        confirmText="Delete assignment"
+        destructive
+      />
     </div>
   );
 }
