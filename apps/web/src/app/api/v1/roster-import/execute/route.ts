@@ -3,7 +3,7 @@ import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
-import { enrollmentRequiresApproval } from '@/lib/enrollment-policy';
+import { enrollmentRequiresApproval, getImportEnrollmentBlockReason } from '@/lib/enrollment-policy';
 import { commitImportEnrollment, ImportEnrollmentConflict } from '@/lib/roster-import-enrollment';
 import { duplicateImportRowIndexes, importEmailConflict, importIdentifiersConflict, IMPORT_EMAIL_CONFLICT, IMPORT_IDENTIFIER_CONFLICT, normalizeImportEmail, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from '@/lib/roster-import-identifiers';
 import type { UserScope } from '@talora/auth';
@@ -231,15 +231,12 @@ export async function POST(request: Request) {
         }
         const enrollmentExists = user ? await db.enrollment.findUnique({
           where: { studentId_offeringId: { studentId: user.id, offeringId: offering.id } },
+          select: { id: true, status: true, requiresReapplicationApproval: true },
         }) : null;
-        if (enrollmentExists && enrollmentExists.status !== 'ACTIVE') {
+        const enrollmentBlockReason = getImportEnrollmentBlockReason(enrollmentExists, approvalRequired);
+        if (enrollmentBlockReason) {
           results.errors++;
-          results.details.push({ rowNumber, row: data, error: 'Enrollment is not active. Review the request before assigning a group.' });
-          continue;
-        }
-        if (!enrollmentExists && approvalRequired) {
-          results.errors++;
-          results.details.push({ rowNumber, row: data, error: 'This offering requires enrollment approval. Review this student before assigning a group.' });
+          results.details.push({ rowNumber, row: data, error: enrollmentBlockReason });
           continue;
         }
         if (!user && !email) {
@@ -336,9 +333,16 @@ export async function POST(request: Request) {
       } catch (err: unknown) {
         if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         console.error('Error importing row');
+        const baseError = err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict
+          ? err.message
+          : 'Could not process this row. Check the supplied details before trying again.';
         if (!dryRun && isNewEnrollment) results.enrolled++;
         results.errors++;
-        results.details.push({ rowNumber, row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
+        results.details.push({
+          rowNumber,
+          row: data,
+          error: !dryRun && isNewEnrollment ? `Enrollment saved, but group assignment failed: ${baseError}` : baseError,
+        });
       }
     }
 

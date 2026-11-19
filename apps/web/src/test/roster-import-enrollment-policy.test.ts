@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
 import { commitImportEnrollment } from '../lib/roster-import-enrollment';
+import { getImportEnrollmentBlockReason } from '../lib/enrollment-policy';
 
 vi.mock('../lib/roster-import-enrollment', () => ({ commitImportEnrollment: vi.fn(), ImportEnrollmentConflict: class extends Error {} }));
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
@@ -90,5 +91,32 @@ describe('roster import enrollment policy', () => {
     expect(body.data.errors).toBe(1);
     expect(db.enrollment.create).not.toHaveBeenCalled();
     expect(db.group.findFirst).not.toHaveBeenCalled();
+  });
+  it('blocks withdrawn enrollments flagged with requiresReapplicationApproval identically in simulation and commit', async () => {
+    vi.mocked(db.enrollment.findUnique).mockResolvedValue({ status: 'WITHDRAWN', requiresReapplicationApproval: true } as never);
+    const simBody = await (await POST(request(true))).json();
+    const execBody = await (await POST(request(false))).json();
+    expect(simBody.data.errors).toBe(1);
+    expect(execBody.data.errors).toBe(1);
+    expect(simBody.data.details[0].error).toContain('Reapplication approval is required');
+    expect(execBody.data.details[0].error).toBe(simBody.data.details[0].error);
+    expect(commitImportEnrollment).not.toHaveBeenCalled();
+  });
+  it('distinguishes reapplication, pending, withdrawn, and approval-required policy reasons', () => {
+    expect(getImportEnrollmentBlockReason({ status: 'ACTIVE', requiresReapplicationApproval: false }, true)).toBeNull();
+    expect(getImportEnrollmentBlockReason({ status: 'PENDING' }, false)).toContain('pending approval');
+    expect(getImportEnrollmentBlockReason({ status: 'WITHDRAWN', requiresReapplicationApproval: true }, false)).toContain('Reapplication approval');
+    expect(getImportEnrollmentBlockReason({ status: 'WITHDRAWN', requiresReapplicationApproval: false }, false)).toContain('Enrollment is not active');
+    expect(getImportEnrollmentBlockReason(null, true)).toContain('requires enrollment approval');
+    expect(getImportEnrollmentBlockReason(null, false)).toBeNull();
+  });
+  it('marks partial enrollment-saved errors clearly when committed group assignment fails', async () => {
+    vi.mocked(db.enrollment.findUnique).mockResolvedValue(null);
+    vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: true });
+    vi.mocked(db.group.findFirst).mockResolvedValue(null);
+    const body = await (await POST(request(false, 'Group A'))).json();
+    expect(body.data.enrolled).toBe(1);
+    expect(body.data.errors).toBe(1);
+    expect(body.data.details[0].error).toContain('Enrollment saved, but group assignment failed:');
   });
 });

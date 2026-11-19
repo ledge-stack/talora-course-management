@@ -52,6 +52,29 @@ export default function RosterImportWizard() {
   const selectedOffering = offerings.find(offering => offering.id === offeringId);
   const offeringLabel = (offering: Offering) => [offering.unit?.code, offering.unit?.title, offering.class?.name, offering.term?.name].filter(Boolean).join(' · ') || offering.id;
   const stepLabels = ['Upload', 'Map columns', 'Review', 'Simulate', 'Complete'];
+  const fieldLabels: Record<string, string> = {
+    fullName: 'Full name',
+    studentNumber: 'Student number',
+    email: 'Email',
+    registrationNumber: 'Registration number',
+    groupName: 'Group name',
+  };
+  const mappedColumnSummary = Array.isArray(previewData?.columns)
+    ? (previewData.columns as string[])
+        .map((columnName, index) => ({
+          columnName,
+          fieldKey: mapping[index.toString()] || '',
+        }))
+        .filter(item => Boolean(item.fieldKey))
+    : [];
+
+  const resetWizardProgress = () => {
+    setPreviewData(null);
+    setMapping({});
+    setResults(null);
+    setImportError(null);
+    setCommitUncertain(false);
+  };
 
   const handleUpload = async () => {
     if (!file || !importType || !offeringId) {
@@ -169,12 +192,12 @@ export default function RosterImportWizard() {
             <legend className="eyebrow" style={{ marginBottom: '1rem' }}>1. What are you importing?</legend>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))', gap: '1rem' }}>
               <label style={{ border: `2px solid ${importType === 'CLASS_ROSTER' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'CLASS_ROSTER' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
-                <input type="radio" name="importType" value="CLASS_ROSTER" checked={importType === 'CLASS_ROSTER'} onChange={() => setImportType('CLASS_ROSTER')} />
+                <input type="radio" name="importType" value="CLASS_ROSTER" checked={importType === 'CLASS_ROSTER'} onChange={() => { resetWizardProgress(); setImportType('CLASS_ROSTER'); }} />
                 <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>🏫 Class roster</span>
                 <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>The definitive list of students in this cohort. Creates accounts and adds them to the class record. Retakers will be flagged as errors.</span>
               </label>
               <label style={{ border: `2px solid ${importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
-                <input type="radio" name="importType" value="COURSE_ENROLLMENT" checked={importType === 'COURSE_ENROLLMENT'} onChange={() => setImportType('COURSE_ENROLLMENT')} />
+                <input type="radio" name="importType" value="COURSE_ENROLLMENT" checked={importType === 'COURSE_ENROLLMENT'} onChange={() => { resetWizardProgress(); setImportType('COURSE_ENROLLMENT'); }} />
                 <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>📝 Course enrollment list</span>
                 <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Registrar list for a specific course. Allows and flags retakers correctly. Only affects enrollment, not the core cohort record.</span>
               </label>
@@ -187,7 +210,7 @@ export default function RosterImportWizard() {
                 id="import-offering"
                 disabled={offeringsStatus !== 'ready'}
                 value={offeringId} 
-                onChange={e => setOfferingId(e.target.value)}
+                onChange={e => { resetWizardProgress(); setOfferingId(e.target.value); }}
                 className="select"
                 style={{ width: '100%' }}
               >
@@ -209,7 +232,8 @@ export default function RosterImportWizard() {
               type="file" 
               accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
               onChange={(e) => {
-                if (e.target.files) setFile(e.target.files[0]);
+                resetWizardProgress();
+                setFile(e.target.files?.[0] ?? null);
               }}
               style={{ display: 'block', width: '100%', padding: '1rem', border: '2px dashed var(--border-strong)', borderRadius: '8px', background: 'var(--color-bg-surface)', color: 'var(--color-text-secondary)' }}
             />
@@ -297,6 +321,25 @@ export default function RosterImportWizard() {
                  We detected that your spreadsheet used section headers for groups rather than columns, and restructured it automatically.
                </div>
              </div>
+          )}
+
+          {previewData?.structureType === 'FLAT' && (
+            <div style={{ background: 'var(--color-bg-surface)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '1.25rem' }}>
+              <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Mapped columns</div>
+              {mappedColumnSummary.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-danger)' }}>
+                  No columns are mapped yet. Go back to map at least Full name and Student number.
+                </p>
+              ) : (
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {mappedColumnSummary.map(item => (
+                    <li key={`${item.columnName}-${item.fieldKey}`} className="badge badge-subtle" style={{ fontSize: '0.8125rem' }}>
+                      {item.columnName} → {fieldLabels[item.fieldKey] || item.fieldKey}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           <div style={{ background: 'var(--color-bg-surface)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '2rem', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
