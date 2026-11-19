@@ -36,7 +36,7 @@ trap cleanup EXIT
 
 for ((attempt=0; attempt<45; attempt++)); do
   if curl -fsS --max-time 3 http://localhost:3000/api/v1/health >/dev/null 2>&1 &&
-     grep -q 'Worker ready and listening on import-jobs queue' "$worker_log"; then
+     grep -q 'Worker ready: maintenance scheduler active' "$worker_log"; then
     echo 'Web database readiness and worker startup passed.'
     exit 0
   fi
