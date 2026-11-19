@@ -7,10 +7,12 @@ import CommandPalette from '../../components/CommandPalette';
 export default function DashboardClientShell({
   sidebarContent,
   topbarContent,
+  canAccessRoster,
   children
 }: {
   sidebarContent: React.ReactNode,
   topbarContent: React.ReactNode,
+  canAccessRoster: boolean,
   children: React.ReactNode
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -51,7 +53,7 @@ export default function DashboardClientShell({
 
   return (
     <div style={{ display: 'flex', height: '100dvh', background: 'var(--color-bg-base)', overflow: 'hidden' }}>
-      <CommandPalette />
+      <CommandPalette canAccessRoster={canAccessRoster} />
 
       {/* Mobile overlay */}
       {isSidebarOpen && (
