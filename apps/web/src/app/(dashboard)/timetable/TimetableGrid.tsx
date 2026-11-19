@@ -10,8 +10,8 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
   const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
-    offeringId: courseUnits[0]?.offeringId || '', 
-    title: '',
+    offeringId: courseUnits[0]?.offeringId || '',
+    title: courseUnits[0] ? `${courseUnits[0].code} - ${courseUnits[0].title}` : '',
     location: '',
     dayOfWeek: 1,
     startTime: '08:00',
@@ -80,7 +80,10 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-      if (!res.ok) throw new Error('Failed to create event');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || 'Failed to create event');
+      }
       setShowModal(false);
       router.refresh();
     } catch (err: any) {

@@ -1,33 +1,46 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
-import { NextRequest, NextResponse } from 'next/server';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { validateUpdateAnnouncement } from '@/lib/communication-validation';
 import { db } from '@talora/database';
+import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
-
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    const resource = await db.announcement.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
-    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+    const { id } = await params;
+
+    const resource = await db.announcement.findUnique({ where: { id }, select: { offeringId: true } });
+    if (!resource || !(await canManageOffering(scope, resource.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    const body = await req.json();
-    const { title, content } = body;
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ code: 'BAD_REQUEST', error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const validation = validateUpdateAnnouncement(body);
+    if (!validation.ok) {
+      return NextResponse.json({ code: 'BAD_REQUEST', error: validation.message }, { status: 400 });
+    }
 
     const announcement = await db.announcement.update({
-      where: { id: (await params).id },
-      data: { title, content }
+      where: { id },
+      data: validation.data,
     });
 
     return NextResponse.json({ data: announcement });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('Error updating announcement:', err instanceof Error ? err.message : 'Unknown error');
+    return NextResponse.json({ code: 'INTERNAL_ERROR', error: 'Unable to process announcement request' }, { status: 500 });
   }
 }
 
@@ -36,26 +49,31 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
-    const resource = await db.announcement.findUnique({ where: { id: (await params).id }, select: { offeringId: true } });
-    if (!resource || !(await canManageOffering(scope, resource.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    const isRep = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+    const { id } = await params;
+
+    const resource = await db.announcement.findUnique({ where: { id }, select: { offeringId: true } });
+    if (!resource || !(await canManageOffering(scope, resource.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     await db.$transaction([
       db.notification.deleteMany({
         where: {
-          referenceId: (await params).id,
-          referenceType: 'ANNOUNCEMENT'
-        }
+          referenceId: id,
+          referenceType: 'ANNOUNCEMENT',
+        },
       }),
       db.announcement.delete({
-        where: { id: (await params).id }
-      })
+        where: { id },
+      }),
     ]);
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('Error deleting announcement:', err instanceof Error ? err.message : 'Unknown error');
+    return NextResponse.json({ code: 'INTERNAL_ERROR', error: 'Unable to process announcement request' }, { status: 500 });
   }
 }
