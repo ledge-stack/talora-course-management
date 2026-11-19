@@ -43,4 +43,4 @@ For every UI change, follow the applicable Impeccable command reference and proj
 
 ## Known work, not approved redesign
 
-The current audit calls out low muted-text contrast, inconsistent terminology and feedback, dead/sample institution administration controls, incomplete mobile flows, and unclear enrollment/verification states. Address these through the roadmap while retaining the Roll-Call visual identity and the product rules in `PRODUCT.md`.
+The current audit calls out low muted-text contrast, inconsistent terminology and feedback, incomplete mobile flows, and unclear enrollment/verification states. Address these through the roadmap while retaining the Roll-Call visual identity and the product rules in `PRODUCT.md`.
