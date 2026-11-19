@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { Modal } from '@/components/ui/Modal';
 
 type RoleType = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 'STUDENT';
 
@@ -42,6 +43,7 @@ export default function AdminUsersPage() {
   // editRoles: array of { role, classId }
   const [editRoles, setEditRoles] = useState<{ role: RoleType; classId?: string }[]>([]);
   const [savingRoles, setSavingRoles] = useState(false);
+  const [roleError, setRoleError] = useState('');
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -91,6 +93,7 @@ export default function AdminUsersPage() {
   }, [searchQuery, roleFilter]);
 
   const openEditModal = (user: User) => {
+    setRoleError('');
     setEditingUser(user);
     setEditRoles(user.roles.map(r => ({ role: r.role, classId: r.classId || undefined })));
   };
@@ -113,11 +116,12 @@ export default function AdminUsersPage() {
     // Validate CLASS_REPRESENTATIVE has a classId
     const repEntry = editRoles.find(r => r.role === 'CLASS_REPRESENTATIVE');
     if (repEntry && !repEntry.classId) {
-      toast.error('Please select a class for the Class Representative role.');
+      setRoleError('Please select a class for the Class Representative role.');
       return;
     }
 
     setSavingRoles(true);
+    setRoleError('');
     try {
       const res = await fetch(`/api/v1/users/${editingUser.id}/roles`, {
         method: 'PUT',
@@ -130,8 +134,10 @@ export default function AdminUsersPage() {
       setUsers(users.map(u => u.id === editingUser.id ? { ...u, roles: editRoles } : u));
       setEditingUser(null);
       toast.success('Roles updated successfully.');
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save roles';
+      setRoleError(message);
+      toast.error(message);
     } finally {
       setSavingRoles(false);
     }
@@ -271,68 +277,82 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Edit Roles Modal */}
-      {editingUser && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ width: '100%', maxWidth: '440px' }}>
-            <div className="modal-header">
-              <h2 className="modal-title">Edit roles</h2>
-              <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem', margin: '0.25rem 0 0' }}>{editingUser.fullName}</p>
+      <Modal
+        open={editingUser !== null}
+        onOpenChange={open => {
+          if (!open && !savingRoles) {
+            setEditingUser(null);
+            setRoleError('');
+          }
+        }}
+        title="Edit roles"
+        description={editingUser?.fullName}
+        className="max-w-md"
+      >
+        <div className="flex flex-col gap-4">
+          {roleError && (
+            <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
+              {roleError}
             </div>
+          )}
 
-            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {roleOptions.map(role => {
-                const isChecked = editRoles.some(r => r.role === role);
-                const entry = editRoles.find(r => r.role === role);
-                return (
-                  <div key={role}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={(e) => toggleRole(role, e.target.checked)}
-                        style={{ width: '18px', height: '18px' }}
-                      />
-                      <span style={{ fontSize: '0.9375rem', color: 'var(--color-text-primary)' }}>{role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase())}</span>
+          {roleOptions.map(role => {
+            const isChecked = editRoles.some(r => r.role === role);
+            const entry = editRoles.find(r => r.role === role);
+            const checkboxId = `edit-role-${role.toLowerCase()}`;
+            return (
+              <div key={role}>
+                <label htmlFor={checkboxId} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer' }}>
+                  <input
+                    id={checkboxId}
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={(e) => toggleRole(role, e.target.checked)}
+                    style={{ width: '18px', height: '18px' }}
+                  />
+                  <span style={{ fontSize: '0.9375rem', color: 'var(--color-text-primary)' }}>
+                    {role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase())}
+                  </span>
+                </label>
+
+                {role === 'CLASS_REPRESENTATIVE' && isChecked && (
+                  <div style={{ marginTop: '0.5rem', marginLeft: '1.75rem' }}>
+                    <label htmlFor="edit-rep-class" style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
+                      Assign to class <span style={{ color: 'var(--color-danger)' }}>*</span>
                     </label>
-
-                    {/* Show class selector when CLASS_REPRESENTATIVE is checked */}
-                    {role === 'CLASS_REPRESENTATIVE' && isChecked && (
-                      <div style={{ marginTop: '0.5rem', marginLeft: '1.75rem' }}>
-                        <label style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
-                          Assign to class <span style={{ color: 'var(--color-danger)' }}>*</span>
-                        </label>
-                        <select
-                          value={entry?.classId || ''}
-                          onChange={(e) => setClassForRole(role, e.target.value)}
-                          className="select"
-                          style={{ width: '100%', borderColor: entry?.classId ? undefined : 'var(--color-danger)' }}
-                        >
-                          <option value="">— Select a class —</option>
-                          {classes.map(c => (
-                            <option key={c.id} value={c.id}>{c.name} ({c.year})</option>
-                          ))}
-                        </select>
-                        {!entry?.classId && (
-                          <p style={{ fontSize: '0.75rem', color: 'var(--color-danger)', marginTop: '0.25rem' }}>
-                            Required: select the class this rep manages.
-                          </p>
-                        )}
-                      </div>
+                    <select
+                      id="edit-rep-class"
+                      value={entry?.classId || ''}
+                      onChange={(e) => setClassForRole(role, e.target.value)}
+                      className="select"
+                      style={{ width: '100%', borderColor: entry?.classId ? undefined : 'var(--color-danger)' }}
+                    >
+                      <option value="">— Select a class —</option>
+                      {classes.map(c => (
+                        <option key={c.id} value={c.id}>{c.name} ({c.year})</option>
+                      ))}
+                    </select>
+                    {!entry?.classId && (
+                      <p style={{ fontSize: '0.75rem', color: 'var(--color-danger)', marginTop: '0.25rem' }}>
+                        Required: select the class this rep manages.
+                      </p>
                     )}
                   </div>
-                );
-              })}
-            </div>
+                )}
+              </div>
+            );
+          })}
 
-            <div className="modal-footer">
-              <button className="btn-secondary" onClick={() => setEditingUser(null)}>Cancel</button>
-              <button className="btn-primary" onClick={handleRoleSave} disabled={savingRoles}>
-                {savingRoles ? 'Saving…' : 'Save roles'}
-              </button>
-            </div>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" className="btn-secondary" onClick={() => { setEditingUser(null); setRoleError(''); }} disabled={savingRoles}>
+              Cancel
+            </button>
+            <button type="button" className="btn-primary" onClick={handleRoleSave} disabled={savingRoles}>
+              {savingRoles ? 'Saving…' : 'Save roles'}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

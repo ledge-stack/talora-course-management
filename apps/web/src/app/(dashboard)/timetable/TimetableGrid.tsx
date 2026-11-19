@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Modal } from '@/components/ui/Modal';
 
 export default function TimetableGrid({ events, canEdit = false, courseUnits = [] }: any) {
   const router = useRouter();
@@ -251,67 +252,102 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
       </div>
 
       {/* Add Event Modal */}
-      {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(10, 10, 10, 0.4)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
-          <div className="ledger-panel" style={{ width: '100%', maxWidth: '440px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', background: 'var(--color-bg-base)' }}>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', flexShrink: 0 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              </div>
-              <div>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.375rem', fontWeight: 700, margin: 0, color: 'var(--color-text-primary)', letterSpacing: '-0.02em' }}>Add Event</h2>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>Schedule a new lecture or lab session</div>
-              </div>
-            </div>
-            
-            {error && <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.875rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>{error}</div>}
-
-            <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div>
-                <label className="label">Course Unit</label>
-                <select className="input-line" value={formData.offeringId} onChange={(e: any) => setFormData({...formData, offeringId: e.target.value, title: e.target.options[e.target.selectedIndex].text})} required>
-                  <option value="">Select a course...</option>
-                  {courseUnits.map((cu: any) => (
-                    <option key={cu.id} value={cu.offeringId}>{cu.code} - {cu.title}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', gap: '1.25rem' }}>
-                <div style={{ flex: 1 }}>
-                  <label className="label">Day of Week</label>
-                  <select className="input-line" value={formData.dayOfWeek} onChange={(e: any) => setFormData({...formData, dayOfWeek: Number(e.target.value)})} required>
-                    {days.map((d: any, i: any) => <option key={i+1} value={i+1}>{d}</option>)}
-                  </select>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label className="label">Location</label>
-                  <input type="text" className="input-line" value={formData.location} onChange={(e: any) => setFormData({...formData, location: e.target.value})} placeholder="e.g. Room 101" required />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '1.25rem' }}>
-                <div style={{ flex: 1 }}>
-                  <label className="label">Start Time</label>
-                  <input type="time" className="input-line" value={formData.startTime} onChange={(e: any) => setFormData({...formData, startTime: e.target.value})} required />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label className="label">End Time</label>
-                  <input type="time" className="input-line" value={formData.endTime} onChange={(e: any) => setFormData({...formData, endTime: e.target.value})} required />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary" disabled={loading}>
-                  {loading ? 'Adding...' : 'Add Event'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showModal}
+        onOpenChange={open => {
+          if (!open && !loading) setShowModal(false);
+        }}
+        title="Add event"
+        description="Schedule a new lecture or lab session"
+        className="max-w-md"
+      >
+        {error && (
+          <div role="alert" style={{ padding: '0.75rem', marginBottom: '1rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.875rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-danger)' }}>
+            {error}
           </div>
-        </div>
-      )}
+        )}
+
+        <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div>
+            <label htmlFor="timetable-course-unit" className="label">Course unit</label>
+            <select
+              id="timetable-course-unit"
+              className="input-line"
+              value={formData.offeringId}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                setFormData({ ...formData, offeringId: e.target.value, title: e.target.options[e.target.selectedIndex].text })
+              }
+              required
+            >
+              <option value="">Select a course…</option>
+              {courseUnits.map((cu: { id: string; offeringId: string; code: string; title: string }) => (
+                <option key={cu.id} value={cu.offeringId}>{cu.code} - {cu.title}</option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '140px' }}>
+              <label htmlFor="timetable-day" className="label">Day of week</label>
+              <select
+                id="timetable-day"
+                className="input-line"
+                value={formData.dayOfWeek}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                  setFormData({ ...formData, dayOfWeek: Number(e.target.value) })
+                }
+                required
+              >
+                {days.map((d: string, i: number) => <option key={i + 1} value={i + 1}>{d}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1, minWidth: '140px' }}>
+              <label htmlFor="timetable-location" className="label">Location</label>
+              <input
+                id="timetable-location"
+                type="text"
+                className="input-line"
+                value={formData.location}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, location: e.target.value })}
+                placeholder="e.g. Room 101"
+                required
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '140px' }}>
+              <label htmlFor="timetable-start-time" className="label">Start time</label>
+              <input
+                id="timetable-start-time"
+                type="time"
+                className="input-line"
+                value={formData.startTime}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, startTime: e.target.value })}
+                required
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: '140px' }}>
+              <label htmlFor="timetable-end-time" className="label">End time</label>
+              <input
+                id="timetable-end-time"
+                type="time"
+                className="input-line"
+                value={formData.endTime}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, endTime: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+            <button type="button" onClick={() => setShowModal(false)} className="btn-secondary" disabled={loading}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={loading}>
+              {loading ? 'Adding…' : 'Add event'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

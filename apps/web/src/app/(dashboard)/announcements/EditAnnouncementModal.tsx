@@ -2,8 +2,15 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Modal } from '@/components/ui/Modal';
 
-export default function EditAnnouncementModal({ announcement, onClose }: { announcement: any, onClose: () => void }) {
+interface EditableAnnouncement {
+  id: string;
+  title: string;
+  content: string;
+}
+
+export default function EditAnnouncementModal({ announcement, onClose }: { announcement: EditableAnnouncement; onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState(announcement.title);
   const [content, setContent] = useState(announcement.content);
@@ -19,72 +26,67 @@ export default function EditAnnouncementModal({ announcement, onClose }: { annou
       const res = await fetch(`/api/v1/announcements/${announcement.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, content })
+        body: JSON.stringify({ title, content }),
       });
 
-      const data = await res.json();
-      
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
         throw new Error(data.message || data.error || 'Failed to update announcement');
       }
 
       router.refresh();
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update announcement');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '500px' }}>
-        <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 className="modal-title">Edit announcement</h2>
-          <button onClick={onClose} className="btn-ghost" style={{ padding: '0.4rem' }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    <Modal open onOpenChange={open => { if (!open && !loading) onClose(); }} title="Edit announcement">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {error && (
+          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
+            {error}
+          </div>
+        )}
+        <div>
+          <label htmlFor="edit-announcement-title" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
+            Title
+          </label>
+          <input
+            id="edit-announcement-title"
+            type="text"
+            className="input"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            required
+            autoFocus
+          />
+        </div>
+        <div>
+          <label htmlFor="edit-announcement-content" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
+            Message
+          </label>
+          <textarea
+            id="edit-announcement-content"
+            className="input"
+            value={content}
+            onChange={e => setContent(e.target.value)}
+            required
+            rows={5}
+            style={{ resize: 'vertical' }}
+          />
+        </div>
+        <div className="flex justify-end gap-2.5 pt-2">
+          <button type="button" onClick={onClose} className="btn-secondary" disabled={loading}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={loading}>
+            {loading ? 'Saving…' : 'Save changes'}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {error && (
-              <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
-                {error}
-              </div>
-            )}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Title</label>
-              <input 
-                type="text" 
-                className="input" 
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Message</label>
-              <textarea 
-                className="input" 
-                value={content}
-                onChange={e => setContent(e.target.value)}
-                required
-                rows={5}
-                style={{ resize: 'vertical' }}
-              />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? 'Saving…' : 'Save changes'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

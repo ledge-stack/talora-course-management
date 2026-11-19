@@ -88,7 +88,7 @@ export default function LoginPage() {
             fontStyle: 'italic',
             fontWeight: 800,
             fontSize: 'clamp(5rem, 14vw, 10rem)',
-            color: 'var(--color-text-primary)',
+            color: '#F4F2ED',
             lineHeight: 0.9,
             letterSpacing: '-0.04em',
           }}>
@@ -102,17 +102,17 @@ export default function LoginPage() {
             justifyContent: 'center',
             gap: '0.75rem',
           }}>
-            <div style={{ height: '1px', width: '40px', background: 'var(--border-strong)' }} />
+            <div style={{ height: '1px', width: '40px', background: 'rgba(244, 242, 237, 0.25)' }} />
             <span style={{
               fontFamily: 'var(--font-mono)',
               fontSize: '0.6rem',
               letterSpacing: '0.2em',
               textTransform: 'uppercase',
-              color: 'var(--color-text-muted)',
+              color: '#B8B3A8',
             }}>
               Class & Group Coordination
             </span>
-            <div style={{ height: '1px', width: '40px', background: 'var(--border-strong)' }} />
+            <div style={{ height: '1px', width: '40px', background: 'rgba(244, 242, 237, 0.25)' }} />
           </div>
 
           {/* Orange stamp dot */}
@@ -173,7 +173,7 @@ export default function LoginPage() {
               color: 'var(--color-danger)',
               borderRadius: '6px',
               fontSize: '0.875rem',
-              borderLeft: '3px solid var(--color-danger)',
+              border: '1px solid var(--color-danger)',
             }}>
               {error}
             </div>
