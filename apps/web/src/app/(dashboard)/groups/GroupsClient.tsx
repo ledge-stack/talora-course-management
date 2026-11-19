@@ -538,10 +538,6 @@ export default function GroupsClient({
       const res = await fetch(`/api/v1/groups/${archiveTarget.id}`, {
         method: 'DELETE'
       });
-      if (res.status === 409) {
-        const result = await res.json().catch(() => null);
-        if (result?.code === 'GROUP_HAS_MEMBERS') throw new Error('Groups with members cannot be archived yet. Refresh the group list.');
-      }
       if (!res.ok) throw new Error('Could not archive this group. Please try again.');
       setLocalGroups(prev => prev.filter(g => g.id !== archiveTarget.id));
       setArchiveNotice(`${archiveTarget.name} archived. Its history was retained.`);

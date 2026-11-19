@@ -11,6 +11,7 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
   const scopeHeader = (await headers()).get('x-user-scope');
   let assignment: any = null;
   let submission: any = null;
+  let archivedSubmissions: Array<{ id: string; groupName: string; fileUrl: string; submittedBy: string; submittedAt: string }> = [];
   let hasGroup = true;
 
   if (scopeHeader) {
@@ -34,19 +35,41 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         };
 
         const dbMembership = await db.groupMembership.findUnique({
-          where: { studentId_offeringId: { studentId: payload.userId, offeringId: dbAssignment.offeringId } },
+          where: { studentId_activeOfferingId: { studentId: payload.userId, activeOfferingId: dbAssignment.offeringId } },
           select: { groupId: true, group: { select: { status: true } } },
         });
 
         const activeMembership = dbMembership && dbMembership.group?.status !== 'ARCHIVED' ? dbMembership : null;
         hasGroup = !!activeMembership;
 
-        const dbSubmission = activeMembership
-          ? await db.submission.findUnique({
-              where: { assignmentId_groupId: { assignmentId: dbAssignment.id, groupId: activeMembership.groupId } },
-              include: { student: { select: { fullName: true } } }
-            })
-          : null;
+        const archivedMemberships = await db.groupMembership.findMany({
+          where: { studentId: payload.userId, offeringId: dbAssignment.offeringId, archivedAt: { not: null } },
+          select: { groupId: true },
+        });
+        const archivedGroupIds = Array.from(new Set(
+          archivedMemberships
+            .map(m => m.groupId)
+            .filter(groupId => groupId !== activeMembership?.groupId),
+        ));
+
+        const [dbSubmission, dbArchivedSubmissions] = await Promise.all([
+          activeMembership
+            ? db.submission.findUnique({
+                where: { assignmentId_groupId: { assignmentId: dbAssignment.id, groupId: activeMembership.groupId } },
+                include: { student: { select: { fullName: true } } }
+              })
+            : Promise.resolve(null),
+          archivedGroupIds.length > 0
+            ? db.submission.findMany({
+                where: { assignmentId: dbAssignment.id, groupId: { in: archivedGroupIds } },
+                include: {
+                  student: { select: { fullName: true } },
+                  group: { select: { name: true } },
+                },
+                orderBy: { submittedAt: 'desc' },
+              })
+            : Promise.resolve([]),
+        ]);
 
         if (dbSubmission) {
           submission = {
@@ -56,6 +79,13 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
             submittedAt: new Date(dbSubmission.submittedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
           };
         }
+        archivedSubmissions = dbArchivedSubmissions.map(item => ({
+          id: item.id,
+          groupName: item.group.name,
+          fileUrl: item.fileUrl,
+          submittedBy: item.student.fullName,
+          submittedAt: new Date(item.submittedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+        }));
       }
     } catch (e) {
       console.error('Failed to load assignment details');
@@ -107,6 +137,30 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
       </div>
 
       <SubmissionClient assignmentId={assignment.id} initialSubmission={submission} hasGroup={hasGroup} isPast={assignment.isPast} />
+
+      {archivedSubmissions.length > 0 && (
+        <section className="ledger-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="eyebrow">Archived group submissions (read-only)</div>
+          <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+            Preserved history from prior archived groups in this offering. New submissions apply only to your current active group.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {archivedSubmissions.map(item => (
+              <div key={item.id} style={{ padding: '0.875rem 1rem', border: '1px solid var(--border-subtle)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{item.groupName}</div>
+                  <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                    Submitted by {item.submittedBy} · {item.submittedAt}
+                  </div>
+                </div>
+                <a href={item.fileUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary" style={{ textDecoration: 'none' }}>
+                  View submission
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -189,3 +189,250 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     expect(await db.user.count({ where: { institutionId, studentNumber: duplicateNumber } })).toBe(0);
   }, 30000);
 });
+
+describe.skipIf(!process.env.TALORA_IMPORT_DB_TEST)('archived group membership lifecycle (postgres)', () => {
+  it('retains archived memberships, enforces one active group per student per offering, frees members after archive, and isolates submissions', async () => {
+    const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const inst = await db.institution.create({
+      data: { name: `Synthetic Lifecycle Inst ${suffix}`, code: `SYN-LIFE-${suffix}`.toUpperCase() },
+    });
+    const term = await db.academicTerm.create({
+      data: {
+        institutionId: inst.id,
+        name: `Term ${suffix}`,
+        startDate: new Date('2026-01-01T00:00:00Z'),
+        endDate: new Date('2026-06-01T00:00:00Z'),
+      },
+    });
+    const cls = await db.classCohort.create({
+      data: { institutionId: inst.id, name: `Class ${suffix}`, year: 2026 },
+    });
+    const unit = await db.courseUnit.create({
+      data: { institutionId: inst.id, code: `CSC-${suffix}`.toUpperCase(), title: 'Synthetic Systems' },
+    });
+    const off = await db.courseOffering.create({
+      data: { unitId: unit.id, termId: term.id, classId: cls.id, minGroupSize: 1, maxGroupSize: 4 },
+    });
+
+    try {
+      const [repStudent, student2, student3] = await Promise.all([
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `rep-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Rep Student',
+            studentNumber: `26REP${suffix}`,
+            registrationNumber: `26/U/REP/${suffix.toUpperCase()}`,
+          },
+        }),
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `s2-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Student Two',
+            studentNumber: `26S2${suffix}`,
+            registrationNumber: `26/U/S2/${suffix.toUpperCase()}`,
+          },
+        }),
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `s3-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Student Three',
+            studentNumber: `26S3${suffix}`,
+            registrationNumber: `26/U/S3/${suffix.toUpperCase()}`,
+          },
+        }),
+      ]);
+
+      await db.userRole.createMany({
+        data: [
+          { userId: repStudent.id, role: 'STUDENT', classId: cls.id },
+          { userId: repStudent.id, role: 'CLASS_REPRESENTATIVE', classId: cls.id },
+          { userId: repStudent.id, role: 'GROUP_LEADER', classId: cls.id },
+          { userId: student2.id, role: 'STUDENT', classId: cls.id },
+          { userId: student3.id, role: 'STUDENT', classId: cls.id },
+        ],
+      });
+      await db.enrollment.createMany({
+        data: [
+          { studentId: repStudent.id, offeringId: off.id, status: 'ACTIVE' },
+          { studentId: student2.id, offeringId: off.id, status: 'ACTIVE' },
+          { studentId: student3.id, offeringId: off.id, status: 'ACTIVE' },
+        ],
+      });
+
+      const group1 = await db.group.create({
+        data: {
+          offeringId: off.id,
+          sequenceNumber: 1,
+          name: 'Group 1',
+          leaderId: repStudent.id,
+          status: 'FORMING',
+          isOpen: true,
+        },
+      });
+      const groupOther = await db.group.create({
+        data: {
+          offeringId: off.id,
+          sequenceNumber: 2,
+          name: 'Group 2',
+          leaderId: student3.id,
+          status: 'FORMING',
+          isOpen: true,
+        },
+      });
+      await db.courseOffering.update({ where: { id: off.id }, data: { nextGroupSequence: 3 } });
+
+      await db.groupMembership.createMany({
+        data: [
+          { groupId: group1.id, studentId: repStudent.id, offeringId: off.id, activeOfferingId: off.id },
+          { groupId: group1.id, studentId: student2.id, offeringId: off.id, activeOfferingId: off.id },
+          { groupId: groupOther.id, studentId: student3.id, offeringId: off.id, activeOfferingId: off.id },
+        ],
+      });
+
+      // Duplicate active membership in the same offering must be rejected by DB unique index.
+      await expect(db.groupMembership.create({
+        data: { groupId: groupOther.id, studentId: student2.id, offeringId: off.id, activeOfferingId: off.id },
+      })).rejects.toMatchObject({ code: 'P2002' });
+
+      const assignment = await db.assignment.create({
+        data: {
+          offeringId: off.id,
+          title: 'Synthetic Assignment 1',
+          description: 'Lifecycle test',
+          dueDate: new Date(Date.now() + 86_400_000),
+          type: 'HOMEWORK',
+        },
+      });
+      await db.submission.create({
+        data: {
+          assignmentId: assignment.id,
+          groupId: group1.id,
+          studentId: student2.id,
+          fileUrl: 'https://files.example.edu/group1-v1.pdf',
+        },
+      });
+
+      await db.groupChangeRequest.create({
+        data: {
+          studentId: student3.id,
+          groupId: groupOther.id,
+          targetGroupId: group1.id,
+          reason: 'Transfer to Group 1',
+          status: 'PENDING',
+        },
+      });
+
+      // Execute archive transition matching DELETE /api/v1/groups/[id].
+      const now = new Date();
+      await db.$transaction(async tx => {
+        await tx.group.update({
+          where: { id: group1.id },
+          data: { status: 'ARCHIVED', isOpen: false, isLocked: true },
+        });
+        await tx.groupMembership.updateMany({
+          where: { groupId: group1.id, archivedAt: null },
+          data: { activeOfferingId: null, archivedAt: now },
+        });
+        await tx.groupChangeRequest.updateMany({
+          where: { OR: [{ groupId: group1.id }, { targetGroupId: group1.id }], status: 'PENDING' },
+          data: { status: 'GROUP_ARCHIVED' },
+        });
+        const remainingLed = await tx.group.count({
+          where: { leaderId: repStudent.id, status: { not: 'ARCHIVED' }, offering: { classId: cls.id } },
+        });
+        if (remainingLed === 0) {
+          await tx.userRole.deleteMany({
+            where: { userId: repStudent.id, role: 'GROUP_LEADER', classId: cls.id },
+          });
+        }
+      });
+
+      const retained = await db.groupMembership.findMany({
+        where: { groupId: group1.id },
+      });
+      expect(retained).toHaveLength(2);
+      expect(retained.every(m => m.activeOfferingId === null && m.archivedAt !== null)).toBe(true);
+      expect(await db.groupChangeRequest.count({ where: { targetGroupId: group1.id, status: 'GROUP_ARCHIVED' } })).toBe(1);
+      expect(await db.userRole.count({ where: { userId: repStudent.id, role: 'GROUP_LEADER', classId: cls.id } })).toBe(0);
+
+      // Freed students (including rep-student) can join or create a new active group without reusing number 1.
+      const group3 = await db.group.create({
+        data: {
+          offeringId: off.id,
+          sequenceNumber: 3,
+          name: 'Group 3',
+          leaderId: repStudent.id,
+          status: 'FORMING',
+          isOpen: true,
+        },
+      });
+      await db.groupMembership.createMany({
+        data: [
+          { groupId: group3.id, studentId: repStudent.id, offeringId: off.id, activeOfferingId: off.id },
+          { groupId: group3.id, studentId: student2.id, offeringId: off.id, activeOfferingId: off.id },
+        ],
+      });
+
+      // Duplicate active membership must still be blocked while in the new active group.
+      await expect(db.groupMembership.create({
+        data: { groupId: groupOther.id, studentId: repStudent.id, offeringId: off.id, activeOfferingId: off.id },
+      })).rejects.toMatchObject({ code: 'P2002' });
+
+      // Submitting in the new active group creates its own Submission and leaves archived Group 1's work untouched.
+      await db.submission.create({
+        data: {
+          assignmentId: assignment.id,
+          groupId: group3.id,
+          studentId: student2.id,
+          fileUrl: 'https://files.example.edu/group3-v1.pdf',
+        },
+      });
+      const allSubmissions = await db.submission.findMany({
+        where: { assignmentId: assignment.id },
+        orderBy: { groupId: 'asc' },
+      });
+      expect(allSubmissions).toHaveLength(2);
+      expect(allSubmissions.find(s => s.groupId === group1.id)?.fileUrl).toBe('https://files.example.edu/group1-v1.pdf');
+      expect(allSubmissions.find(s => s.groupId === group3.id)?.fileUrl).toBe('https://files.example.edu/group3-v1.pdf');
+
+      // Also verify legacy backfill sets NULL activeOfferingId and non-null archivedAt for already-archived groups.
+      await db.$transaction(async tx => {
+        await tx.$executeRawUnsafe('CREATE TEMP TABLE "Group" (id TEXT PRIMARY KEY, status TEXT, "updatedAt" TIMESTAMP(3)) ON COMMIT DROP');
+        await tx.$executeRawUnsafe('CREATE TEMP TABLE "GroupMembership" (id TEXT PRIMARY KEY, "groupId" TEXT, "studentId" TEXT, "offeringId" TEXT, "joinedAt" TIMESTAMP(3)) ON COMMIT DROP');
+        await tx.$executeRawUnsafe('INSERT INTO "Group" VALUES (\'g-arch\', \'ARCHIVED\', \'2026-02-01\'), (\'g-live\', \'FORMING\', \'2026-02-02\')');
+        await tx.$executeRawUnsafe('INSERT INTO "GroupMembership" VALUES (\'m-arch\', \'g-arch\', \'s1\', \'off1\', \'2026-01-15\'), (\'m-live\', \'g-live\', \'s1\', \'off1\', \'2026-02-02\')');
+        await tx.$executeRawUnsafe('CREATE UNIQUE INDEX "GroupMembership_studentId_offeringId_key" ON "GroupMembership"("studentId", "offeringId") WHERE false');
+        await tx.$executeRawUnsafe('ALTER TABLE "GroupMembership" ADD COLUMN "activeOfferingId" TEXT');
+        await tx.$executeRawUnsafe('ALTER TABLE "GroupMembership" ADD COLUMN "archivedAt" TIMESTAMP(3)');
+        await tx.$executeRawUnsafe('UPDATE "GroupMembership" m SET "activeOfferingId" = m."offeringId" FROM "Group" g WHERE g."id" = m."groupId" AND g."status" <> \'ARCHIVED\'');
+        await tx.$executeRawUnsafe('UPDATE "GroupMembership" m SET "archivedAt" = COALESCE(g."updatedAt", m."joinedAt", CURRENT_TIMESTAMP) FROM "Group" g WHERE g."id" = m."groupId" AND g."status" = \'ARCHIVED\'');
+        const rows = await tx.$queryRawUnsafe<Array<{ id: string; activeOfferingId: string | null; archivedAt: Date | null }>>('SELECT id, "activeOfferingId", "archivedAt" FROM "GroupMembership"');
+        const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+        expect(byId['m-arch'].activeOfferingId).toBeNull();
+        expect(byId['m-arch'].archivedAt).not.toBeNull();
+        expect(byId['m-live'].activeOfferingId).toBe('off1');
+        expect(byId['m-live'].archivedAt).toBeNull();
+      });
+    } finally {
+      await db.groupChangeRequest.deleteMany({ where: { group: { offeringId: off.id } } });
+      await db.submission.deleteMany({ where: { assignment: { offeringId: off.id } } });
+      await db.assignment.deleteMany({ where: { offeringId: off.id } });
+      await db.groupMembership.deleteMany({ where: { offeringId: off.id } });
+      await db.group.deleteMany({ where: { offeringId: off.id } });
+      await db.enrollment.deleteMany({ where: { offeringId: off.id } });
+      await db.userRole.deleteMany({ where: { classId: cls.id } });
+      await db.courseOffering.deleteMany({ where: { id: off.id } });
+      await db.courseUnit.deleteMany({ where: { id: unit.id } });
+      await db.classCohort.deleteMany({ where: { id: cls.id } });
+      await db.academicTerm.deleteMany({ where: { id: term.id } });
+      await db.user.deleteMany({ where: { institutionId: inst.id } });
+      await db.institution.deleteMany({ where: { id: inst.id } });
+    }
+  }, 30000);
+});

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       where: {
         OR: [
           { enrollments: { some: { offeringId, status: 'ACTIVE' } } },
-          { memberships: { some: { offeringId, group: { status: { not: 'ARCHIVED' } } } } },
+          { memberships: { some: { offeringId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } } } },
         ],
       },
       select: {
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         studentNumber: true,
         registrationNumber: true,
         memberships: {
-          where: { offeringId, group: { status: { not: 'ARCHIVED' } } },
+          where: { offeringId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
           select: { group: { select: { name: true } } },
         },
       },

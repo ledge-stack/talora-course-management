@@ -194,6 +194,51 @@ describe('protected assignments and group submissions API', () => {
     expect(db.submission.upsert).not.toHaveBeenCalled();
   });
 
+  it('preserves read access to archived group submissions while scoping writes strictly to the active group', async () => {
+    vi.mocked(loadCurrentScope).mockResolvedValue(studentScope);
+    vi.mocked(canManageOffering).mockResolvedValue(false);
+    vi.mocked(db.assignment.findUnique).mockResolvedValue({
+      id: 'assign-1',
+      offeringId: 'off-1',
+      dueDate: new Date(Date.now() + 60_000),
+    } as never);
+    (db.groupMembership as any).findMany = vi.fn().mockResolvedValue([{ groupId: 'archived-g' }]);
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValueOnce({
+      groupId: 'group-new',
+      group: { status: 'FORMING' },
+    } as never);
+    vi.mocked(db.submission.findMany).mockResolvedValue([
+      { id: 'sub-old', groupId: 'archived-g', fileUrl: 'https://files.example.edu/old.pdf', group: { name: 'Group 1', status: 'ARCHIVED' } },
+      { id: 'sub-new', groupId: 'group-new', fileUrl: 'https://files.example.edu/new.pdf', group: { name: 'Group 2', status: 'FORMING' } },
+    ] as never);
+
+    const detailRes = await getAssignment(
+      req('https://talora.test/api/v1/assignments/assign-1'),
+      { params: Promise.resolve({ id: 'assign-1' }) },
+    );
+    expect(detailRes.status).toBe(200);
+    expect(db.submission.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { assignmentId: 'assign-1', groupId: { in: ['group-new', 'archived-g'] } },
+    }));
+
+    vi.mocked(db.groupMembership.findUnique).mockResolvedValueOnce({
+      groupId: 'group-new',
+      group: { status: 'FORMING' },
+    } as never);
+    vi.mocked(db.submission.upsert).mockResolvedValue({ id: 'sub-new' } as never);
+    const submitRes = await submitAssignment(
+      req('https://talora.test/api/v1/assignments/assign-1/submissions', {
+        method: 'POST',
+        body: JSON.stringify({ fileUrl: 'https://files.example.edu/new.pdf' }),
+      }) as never,
+      { params: Promise.resolve({ id: 'assign-1' }) },
+    );
+    expect(submitRes.status).toBe(201);
+    expect(db.submission.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { assignmentId_groupId: { assignmentId: 'assign-1', groupId: 'group-new' } },
+    }));
+  });
+
   it('replaces group submission atomically when resubmitted before deadline', async () => {
     vi.mocked(loadCurrentScope).mockResolvedValue(studentScope);
     vi.mocked(db.assignment.findUnique).mockResolvedValue({

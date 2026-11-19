@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     
     const memberships = await db.groupMembership.findMany({
-      where: { offeringId }
+      where: { offeringId, archivedAt: null }
     });
     
     const groupedStudentIds = new Set(memberships.map(m => m.studentId));
@@ -54,15 +54,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       [ungroupedStudents[i], ungroupedStudents[j]] = [ungroupedStudents[j], ungroupedStudents[i]];
     }
 
-    // Find all groups that are open, not locked, and have space
+    // Find all groups that are active, open, not locked, and have space
     const groups = await db.group.findMany({
       where: {
         offeringId,
+        status: { not: 'ARCHIVED' },
         isOpen: true,
         isLocked: false
       },
       include: {
-        _count: { select: { memberships: true, placeholders: true } }
+        _count: { select: { memberships: { where: { archivedAt: null } }, placeholders: true } }
       }
     });
 
@@ -86,7 +87,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           data: {
             groupId: targetGroup.id,
             studentId: student.id,
-            offeringId
+            offeringId,
+            activeOfferingId: offeringId
           }
         });
         assignedCount++;

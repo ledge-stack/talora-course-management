@@ -38,6 +38,6 @@ describe('student membership on the group page', () => {
     const createButton = header.props.children[1].props.children;
     expect(createButton.props.disabled).toBe(!canCreate);
     expect(groups.props).toMatchObject({ userGroupId: groupId, isUserInGroup: !!groupId, isRep: representative });
-    expect(db.groupMembership.findUnique).toHaveBeenCalledWith({ where: { studentId_offeringId: { studentId: 'student', offeringId: 'offering' } } });
+    expect(db.groupMembership.findUnique).toHaveBeenCalledWith({ where: { studentId_activeOfferingId: { studentId: 'student', activeOfferingId: 'offering' } } });
   });
 });

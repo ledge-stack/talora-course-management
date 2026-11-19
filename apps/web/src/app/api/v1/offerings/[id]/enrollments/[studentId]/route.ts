@@ -84,7 +84,7 @@ export async function DELETE(
     if (reason.length < 3 || reason.length > 500) return NextResponse.json({ error: 'Provide a removal reason (3–500 characters).' }, { status: 400 });
     const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { id: true, status: true } });
     if (!enrollment || enrollment.status !== 'ACTIVE') return NextResponse.json({ error: 'Active enrollment not found' }, { status: 404 });
-    const membership = await db.groupMembership.findUnique({ where: { studentId_offeringId: { studentId, offeringId } }, select: { groupId: true } });
+    const membership = await db.groupMembership.findUnique({ where: { studentId_activeOfferingId: { studentId, activeOfferingId: offeringId } }, select: { groupId: true } });
     if (membership) {
       const result = await removeGroupMember(membership.groupId, studentId, scope.userId, {
         allowLeaderRemoval: true,

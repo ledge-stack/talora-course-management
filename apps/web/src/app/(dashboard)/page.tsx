@@ -94,8 +94,8 @@ export default async function Dashboard() {
           take: 4,
         }),
         db.groupMembership.findFirst({
-          where: { offeringId: offering.id, studentId: scope.userId },
-          include: { group: { include: { memberships: { include: { student: true } } } } },
+          where: { offeringId: offering.id, studentId: scope.userId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
+          include: { group: { include: { memberships: { where: { archivedAt: null }, include: { student: true } } } } },
         }),
       ]);
 

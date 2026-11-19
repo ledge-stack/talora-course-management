@@ -543,17 +543,21 @@ model Group {
 }
 
 model GroupMembership {
-  id         String   @id @default(uuid())
-  groupId    String
-  studentId  String
-  offeringId String
-  joinedAt   DateTime @default(now())
+  id               String    @id @default(uuid())
+  groupId          String
+  studentId        String
+  offeringId       String
+  activeOfferingId String?
+  joinedAt         DateTime  @default(now())
+  archivedAt       DateTime?
 
   group      Group    @relation(fields: [groupId, offeringId], references: [id, offeringId], onDelete: Cascade)
   student    User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   enrollment Enrollment @relation(fields: [studentId, offeringId], references: [studentId, offeringId], onDelete: Cascade)
 
-  @@unique([studentId, offeringId])
+  @@unique([studentId, activeOfferingId])
+  @@unique([groupId, studentId])
+  @@index([studentId, offeringId])
   @@index([groupId])
   @@index([offeringId])
   @@index([studentId])

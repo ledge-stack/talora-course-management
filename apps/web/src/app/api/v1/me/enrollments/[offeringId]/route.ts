@@ -25,7 +25,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ o
 
     const membership = enrollment.status === 'ACTIVE'
       ? await db.groupMembership.findUnique({
-          where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+          where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offeringId } },
           select: { groupId: true },
         })
       : null;

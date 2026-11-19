@@ -24,10 +24,25 @@ export async function GET(request: Request) {
     const scope = await loadCurrentScope(scopeHeader);
     if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-    const membership = await db.groupMembership.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+    const activeMembership = await db.groupMembership.findUnique({
+      where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offeringId } },
       select: { groupId: true },
     });
+    const archivedMemberships = typeof db.groupMembership.findMany === 'function'
+      ? await db.groupMembership.findMany({
+          where: { studentId: scope.userId, offeringId, archivedAt: { not: null } },
+          select: { groupId: true },
+        })
+      : [];
+    const visibleGroupIds = Array.from(new Set([
+      ...(activeMembership?.groupId ? [activeMembership.groupId] : []),
+      ...archivedMemberships.map(m => m.groupId),
+    ]));
+    const submissionGroupWhere = visibleGroupIds.length === 0
+      ? { groupId: '__no_group__' }
+      : visibleGroupIds.length === 1
+        ? { groupId: visibleGroupIds[0] }
+        : { groupId: { in: visibleGroupIds } };
 
     const [assignments, total] = await Promise.all([
       db.assignment.findMany({
@@ -36,7 +51,7 @@ export async function GET(request: Request) {
         include: {
           _count: { select: { submissions: true } },
           submissions: {
-            where: { groupId: membership?.groupId ?? '__no_group__' },
+            where: submissionGroupWhere,
             select: { fileUrl: true, submittedAt: true },
           },
         },

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           groupId: true,
           fileUrl: true,
           submittedAt: true,
-          group: { select: { name: true } },
+          group: { select: { name: true, status: true } },
           student: { select: { fullName: true } },
         },
       });
@@ -41,21 +41,34 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     const membership = await db.groupMembership.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+      where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: assignment.offeringId } },
       select: { groupId: true, group: { select: { status: true } } },
     });
-    if (!membership || membership.group?.status === 'ARCHIVED') {
+    const archivedMemberships = typeof db.groupMembership.findMany === 'function'
+      ? await db.groupMembership.findMany({
+          where: { studentId: scope.userId, offeringId: assignment.offeringId, archivedAt: { not: null } },
+          select: { groupId: true },
+        })
+      : [];
+    const visibleGroupIds = Array.from(new Set([
+      ...(membership && membership.group?.status !== 'ARCHIVED' ? [membership.groupId] : []),
+      ...archivedMemberships.map(m => m.groupId),
+    ]));
+    if (visibleGroupIds.length === 0) {
       return NextResponse.json({ data: [] });
     }
 
     const submissions = await db.submission.findMany({
-      where: { assignmentId: assignment.id, groupId: membership.groupId },
+      where: {
+        assignmentId: assignment.id,
+        groupId: visibleGroupIds.length === 1 ? visibleGroupIds[0] : { in: visibleGroupIds },
+      },
       select: {
         id: true,
         groupId: true,
         fileUrl: true,
         submittedAt: true,
-        group: { select: { name: true } },
+        group: { select: { name: true, status: true } },
         student: { select: { fullName: true } },
       },
     });
@@ -90,7 +103,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Submissions are made on behalf of the student's active group for this offering —
     // assignments are submitted once per group and tracked by the submitting student.
     const membership = await db.groupMembership.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+      where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: assignment.offeringId } },
       select: { groupId: true, group: { select: { status: true } } },
     });
 

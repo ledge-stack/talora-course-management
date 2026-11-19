@@ -185,9 +185,9 @@ async function main() {
       status: GroupStatus.COMPLETE,
       memberships: {
         create: [
-          { studentId: leader.id, offeringId: primaryOffering.id },
-          { studentId: rep.id, offeringId: primaryOffering.id },
-          ...students.slice(1, 5).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          { studentId: leader.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id },
+          { studentId: rep.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id },
+          ...students.slice(1, 5).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
         ],
       },
     },
@@ -204,7 +204,7 @@ async function main() {
       status: GroupStatus.INCOMPLETE,
       memberships: {
         create: [
-          ...students.slice(5, 8).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          ...students.slice(5, 8).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
         ],
       },
     },
@@ -221,7 +221,7 @@ async function main() {
       status: GroupStatus.FORMING,
       memberships: {
         create: [
-          ...students.slice(8, 10).map(s => ({ studentId: s.id, offeringId: primaryOffering.id }))
+          ...students.slice(8, 10).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
         ],
       },
     },
@@ -238,7 +238,7 @@ async function main() {
       status: GroupStatus.FORMING,
       memberships: {
         create: [
-          { studentId: group4Leader.id, offeringId: primaryOffering.id }
+          { studentId: group4Leader.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }
         ],
       },
     },

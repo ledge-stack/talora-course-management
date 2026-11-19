@@ -62,10 +62,10 @@ export const getCachedOfferingKPIs = (offeringId: string, classId: string, termI
         offeringSettings,
       ] = await Promise.all([
         db.enrollment.count({ where: { offeringId, status: 'ACTIVE' } }),
-        db.groupMembership.count({ where: { offeringId } }),
+        db.groupMembership.count({ where: { offeringId, archivedAt: null } }),
         db.group.findMany({
-          where: { offeringId },
-          include: { _count: { select: { memberships: true } } },
+          where: { offeringId, status: { not: 'ARCHIVED' } },
+          include: { _count: { select: { memberships: { where: { archivedAt: null } } } } },
         }),
         db.groupChangeRequest.count({ where: { status: 'PENDING', group: { offeringId } } }),
         db.issue.count({ where: { offeringId, status: 'OPEN' } }),

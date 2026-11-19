@@ -25,12 +25,12 @@ export async function GET(
         include: {
           offering: true,
           _count: {
-            select: { memberships: true, placeholders: true },
+            select: { memberships: { where: { archivedAt: null } }, placeholders: true },
           },
         },
       }),
       db.groupMembership.findUnique({
-        where: { studentId_offeringId: { studentId: scope.userId, offeringId } },
+        where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offeringId } },
         select: { groupId: true },
       }),
       db.groupChangeRequest.findMany({
@@ -102,9 +102,9 @@ export async function POST(
     if (isStudent) {
       const existingMembership = await db.groupMembership.findUnique({
         where: {
-          studentId_offeringId: {
+          studentId_activeOfferingId: {
             studentId: scope.userId,
-            offeringId: offering.id
+            activeOfferingId: offering.id
           }
         }
       });

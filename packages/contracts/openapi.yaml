@@ -360,6 +360,19 @@ paths:
       summary: Create a group in an accessible offering
       responses:
         '201': { description: Group created }
+  /groups/{groupId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Archive a group while retaining membership, request, and academic history
+      description: Marks the group ARCHIVED, clears activeOfferingId and sets archivedAt on its GroupMembership rows so former members can join another active group, closes pending requests targeting or originating from the group as GROUP_ARCHIVED, cleans up orphaned GROUP_LEADER roles, records an audit log, and notifies affected students.
+      responses:
+        '200': { description: Group archived or already archived }
+        '403': { description: Assigned class representative or institution administrator required }
+        '404': { description: Group not found }
   /group-change-requests:
     post:
       summary: Save a pending join or transfer request
@@ -387,6 +400,14 @@ paths:
         in: path
         required: true
         schema: { type: string }
+    patch:
+      summary: Approve or reject a pending group join, transfer, or leave request
+      description: Applies membership updates atomically inside a serializable transaction with archived-group and capacity checks, records an audit log, and creates a student notification.
+      responses:
+        '200': { description: Request decided and student notified }
+        '400': { description: Invalid decision status or target group }
+        '404': { description: Request not found or caller unauthorized }
+        '409': { description: Request already decided, enrollment/membership changed, or group archived }
     delete:
       summary: Cancel the current student's pending join or transfer request
       description: Cancellation changes no membership. Repeating a saved cancellation succeeds. Approval and cancellation compare the pending state so a decided request cannot be overwritten.
@@ -625,7 +646,7 @@ paths:
         schema: { type: string }
     get:
       summary: Get an assignment detail with scoped submission visibility
-      description: Representatives and admins receive offering submissions (without member contact info); students receive only their active group submission.
+      description: Representatives and admins receive offering submissions (without member contact info); students receive their active group submission plus read-only submissions from prior archived groups they belonged to.
       responses:
         '200': { description: Assignment detail }
         '403': { description: Offering access forbidden }
@@ -662,7 +683,7 @@ paths:
         schema: { type: string }
     get:
       summary: List HTTPS URL-based group submissions for an assignment
-      description: Submissions are HTTPS URL references (no presigned direct-upload endpoints exist). Representatives/admins see all offering submissions; students see only their active group's submission.
+      description: Submissions are HTTPS URL references (no presigned direct-upload endpoints exist). Representatives/admins see all offering submissions; students see their active group submission plus read-only submissions from prior archived groups they belonged to.
       responses:
         '200': { description: Scoped submissions list }
         '403': { description: Offering access forbidden }

@@ -30,24 +30,25 @@ export async function POST(request: Request) {
     const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ error: 'Enroll in this course first' }, { status: 403 });
 
-    // Check if already in a group
+    // Check if already in an active group
     const existingMembership = await db.groupMembership.findFirst({
-      where: { studentId, offeringId }
+      where: { studentId, activeOfferingId: offeringId, archivedAt: null }
     });
 
     if (existingMembership) {
       return NextResponse.json({ code: 'CONFLICT', message: 'You are already in a group' }, { status: 409 });
     }
 
-    // Find all groups that are open, not locked, and have space
+    // Find all groups that are active, open, not locked, and have space
     const groups = await db.group.findMany({
       where: {
         offeringId,
+        status: { not: 'ARCHIVED' },
         isOpen: true,
         isLocked: false
       },
       include: {
-        _count: { select: { memberships: true, placeholders: true } }
+        _count: { select: { memberships: { where: { archivedAt: null } }, placeholders: true } }
       }
     });
 
