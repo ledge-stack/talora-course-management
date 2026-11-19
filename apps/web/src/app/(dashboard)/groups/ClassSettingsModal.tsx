@@ -2,17 +2,18 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Modal } from '@/components/ui/Modal';
 
-export default function ClassSettingsModal({ 
-  offeringId, 
-  currentMin, 
-  currentMax, 
-  onClose 
-}: { 
-  offeringId: string, 
-  currentMin: number, 
-  currentMax: number, 
-  onClose: () => void 
+export default function ClassSettingsModal({
+  offeringId,
+  currentMin,
+  currentMax,
+  onClose,
+}: {
+  offeringId: string;
+  currentMin: number;
+  currentMax: number;
+  onClose: () => void;
 }) {
   const router = useRouter();
   const [minGroupSize, setMinGroupSize] = useState(currentMin);
@@ -38,75 +39,66 @@ export default function ClassSettingsModal({
       const res = await fetch(`/api/v1/offerings/${offeringId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ minGroupSize, maxGroupSize })
+        body: JSON.stringify({ minGroupSize, maxGroupSize }),
       });
 
-      const data = await res.json();
-      
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
         throw new Error(data.message || data.error || 'Failed to update class settings');
       }
 
       router.refresh();
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update class settings');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '400px' }}>
-        <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 className="modal-title">Group size rules</h2>
-          <button onClick={onClose} className="btn-ghost" style={{ padding: '0.4rem' }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
+    <Modal open onOpenChange={open => { if (!open && !loading) onClose(); }} title="Group size rules" className="max-w-md">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {error && (
+          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem' }}>
+            {error}
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="class-min-group-size" className="label">Minimum group size</label>
+          <input
+            id="class-min-group-size"
+            type="number"
+            className="input"
+            value={minGroupSize}
+            onChange={e => setMinGroupSize(parseInt(e.target.value, 10) || 1)}
+            min={1}
+            required
+          />
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {error && (
-              <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem' }}>
-                {error}
-              </div>
-            )}
+        <div>
+          <label htmlFor="class-max-group-size" className="label">Maximum group size</label>
+          <input
+            id="class-max-group-size"
+            type="number"
+            className="input"
+            value={maxGroupSize}
+            onChange={e => setMaxGroupSize(parseInt(e.target.value, 10) || 1)}
+            min={1}
+            required
+          />
+        </div>
 
-            <div>
-              <label className="label">Minimum group size</label>
-              <input 
-                type="number" 
-                className="input" 
-                value={minGroupSize} 
-                onChange={(e) => setMinGroupSize(parseInt(e.target.value) || 1)}
-                min={1}
-                required 
-              />
-            </div>
-
-            <div>
-              <label className="label">Maximum group size</label>
-              <input 
-                type="number" 
-                className="input" 
-                value={maxGroupSize} 
-                onChange={(e) => setMaxGroupSize(parseInt(e.target.value) || 1)}
-                min={1}
-                required 
-              />
-            </div>
-          </div>
-
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary" disabled={loading}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? 'Saving…' : 'Save rules'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2.5 pt-2">
+          <button type="button" onClick={onClose} className="btn-secondary" disabled={loading}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={loading}>
+            {loading ? 'Saving…' : 'Save rules'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Modal } from '@/components/ui/Modal';
 
-export default function CreateIssueModal({ offeringId, onClose }: { offeringId: string, onClose: () => void }) {
+export default function CreateIssueModal({ offeringId, onClose }: { offeringId: string; onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -17,85 +18,82 @@ export default function CreateIssueModal({ offeringId, onClose }: { offeringId: 
     setError('');
 
     try {
-      const res = await fetch(`/api/v1/issues`, {
+      const res = await fetch('/api/v1/issues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, category, offeringId })
+        body: JSON.stringify({ title, description, category, offeringId }),
       });
 
-      const data = await res.json();
-      
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to create issue');
+        throw new Error(data.message || data.error || 'Failed to create issue');
       }
 
       router.refresh();
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create issue');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: '500px' }}>
-        <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 className="modal-title">Report an issue</h2>
-          <button onClick={onClose} className="btn-ghost" style={{ padding: '0.4rem' }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    <Modal open onOpenChange={open => { if (!open && !loading) onClose(); }} title="Report an issue">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {error && (
+          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
+            {error}
+          </div>
+        )}
+        <div>
+          <label htmlFor="create-issue-category" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
+            Category
+          </label>
+          <select id="create-issue-category" className="select" value={category} onChange={e => setCategory(e.target.value)} required>
+            <option value="ACADEMIC">Academic</option>
+            <option value="ADMINISTRATIVE">Administrative</option>
+            <option value="FACILITY">Facility</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="create-issue-title" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
+            Title
+          </label>
+          <input
+            id="create-issue-title"
+            type="text"
+            className="input"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            placeholder="Brief summary of the issue"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="create-issue-description" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
+            Description
+          </label>
+          <textarea
+            id="create-issue-description"
+            className="input"
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder="Provide more details"
+            required
+            rows={4}
+            style={{ resize: 'vertical' }}
+          />
+        </div>
+        <div className="flex justify-end gap-2.5 pt-2">
+          <button type="button" onClick={onClose} className="btn-secondary" disabled={loading}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={loading}>
+            {loading ? 'Submitting…' : 'Submit issue'}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {error && (
-              <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
-                {error}
-              </div>
-            )}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Category</label>
-              <select className="select" value={category} onChange={e => setCategory(e.target.value)} required>
-                <option value="ACADEMIC">Academic</option>
-                <option value="ADMINISTRATIVE">Administrative</option>
-                <option value="FACILITY">Facility</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Title</label>
-              <input 
-                type="text" 
-                className="input" 
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Brief summary of the issue" 
-                required
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Description</label>
-              <textarea 
-                className="input" 
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder="Provide more details" 
-                required
-                rows={4}
-                style={{ resize: 'vertical' }}
-              />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? 'Submitting…' : 'Submit issue'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

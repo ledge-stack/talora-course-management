@@ -215,15 +215,15 @@ export default function RegisterPage() {
           <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: `${(i + 1) * 5.5}%`, height: '1px', background: 'rgba(244,242,237,0.04)' }} />
         ))}
         <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', padding: '2rem' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 800, fontSize: 'clamp(4rem, 12vw, 8rem)', color: 'var(--color-text-primary)', lineHeight: 0.9, letterSpacing: '-0.04em' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 800, fontSize: 'clamp(4rem, 12vw, 8rem)', color: '#F4F2ED', lineHeight: 0.9, letterSpacing: '-0.04em' }}>
             Talora
           </div>
           <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem' }}>
-            <div style={{ height: '1px', width: '32px', background: 'var(--border-strong)' }} />
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>
+            <div style={{ height: '1px', width: '32px', background: 'rgba(244, 242, 237, 0.25)' }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.55rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: '#B8B3A8' }}>
               Student Registration
             </span>
-            <div style={{ height: '1px', width: '32px', background: 'var(--border-strong)' }} />
+            <div style={{ height: '1px', width: '32px', background: 'rgba(244, 242, 237, 0.25)' }} />
           </div>
           <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--color-primary)', margin: '2rem auto 0', boxShadow: '0 0 20px rgba(255,75,51,0.5)' }} />
         </div>

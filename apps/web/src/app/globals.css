@@ -912,7 +912,7 @@
 }
 
 .roster-slot.just-claimed .roster-slot-mark {
-  animation: claim-stamp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: claim-stamp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ============================================================
@@ -1189,7 +1189,8 @@
   }
   
   .data-table tr.highlight-row {
-    border-left: 3px solid var(--color-primary);
+    border: 1px solid var(--color-primary);
+    background: var(--color-primary-transparent);
   }
   
   .data-table tr.highlight-row td:first-child {
@@ -1259,10 +1260,29 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+  html {
+    scroll-behavior: auto;
+  }
+
+  .content-wrapper > *,
+  .roster-slot.just-claimed .roster-slot-mark,
+  .modal-content {
+    animation: none;
+  }
+
+  .profile-card:hover {
+    transform: none;
+  }
+
+  .ledger-sidebar,
+  .ledger-sidebar .sidebar-stamp-wordmark,
+  .ledger-sidebar .nav-item-label,
+  .ledger-sidebar .nav-badge,
+  .ledger-sidebar .nav-section-label,
+  .ledger-sidebar .sidebar-context-text,
+  .ledger-sidebar .signoff-text,
+  .profile-card,
+  .progress-fill {
+    transition: opacity 0.15s ease-out;
   }
 }

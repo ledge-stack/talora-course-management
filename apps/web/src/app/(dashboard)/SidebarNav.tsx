@@ -150,13 +150,13 @@ export default function SidebarNav({
   return (
     <>
       {/* Logo stamp */}
-      <div className="sidebar-stamp">
-        <span className="sidebar-stamp-letter">T</span>
-        <span className="sidebar-stamp-wordmark">alora</span>
+      <div className="sidebar-stamp" aria-label="Talora">
+        <span className="sidebar-stamp-letter" aria-hidden="true">T</span>
+        <span className="sidebar-stamp-wordmark" aria-hidden="true">alora</span>
       </div>
 
       {/* Navigation */}
-      <nav className="sidebar-nav" aria-label="Primary navigation">
+      <nav className="sidebar-nav" aria-label="Primary">
         <NavItem href="/"            icon={<Icon.Dashboard />}   label="Dashboard" />
         {isRepOrAdmin && <NavItem href="/roster"     icon={<Icon.Roster />}     label="Roster" />}
         {isRepOrAdmin && <NavItem href="/offerings/new" icon={<Icon.Enroll />} label="Create offering" />}
