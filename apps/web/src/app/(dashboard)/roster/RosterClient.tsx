@@ -173,13 +173,15 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', alignItems: 'center' }}>
                         <GapYearToggle userId={student.userId} isGapYear={student.tookGapYear} canEdit={canEdit} />
                         {canEdit && (
-                          <button 
-                            className="btn-ghost" 
+                          <button
+                            type="button"
+                            className="btn-ghost"
                             style={{ padding: '0.4rem', color: 'var(--color-danger)' }}
                             onClick={() => { setRemoval({ id: student.userId, name: student.name }); setRemovalReason(''); }}
                             title="Strike from Register"
+                            aria-label={`Remove ${student.name} from register`}
                           >
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                           </button>
                         )}
                       </div>
@@ -203,7 +205,7 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
             {filteredStudents.map((student) => {
               const isUnassigned = student.group === 'Unassigned';
               return (
-                <div key={student.id} style={{ padding: '1rem', borderBottom: '1px solid var(--border-rule)', borderLeft: isUnassigned ? '3px solid var(--color-primary)' : '3px solid transparent' }}>
+                <div key={student.id} style={{ padding: '1rem', borderBottom: '1px solid var(--border-rule)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                       <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{student.name}</span>
@@ -235,8 +237,9 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
                   {canEdit && (
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--border-subtle)', gap: '0.5rem' }}>
                       <GapYearToggle userId={student.userId} isGapYear={student.tookGapYear} canEdit={canEdit} />
-                      <button 
-                        className="btn-ghost" 
+                      <button
+                        type="button"
+                        className="btn-ghost"
                         style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}
                         onClick={() => { setRemoval({ id: student.userId, name: student.name }); setRemovalReason(''); }}
                       >

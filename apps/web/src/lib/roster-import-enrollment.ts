@@ -1,5 +1,5 @@
 import { db } from '@talora/database';
-import { enrollmentRequiresApproval } from './enrollment-policy';
+import { enrollmentRequiresApproval, getImportEnrollmentBlockReason } from './enrollment-policy';
 import { importEmailConflict, importIdentifiersConflict, IMPORT_EMAIL_CONFLICT, IMPORT_IDENTIFIER_CONFLICT, normalizeImportEmail, normalizeImportRegistrationNumber, normalizeImportStudentNumber } from './roster-import-identifiers';
 
 export class ImportEnrollmentConflict extends Error {}
@@ -32,10 +32,12 @@ export async function commitImportEnrollment(input: ImportEnrollment) {
         if (importIdentifiersConflict(user, registrationOwner, registrationNumber)) throw new ImportEnrollmentConflict(IMPORT_IDENTIFIER_CONFLICT);
         const otherEmailOwner = email ? await tx.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, ...(user ? { id: { not: user.id } } : {}) }, select: { id: true } }) : null;
         if (importEmailConflict(user, otherEmailOwner, email)) throw new ImportEnrollmentConflict(IMPORT_EMAIL_CONFLICT);
-        const current = user ? await tx.enrollment.findUnique({ where: { studentId_offeringId: { studentId: user.id, offeringId: input.offeringId } }, select: { id: true, status: true } }) : null;
-        if (current && current.status !== 'ACTIVE') throw new ImportEnrollmentConflict('Enrollment is not active. Review the request before assigning a group.');
-        if (!current && enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval))
-          throw new ImportEnrollmentConflict('This offering requires enrollment approval. Review this student before assigning a group.');
+        const current = user ? await tx.enrollment.findUnique({ where: { studentId_offeringId: { studentId: user.id, offeringId: input.offeringId } }, select: { id: true, status: true, requiresReapplicationApproval: true } }) : null;
+        const blockReason = getImportEnrollmentBlockReason(
+          current,
+          enrollmentRequiresApproval(institution.enrollmentRequiresApproval, offering.enrollmentRequiresApproval),
+        );
+        if (blockReason) throw new ImportEnrollmentConflict(blockReason);
         if (!user) {
           if (!email || !input.passwordHash) throw new ImportEnrollmentConflict('The student record changed. Review the import again.');
           user = await tx.user.create({ data: { institutionId: input.institutionId, fullName: input.fullName, studentNumber, email, passwordHash: input.passwordHash, registrationNumber, isActive: false, isEmailVerified: false }, select: { id: true, registrationNumber: true, email: true } });

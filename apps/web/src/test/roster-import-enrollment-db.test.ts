@@ -435,4 +435,171 @@ describe.skipIf(!process.env.TALORA_IMPORT_DB_TEST)('archived group membership l
       await db.institution.deleteMany({ where: { id: inst.id } });
     }
   }, 30000);
+
+  it('matches simulation vs commit reapplication blocks, enforces institution scope, and supports idempotent retry after partial failure', async () => {
+    const [{ commitImportEnrollment, ImportEnrollmentConflict }, { createOrJoinImportedGroup, ImportedGroupConflict }, { getImportEnrollmentBlockReason }] = await Promise.all([
+      import('../lib/roster-import-enrollment'),
+      import('../lib/group-membership'),
+      import('../lib/enrollment-policy'),
+    ]);
+
+    const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const inst = await db.institution.create({
+      data: { name: `Synthetic Reconcile Inst ${suffix}`, code: `SYN-REC-${suffix}`.toUpperCase() },
+    });
+    const otherInst = await db.institution.create({
+      data: { name: `Synthetic Other Inst ${suffix}`, code: `SYN-OTH-${suffix}`.toUpperCase() },
+    });
+    const term = await db.academicTerm.create({
+      data: {
+        institutionId: inst.id,
+        name: `Term ${suffix}`,
+        startDate: new Date('2026-01-01T00:00:00Z'),
+        endDate: new Date('2026-06-01T00:00:00Z'),
+      },
+    });
+    const cls = await db.classCohort.create({
+      data: { institutionId: inst.id, name: `Class ${suffix}`, year: 2026 },
+    });
+    const unit = await db.courseUnit.create({
+      data: { institutionId: inst.id, code: `REC-${suffix}`.toUpperCase(), title: 'Synthetic Reconciliation' },
+    });
+    const off = await db.courseOffering.create({
+      data: { unitId: unit.id, termId: term.id, classId: cls.id, minGroupSize: 1, maxGroupSize: 4, enrollmentRequiresApproval: false },
+    });
+
+    try {
+      const [actor, withdrawnReapply, retryStudent] = await Promise.all([
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `actor-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Synthetic Actor',
+            studentNumber: `26ACT${suffix}`,
+            registrationNumber: `26/U/ACT/${suffix.toUpperCase()}`,
+          },
+        }),
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `reapply-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Withdrawn Reapply',
+            studentNumber: `26REA${suffix}`,
+            registrationNumber: `26/U/REA/${suffix.toUpperCase()}`,
+          },
+        }),
+        db.user.create({
+          data: {
+            institutionId: inst.id,
+            email: `retry-${suffix}@synthetic.example.test`,
+            passwordHash: 'synthetic-hash',
+            fullName: 'Retry Student',
+            studentNumber: `26RET${suffix}`,
+            registrationNumber: `26/U/RET/${suffix.toUpperCase()}`,
+          },
+        }),
+      ]);
+
+      await db.enrollment.create({
+        data: {
+          studentId: withdrawnReapply.id,
+          offeringId: off.id,
+          status: 'WITHDRAWN',
+          requiresReapplicationApproval: true,
+        },
+      });
+
+      const savedReapply = await db.enrollment.findUnique({
+        where: { studentId_offeringId: { studentId: withdrawnReapply.id, offeringId: off.id } },
+        select: { status: true, requiresReapplicationApproval: true },
+      });
+      const expectedReason = getImportEnrollmentBlockReason(savedReapply, false);
+      expect(expectedReason).toContain('Reapplication approval is required');
+
+      await expect(commitImportEnrollment({
+        offeringId: off.id,
+        institutionId: inst.id,
+        classId: cls.id,
+        studentNumber: withdrawnReapply.studentNumber!,
+        fullName: withdrawnReapply.fullName,
+        email: withdrawnReapply.email,
+        addClassRole: true,
+        actorId: actor.id,
+      })).rejects.toThrow(expectedReason!);
+
+      // Cross-institution offering mismatch must reject cleanly without modifying enrollments.
+      await expect(commitImportEnrollment({
+        offeringId: off.id,
+        institutionId: otherInst.id,
+        classId: cls.id,
+        studentNumber: `26X${suffix}`,
+        fullName: 'Cross Tenant',
+        email: `cross-${suffix}@synthetic.example.test`,
+        passwordHash: 'synthetic-hash',
+        addClassRole: false,
+        actorId: actor.id,
+      })).rejects.toBeInstanceOf(ImportEnrollmentConflict);
+
+      // Idempotent retry after partial failure: enrollment commits, locked group fails, unlock & retry succeeds cleanly.
+      const firstCommit = await commitImportEnrollment({
+        offeringId: off.id,
+        institutionId: inst.id,
+        classId: cls.id,
+        studentNumber: retryStudent.studentNumber!,
+        fullName: retryStudent.fullName,
+        email: retryStudent.email,
+        addClassRole: true,
+        actorId: actor.id,
+      });
+      expect(firstCommit).toEqual({ userId: retryStudent.id, created: true });
+
+      const lockedGroup = await db.group.create({
+        data: {
+          offeringId: off.id,
+          sequenceNumber: 1,
+          name: 'Locked Group',
+          leaderId: actor.id,
+          status: 'FORMING',
+          isOpen: true,
+          isLocked: true,
+        },
+      });
+      await expect(createOrJoinImportedGroup(off.id, retryStudent.id, 'Locked Group')).rejects.toBeInstanceOf(ImportedGroupConflict);
+
+      await db.group.update({ where: { id: lockedGroup.id }, data: { isLocked: false } });
+      const secondCommit = await commitImportEnrollment({
+        offeringId: off.id,
+        institutionId: inst.id,
+        classId: cls.id,
+        studentNumber: retryStudent.studentNumber!,
+        fullName: retryStudent.fullName,
+        email: retryStudent.email,
+        addClassRole: true,
+        actorId: actor.id,
+      });
+      expect(secondCommit).toEqual({ userId: retryStudent.id, created: false });
+      expect(await db.enrollment.count({ where: { offeringId: off.id, studentId: retryStudent.id } })).toBe(1);
+
+      const joined = await createOrJoinImportedGroup(off.id, retryStudent.id, 'Locked Group');
+      expect(joined).toEqual({ joined: true });
+      const savedMembership = await db.groupMembership.findUnique({
+        where: { studentId_activeOfferingId: { studentId: retryStudent.id, activeOfferingId: off.id } },
+      });
+      expect(savedMembership?.groupId).toBe(lockedGroup.id);
+    } finally {
+      await db.groupChangeRequest.deleteMany({ where: { group: { offeringId: off.id } } });
+      await db.groupMembership.deleteMany({ where: { offeringId: off.id } });
+      await db.group.deleteMany({ where: { offeringId: off.id } });
+      await db.enrollment.deleteMany({ where: { offeringId: off.id } });
+      await db.userRole.deleteMany({ where: { classId: cls.id } });
+      await db.courseOffering.deleteMany({ where: { id: off.id } });
+      await db.courseUnit.deleteMany({ where: { id: unit.id } });
+      await db.classCohort.deleteMany({ where: { id: cls.id } });
+      await db.academicTerm.deleteMany({ where: { id: term.id } });
+      await db.user.deleteMany({ where: { institutionId: { in: [inst.id, otherInst.id] } } });
+      await db.institution.deleteMany({ where: { id: { in: [inst.id, otherInst.id] } } });
+    }
+  }, 30000);
 });
