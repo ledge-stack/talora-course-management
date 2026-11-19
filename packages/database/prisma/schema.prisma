@@ -378,6 +378,7 @@ model User {
   uploadedMaterials  CourseMaterial[] @relation("MaterialUploader")
   reviewedMaterials  CourseMaterial[] @relation("MaterialReviewer")
   auditLogs          AuditLog[]
+  pendingEmailChange PendingEmailChange?
   authoredAnnouncements Announcement[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetStudent")
   processedPasswordResets PasswordResetRequest[] @relation("PasswordResetProcessor")
@@ -393,6 +394,15 @@ model User {
 
   @@unique([institutionId, studentNumber])
   @@unique([institutionId, registrationNumber])
+}
+
+model PendingEmailChange {
+  userId            String   @id
+  email             String   @unique
+  verificationToken String
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model MobileSession {

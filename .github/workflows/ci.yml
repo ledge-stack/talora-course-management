@@ -203,6 +203,9 @@ jobs:
       - name: Verify reapplication approval backfill
         run: node scripts/test-reapplication-migration.cjs
 
+      - name: Verify divergent migration reconciliation
+        run: node scripts/test-divergent-migration-reconciliation.cjs
+
       - name: Verify local web and worker startup
         env:
           TALORA_LOCAL_SMOKE: '1'
@@ -274,6 +277,7 @@ jobs:
           npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
           npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel packages/database/prisma/schema.prisma --exit-code
           node scripts/check-login-db-ready.cjs
+          node scripts/test-divergent-migration-reconciliation.cjs
 
   # ─────────────────────────────────────────────
   # JOB 5: Build all apps and packages

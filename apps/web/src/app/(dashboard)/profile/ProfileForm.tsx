@@ -58,11 +58,13 @@ export default function ProfileForm({ user }: { user: any }) {
   if (!isEditing) {
     return (
       <div className="ledger-panel" style={{ padding: '1.5rem', position: 'relative' }}>
-        <button 
-          onClick={() => setIsEditing(true)} 
-          className="btn-ghost" 
+        <button
+          type="button"
+          onClick={() => setIsEditing(true)}
+          className="btn-ghost"
           style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', padding: '0.4rem' }}
           title="Edit profile"
+          aria-label="Edit profile"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         </button>
@@ -101,42 +103,55 @@ export default function ProfileForm({ user }: { user: any }) {
       <h2 style={{ marginTop: 0, marginBottom: '1.25rem' }}>Edit profile</h2>
       
       {error && (
-        <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1rem' }}>
+        <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1rem' }}>
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Full name</label>
-          <input 
-            type="text" 
-            className="input" 
+          <label htmlFor="profile-full-name" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Full name</label>
+          <input
+            id="profile-full-name"
+            name="fullName"
+            autoComplete="name"
+            type="text"
+            className="input"
             value={formData.fullName}
             onChange={e => setFormData({...formData, fullName: e.target.value})}
             required
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Email address</label>
+          <span style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Email address</span>
           <p style={{ margin: 0, color: 'var(--color-text-primary)' }}>{user.email}</p>
-          <small style={{ color: 'var(--color-text-muted)' }}>Contact your institution administrator if this address needs to change.</small>
+          <small style={{ color: 'var(--color-text-muted)' }}>Use the Personal email section above to verify and change this address.</small>
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>
+          <label htmlFor="profile-student-number" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>
           <input
-            type="text" 
-            className="input" 
+            id="profile-student-number"
+            name="studentNumber"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            type="text"
+            className="input"
             value={formData.studentNumber}
             onChange={e => setFormData({...formData, studentNumber: e.target.value})}
             required
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Registration number</label>
+          <label htmlFor="profile-registration-number" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Registration number</label>
           <input
-            type="text" 
-            className="input" 
+            id="profile-registration-number"
+            name="registrationNumber"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            type="text"
+            className="input"
             value={formData.registrationNumber}
             onChange={e => setFormData({...formData, registrationNumber: e.target.value.toUpperCase()})}
             required
