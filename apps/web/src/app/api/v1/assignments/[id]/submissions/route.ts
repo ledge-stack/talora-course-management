@@ -1,18 +1,80 @@
-import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { validateSubmissionUrl } from '@/lib/academic-work-validation';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const scopeHeader = req.headers.get('x-user-scope');
+    if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const scope = await loadCurrentScope(scopeHeader);
+    const { id } = await params;
 
+    const assignment = await db.assignment.findUnique({
+      where: { id },
+      select: { id: true, offeringId: true },
+    });
+    if (!assignment) {
+      return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
+    }
+    if (!(await canViewOffering(scope, assignment.offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const isManager = await canManageOffering(scope, assignment.offeringId);
+    if (isManager) {
+      const submissions = await db.submission.findMany({
+        where: { assignmentId: assignment.id },
+        orderBy: { submittedAt: 'desc' },
+        select: {
+          id: true,
+          groupId: true,
+          fileUrl: true,
+          submittedAt: true,
+          group: { select: { name: true } },
+          student: { select: { fullName: true } },
+        },
+      });
+      return NextResponse.json({ data: submissions });
+    }
+
+    const membership = await db.groupMembership.findUnique({
+      where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+      select: { groupId: true, group: { select: { status: true } } },
+    });
+    if (!membership || membership.group?.status === 'ARCHIVED') {
+      return NextResponse.json({ data: [] });
+    }
+
+    const submissions = await db.submission.findMany({
+      where: { assignmentId: assignment.id, groupId: membership.groupId },
+      select: {
+        id: true,
+        groupId: true,
+        fileUrl: true,
+        submittedAt: true,
+        group: { select: { name: true } },
+        student: { select: { fullName: true } },
+      },
+    });
+    return NextResponse.json({ data: submissions });
+  } catch (err: unknown) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    console.error('Error fetching submissions');
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const scopeHeader = req.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
+    const { id } = await params;
 
-    const assignment = await db.assignment.findUnique({ where: { id: (await params).id } });
+    const assignment = await db.assignment.findUnique({ where: { id } });
     if (!assignment) {
       return NextResponse.json({ error: 'Assignment not found' }, { status: 404 });
     }
@@ -25,55 +87,44 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Submissions are closed for this assignment.' }, { status: 403 });
     }
 
-    const isStudent = scope.roles.some((r: any) => r.role === 'STUDENT' && r.offeringId === assignment.offeringId);
-    if (!isStudent) {
-      const canSubmit = scope.roles.some((r: any) => r.role === 'STUDENT' || r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
-      if (!canSubmit) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
-
-    // Submissions are made on behalf of the student's group for this offering,
-    // not the individual student — assignments are submitted once per group.
+    // Submissions are made on behalf of the student's active group for this offering —
+    // assignments are submitted once per group and tracked by the submitting student.
     const membership = await db.groupMembership.findUnique({
       where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+      select: { groupId: true, group: { select: { status: true } } },
     });
 
-    if (!membership) {
+    if (!membership || membership.group?.status === 'ARCHIVED') {
       return NextResponse.json({ error: 'You must be in a group for this course to submit an assignment.' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const fileUrl = typeof body?.fileUrl === 'string' ? body.fileUrl.trim() : '';
-    if (fileUrl.length > 2048) {
-      return NextResponse.json({ error: 'Submission link is too long.' }, { status: 400 });
-    }
-    let parsedFileUrl: URL;
+    let rawBody: unknown;
     try {
-      parsedFileUrl = new URL(fileUrl);
+      rawBody = await req.json();
     } catch {
-      return NextResponse.json({ error: 'Provide a valid HTTPS submission link.' }, { status: 400 });
-    }
-    if (parsedFileUrl.protocol !== 'https:' || !parsedFileUrl.hostname || parsedFileUrl.username || parsedFileUrl.password) {
-      return NextResponse.json({ error: 'Provide a valid HTTPS submission link without embedded credentials.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
     }
 
-    // Atomic upsert on the (assignmentId, groupId) unique constraint — avoids the
-    // find-then-write race condition of the previous check-then-create/update pattern,
-    // and records the student who actually submitted for accountability.
+    const parsedUrl = validateSubmissionUrl(rawBody);
+    if (!parsedUrl.ok) {
+      return NextResponse.json({ error: parsedUrl.error }, { status: 400 });
+    }
+
     const submission = await db.submission.upsert({
-      where: { assignmentId_groupId: { assignmentId: (await params).id, groupId: membership.groupId } },
-      update: { fileUrl, studentId: scope.userId, submittedAt: new Date() },
+      where: { assignmentId_groupId: { assignmentId: assignment.id, groupId: membership.groupId } },
+      update: { fileUrl: parsedUrl.data, studentId: scope.userId, submittedAt: new Date() },
       create: {
-        assignmentId: (await params).id,
+        assignmentId: assignment.id,
         groupId: membership.groupId,
         studentId: scope.userId,
-        fileUrl,
+        fileUrl: parsedUrl.data,
       },
     });
 
     return NextResponse.json({ data: submission }, { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Submission error:', err);
+    console.error('Submission error');
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

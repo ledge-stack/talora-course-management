@@ -3,15 +3,28 @@ import nodemailer from 'nodemailer';
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
 
+function normalizeRecipients(value?: string | string[]): string[] {
+  const list = Array.isArray(value) ? value : value ? [value] : [];
+  return list.map(entry => entry.trim()).filter(Boolean);
+}
+
 export const sendEmail = async ({
   to,
+  bcc,
   subject,
   html,
 }: {
-  to: string | string[];
+  to?: string | string[];
+  bcc?: string | string[];
   subject: string;
   html: string;
 }) => {
+  const toList = normalizeRecipients(to);
+  const bccList = normalizeRecipients(bcc);
+  if (toList.length === 0 && bccList.length === 0) {
+    return { success: false, error: new Error('No email recipients provided') };
+  }
+
   try {
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
@@ -25,9 +38,10 @@ export const sendEmail = async ({
 
     const info = await transporter.sendMail({
       from: process.env.EMAIL_FROM,
-      to: Array.isArray(to) ? to.join(', ') : to, // list of receivers
-      subject: subject, // Subject line
-      html: html, // html body
+      to: toList.length > 0 ? toList.join(', ') : process.env.EMAIL_FROM,
+      ...(bccList.length > 0 ? { bcc: bccList.join(', ') } : {}),
+      subject,
+      html,
     });
 
     return { success: true, messageId: info.messageId };
