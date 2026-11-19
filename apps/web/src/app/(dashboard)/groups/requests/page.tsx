@@ -41,7 +41,7 @@ export default async function GroupRequestsPage() {
         select: { id: true, fullName: true, studentNumber: true },
       }),
       db.groupMembership.findMany({
-        where: { offeringId: offering.id, studentId: { in: studentIds } },
+        where: { offeringId: offering.id, archivedAt: null, studentId: { in: studentIds } },
         select: { studentId: true, groupId: true },
       }),
     ]);

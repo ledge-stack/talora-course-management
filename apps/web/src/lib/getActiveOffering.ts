@@ -44,7 +44,7 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
   // Step 2: For students — try to find an offering where they have an active group membership first
   if (scope.roles.some(r => r.role === 'STUDENT')) {
     const latestMembership = await db.groupMembership.findFirst({
-      where: { studentId: scope.userId, group: { status: { not: 'ARCHIVED' } } },
+      where: { studentId: scope.userId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
       orderBy: { joinedAt: 'desc' },
       include: { group: { include: { offering: { include: includeRelations } } } }
     });

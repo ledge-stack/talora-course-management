@@ -45,7 +45,7 @@ export default async function GroupsPage() {
           where: { offeringId: offering.id, status: { not: 'ARCHIVED' } },
           orderBy: { sequenceNumber: 'asc' },
           include: {
-            _count: { select: { memberships: true, placeholders: true } },
+            _count: { select: { memberships: { where: { archivedAt: null } }, placeholders: true } },
           },
         });
 
@@ -73,16 +73,17 @@ export default async function GroupsPage() {
         }));
 
         stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id, status: 'ACTIVE' } });
-        stats.studentsInGroups = await db.groupMembership.count({ 
-          where: { 
+        stats.studentsInGroups = await db.groupMembership.count({
+          where: {
             offeringId: offering.id,
+            archivedAt: null,
             student: { enrollments: { some: { offeringId: offering.id, status: 'ACTIVE' } } }
-          } 
+          }
         });
 
         if (scopeHeader) {
           const userMembership = await db.groupMembership.findUnique({
-            where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } }
+            where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } }
           });
           userGroupId = userMembership?.groupId || null;
           canCreateGroup = !scope.roles.some((role: { role: string }) => role.role === 'STUDENT') || !userMembership;

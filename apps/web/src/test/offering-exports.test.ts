@@ -105,12 +105,12 @@ describe('offering export endpoints', () => {
         where: {
           OR: [
             { enrollments: { some: { offeringId: 'offering-1', status: 'ACTIVE' } } },
-            { memberships: { some: { offeringId: 'offering-1', group: { status: { not: 'ARCHIVED' } } } } },
+            { memberships: { some: { offeringId: 'offering-1', archivedAt: null, group: { status: { not: 'ARCHIVED' } } } } },
           ],
         },
         select: expect.objectContaining({
           memberships: {
-            where: { offeringId: 'offering-1', group: { status: { not: 'ARCHIVED' } } },
+            where: { offeringId: 'offering-1', archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
             select: { group: { select: { name: true } } },
           },
         }),

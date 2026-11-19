@@ -97,15 +97,22 @@ export async function POST(request: Request) {
     const group = await db.group.findUnique({ where: { id: groupId } });
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
     if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (group.status === 'ARCHIVED') {
+      return NextResponse.json({ code: 'CONFLICT', message: 'This group has been archived and is not accepting requests.' }, { status: 409 });
+    }
     if (targetGroupId) {
       const target = await db.group.findUnique({ where: { id: targetGroupId } });
       if (!target || target.offeringId !== group.offeringId) return NextResponse.json({ error: 'Target group must be in the same offering' }, { status: 400 });
+      if (target.status === 'ARCHIVED') {
+        return NextResponse.json({ code: 'CONFLICT', message: 'The target group has been archived and is not accepting requests.' }, { status: 409 });
+      }
     }
-    
+
     const existingMembership = await db.groupMembership.findFirst({
       where: {
         studentId: scope.userId,
-        offeringId: group.offeringId
+        activeOfferingId: group.offeringId,
+        archivedAt: null
       }
     });
 

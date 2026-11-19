@@ -24,7 +24,7 @@ export async function POST(
     const group = await db.group.findUnique({
       where: { id: targetGroupId },
       include: {
-        _count: { select: { memberships: true } },
+        _count: { select: { memberships: { where: { archivedAt: null } } } },
         offering: true
       }
     });
@@ -37,11 +37,12 @@ export async function POST(
     const enrollment = await db.enrollment.findUnique({ where: { studentId_offeringId: { studentId, offeringId: group.offeringId }, status: 'ACTIVE' } });
     if (!enrollment) return NextResponse.json({ code: 'FORBIDDEN', message: 'Enroll in this course first' }, { status: 403 });
 
-    // 2. Check if student is already in a group for this offering
+    // 2. Check if student is already in an active group for this offering
     const existingMembership = await db.groupMembership.findFirst({
       where: {
         studentId,
-        offeringId: group.offeringId
+        activeOfferingId: group.offeringId,
+        archivedAt: null
       }
     });
 

@@ -5,7 +5,6 @@ import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
-class GroupHasMembersError extends Error {}
 
 
 export async function PATCH(
@@ -82,29 +81,118 @@ export async function DELETE(
     }
     if (group.status === 'ARCHIVED') return NextResponse.json({ message: 'Group is already archived', archived: true });
 
-    await db.$transaction(async tx => {
-      // Retained memberships are still treated as active throughout the application.
-      // Until history and active membership are separated, archiving would strand students.
-      if (await tx.groupMembership.count({ where: { groupId: group.id } })) throw new GroupHasMembersError();
-      await tx.group.update({ where: { id: group.id }, data: { status: 'ARCHIVED', isOpen: false, isLocked: true } });
-      await tx.groupChangeRequest.updateMany({
-        where: { OR: [{ groupId: group.id }, { targetGroupId: group.id }], status: 'PENDING' },
-        data: { status: 'GROUP_ARCHIVED' },
-      });
-      await tx.auditLog.create({
-        data: {
-          userId: scope.userId,
-          action: 'GROUP_ARCHIVED',
-          details: JSON.stringify({ groupId: group.id, offeringId: group.offeringId }),
-        },
-      });
-    }, { isolationLevel: 'Serializable' });
+    let result: { missing?: boolean; alreadyArchived?: boolean; archivedMemberCount: number } | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        result = await db.$transaction(async tx => {
+          const current = await tx.group.findUnique({
+            where: { id: group.id },
+            select: {
+              id: true,
+              name: true,
+              offeringId: true,
+              leaderId: true,
+              status: true,
+              offering: { select: { classId: true } },
+            },
+          });
+          if (!current) return { missing: true, archivedMemberCount: 0 };
+          if (current.status === 'ARCHIVED') return { alreadyArchived: true, archivedMemberCount: 0 };
 
-    return NextResponse.json({ message: 'Group archived; history has been retained', archived: true });
+          const [activeMembers, pendingRequests] = await Promise.all([
+            tx.groupMembership.findMany({
+              where: { groupId: current.id, archivedAt: null },
+              select: { studentId: true },
+            }),
+            tx.groupChangeRequest.findMany({
+              where: { OR: [{ groupId: current.id }, { targetGroupId: current.id }], status: 'PENDING' },
+              select: { studentId: true },
+            }),
+          ]);
+
+          const archivedGroup = await tx.group.updateMany({
+            where: { id: current.id, status: { not: 'ARCHIVED' } },
+            data: { status: 'ARCHIVED', isOpen: false, isLocked: true },
+          });
+          if (archivedGroup.count !== 1) return { alreadyArchived: true, archivedMemberCount: 0 };
+
+          const now = new Date();
+          const archivedMemberships = await tx.groupMembership.updateMany({
+            where: { groupId: current.id, archivedAt: null },
+            data: { activeOfferingId: null, archivedAt: now },
+          });
+          const closedRequests = await tx.groupChangeRequest.updateMany({
+            where: { OR: [{ groupId: current.id }, { targetGroupId: current.id }], status: 'PENDING' },
+            data: { status: 'GROUP_ARCHIVED' },
+          });
+
+          const remainingLedGroups = await tx.group.count({
+            where: {
+              leaderId: current.leaderId,
+              status: { not: 'ARCHIVED' },
+              offering: { classId: current.offering.classId },
+            },
+          });
+          if (remainingLedGroups === 0) {
+            await tx.userRole.deleteMany({
+              where: { userId: current.leaderId, role: 'GROUP_LEADER', classId: current.offering.classId },
+            });
+          }
+
+          const affectedStudentIds = Array.from(new Set([
+            ...activeMembers.map(member => member.studentId),
+            ...pendingRequests.map(req => req.studentId),
+          ]));
+          if (affectedStudentIds.length > 0) {
+            await tx.notification.createMany({
+              data: affectedStudentIds.map(studentId => ({
+                userId: studentId,
+                title: 'Group archived',
+                message: `${current.name} was archived. You can now join or create another active group.`,
+                referenceId: current.id,
+                referenceType: 'GROUP_ARCHIVED',
+                isRead: false,
+              })),
+            });
+          }
+
+          await tx.auditLog.create({
+            data: {
+              userId: scope.userId,
+              action: 'GROUP_ARCHIVED',
+              details: JSON.stringify({
+                groupId: current.id,
+                offeringId: current.offeringId,
+                archivedMemberCount: archivedMemberships.count,
+                closedRequestCount: closedRequests.count,
+              }),
+            },
+          });
+
+          return { archivedMemberCount: archivedMemberships.count };
+        }, { isolationLevel: 'Serializable' });
+        break;
+      } catch (err) {
+        if ((err as { code?: string }).code === 'P2034' && attempt < 2) continue;
+        throw err;
+      }
+    }
+
+    if (result?.missing) {
+      return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
+    }
+    if (result?.alreadyArchived) {
+      return NextResponse.json({ message: 'Group is already archived', archived: true });
+    }
+
+    return NextResponse.json({
+      message: 'Group archived',
+      archived: true,
+      archivedMemberCount: result?.archivedMemberCount ?? 0,
+    });
   } catch (error) {
-    if (error instanceof GroupHasMembersError) return NextResponse.json({ code: 'GROUP_HAS_MEMBERS', message: 'Groups with members cannot be archived yet.' }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error deleting group:', error);
+    console.error('Error deleting group');
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

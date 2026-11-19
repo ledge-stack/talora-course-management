@@ -6,7 +6,16 @@ import { GroupTransferStateConflict, transferGroupMember } from '../lib/group-me
 
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(), canManageOffering: vi.fn(), UnauthorizedError: class extends Error {} }));
 vi.mock('../lib/group-membership', () => ({ addGroupMember: vi.fn(), removeGroupMember: vi.fn(), transferGroupMember: vi.fn(), GroupTransferStateConflict: class extends Error {} }));
-vi.mock('@talora/database', () => ({ db: { groupChangeRequest: { findUnique: vi.fn(), updateMany: vi.fn() }, group: { findUnique: vi.fn() }, groupMembership: { findUnique: vi.fn() } } }));
+vi.mock('@talora/database', () => ({
+  db: {
+    groupChangeRequest: { findUnique: vi.fn(), updateMany: vi.fn() },
+    group: { findUnique: vi.fn() },
+    groupMembership: { findUnique: vi.fn() },
+    auditLog: { create: vi.fn() },
+    notification: { create: vi.fn() },
+    $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(db)),
+  },
+}));
 const request = () => new Request('http://localhost', { method: 'PATCH', headers: { 'x-user-scope': 'trusted', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'REJECTED' }) });
 const params = { params: Promise.resolve({ id: 'request' }) };
 beforeEach(() => {

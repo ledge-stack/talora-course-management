@@ -47,11 +47,11 @@ export default async function MyGroupPage() {
   const offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
 
   const membership = await db.groupMembership.findUnique({
-    where: { studentId_offeringId: { studentId: scope.userId, offeringId: offering.id } },
+    where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } },
     include: {
       group: {
         include: {
-          memberships: { include: { student: true }, orderBy: { joinedAt: 'asc' } },
+          memberships: { where: { archivedAt: null }, include: { student: true }, orderBy: { joinedAt: 'asc' } },
         },
       },
     },

@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       groupId: string;
       fileUrl: string;
       submittedAt: Date;
-      group: { name: string };
+      group: { name: string; status?: string };
       student: { fullName: string };
     }> = [];
 
@@ -44,24 +44,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           groupId: true,
           fileUrl: true,
           submittedAt: true,
-          group: { select: { name: true } },
+          group: { select: { name: true, status: true } },
           student: { select: { fullName: true } },
         },
       });
     } else {
       const membership = await db.groupMembership.findUnique({
-        where: { studentId_offeringId: { studentId: scope.userId, offeringId: assignment.offeringId } },
+        where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: assignment.offeringId } },
         select: { groupId: true, group: { select: { status: true } } },
       });
-      if (membership && membership.group?.status !== 'ARCHIVED') {
+      const archivedMemberships = typeof db.groupMembership.findMany === 'function'
+        ? await db.groupMembership.findMany({
+            where: { studentId: scope.userId, offeringId: assignment.offeringId, archivedAt: { not: null } },
+            select: { groupId: true },
+          })
+        : [];
+      const visibleGroupIds = Array.from(new Set([
+        ...(membership && membership.group?.status !== 'ARCHIVED' ? [membership.groupId] : []),
+        ...archivedMemberships.map(m => m.groupId),
+      ]));
+      if (visibleGroupIds.length > 0) {
         submissions = await db.submission.findMany({
-          where: { assignmentId: assignment.id, groupId: membership.groupId },
+          where: {
+            assignmentId: assignment.id,
+            groupId: visibleGroupIds.length === 1 ? visibleGroupIds[0] : { in: visibleGroupIds },
+          },
           select: {
             id: true,
             groupId: true,
             fileUrl: true,
             submittedAt: true,
-            group: { select: { name: true } },
+            group: { select: { name: true, status: true } },
             student: { select: { fullName: true } },
           },
         });

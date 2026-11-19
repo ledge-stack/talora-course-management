@@ -25,7 +25,7 @@ describe('representative student offering context', () => {
     vi.mocked(canViewOffering).mockResolvedValue(true);
     await expect(resolveAuthorizedOffering(representative)).resolves.toEqual(studentOffering);
     expect(db.courseOffering.findFirst).not.toHaveBeenCalled();
-    expect(db.groupMembership.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'rep', group: { status: { not: 'ARCHIVED' } } } }));
+    expect(db.groupMembership.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'rep', archivedAt: null, group: { status: { not: 'ARCHIVED' } } } }));
   });
   it('honors an authorized explicit offering first', async () => {
     state.cookie = 'chosen';

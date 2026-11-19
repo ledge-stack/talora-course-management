@@ -266,13 +266,14 @@ export async function POST(request: Request) {
         const name = typeof data.groupName === 'string' ? data.groupName.trim() : '';
         if (name) {
           const savedMembership = await db.groupMembership.findUnique({
-            where: { studentId_offeringId: { studentId: user!.id, offeringId: offering.id } },
+            where: { studentId_activeOfferingId: { studentId: user!.id, activeOfferingId: offering.id } },
           });
           const currentGroupId = dryRun ? simulatedAssignments.get(user!.id) ?? savedMembership?.groupId : savedMembership?.groupId;
           let simulated = dryRun ? simulatedGroups.get(name) : undefined;
           const group = simulated ? null : await db.group.findFirst({
             where: { offeringId: offering.id, name },
-            include: { _count: { select: { memberships: true, placeholders: true } } },
+            orderBy: { status: 'asc' },
+            include: { _count: { select: { memberships: { where: { archivedAt: null } }, placeholders: true } } },
           });
           if (dryRun && !simulated && group) {
             simulated = { id: group.id, name, status: group.status, isLocked: group.isLocked, leaderId: group.leaderId, members: group._count.memberships, placeholders: group._count.placeholders };
@@ -300,7 +301,7 @@ export async function POST(request: Request) {
                 if (currentGroupId) {
                   let source = Array.from(simulatedGroups.values()).find(item => item.id === currentGroupId);
                   if (!source) {
-                    const stored = await db.group.findUnique({ where: { id: currentGroupId }, include: { _count: { select: { memberships: true, placeholders: true } } } });
+                    const stored = await db.group.findUnique({ where: { id: currentGroupId }, include: { _count: { select: { memberships: { where: { archivedAt: null } }, placeholders: true } } } });
                     if (!stored || stored.offeringId !== offering.id) throw new ImportGroupRuleError('The current group is unavailable.');
                     source = { id: stored.id, name: stored.name, status: stored.status, isLocked: stored.isLocked, leaderId: stored.leaderId, members: stored._count.memberships, placeholders: stored._count.placeholders };
                     simulatedGroups.set(stored.name, source);

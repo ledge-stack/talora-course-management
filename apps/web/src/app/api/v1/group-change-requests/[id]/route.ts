@@ -57,11 +57,13 @@ export async function PATCH(
     const isRep = await canManageOffering(scope, changeRequest.group.offeringId);
     let isLeader = changeRequest.group.leaderId === scope.userId;
     let invalidTarget = false;
-    
+    let archivedTarget = false;
+
     // For transfers, the target group leader must approve
     if (changeRequest.targetGroupId) {
       const targetGroup = await db.group.findUnique({ where: { id: changeRequest.targetGroupId } });
       invalidTarget = !targetGroup || targetGroup.offeringId !== changeRequest.group.offeringId;
+      archivedTarget = targetGroup?.status === 'ARCHIVED';
       if (!invalidTarget && targetGroup?.leaderId === scope.userId) {
         isLeader = true;
       } else {
@@ -83,14 +85,42 @@ export async function PATCH(
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'Invalid status' }, { status: 400 });
     }
 
+    const recordDecisionSideEffects = async (tx: Prisma.TransactionClient, decisionStatus: 'APPROVED' | 'REJECTED', message: string) => {
+      await tx.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: `GROUP_CHANGE_REQUEST_${decisionStatus}`,
+          details: JSON.stringify({
+            requestId: changeRequest.id,
+            offeringId: changeRequest.group.offeringId,
+            groupId: changeRequest.groupId,
+            targetGroupId: changeRequest.targetGroupId,
+          }),
+        },
+      });
+      await tx.notification.create({
+        data: {
+          userId: changeRequest.studentId,
+          title: decisionStatus === 'APPROVED' ? 'Group request approved' : 'Group request declined',
+          message,
+          referenceId: changeRequest.id,
+          referenceType: 'GROUP_CHANGE_REQUEST',
+          isRead: false,
+        },
+      });
+    };
+
     // Process transaction if approved
     if (status === 'APPROVED') {
-      // Check if student has a current membership in this offering
+      if (changeRequest.group.status === 'ARCHIVED' || archivedTarget) {
+        return NextResponse.json({ code: 'CONFLICT', message: 'An archived group cannot accept or change members.' }, { status: 409 });
+      }
+      // Check if student has a current active membership in this offering
       const existingMembership = await db.groupMembership.findUnique({
         where: {
-          studentId_offeringId: {
+          studentId_activeOfferingId: {
             studentId: changeRequest.studentId,
-            offeringId: changeRequest.group.offeringId
+            activeOfferingId: changeRequest.group.offeringId
           }
         }
       });
@@ -104,24 +134,34 @@ export async function PATCH(
               group: { offeringId: changeRequest.group.offeringId } },
             data: { status: 'REJECTED' },
           });
+          await recordDecisionSideEffects(tx, 'APPROVED', `Your request to join ${changeRequest.group.name} was approved.`);
         });
       } else if (changeRequest.targetGroupId) {
         await transferGroupMember(changeRequest.groupId, changeRequest.targetGroupId,
           changeRequest.studentId, changeRequest.group.offeringId, scope.userId,
-          tx => finishRequest(tx, changeRequest.id, 'APPROVED'));
+          async tx => {
+            await finishRequest(tx, changeRequest.id, 'APPROVED');
+            await recordDecisionSideEffects(tx, 'APPROVED', 'Your group transfer request was approved.');
+          });
       } else {
         // Explicit removal requested by an existing group member.
         if (changeRequest.group.leaderId === changeRequest.studentId) {
           return NextResponse.json({ error: 'Transfer leadership before removing the leader' }, { status: 409 });
         }
         const removal = await removeGroupMember(changeRequest.groupId, changeRequest.studentId, scope.userId, {
-          onRemoved: tx => finishRequest(tx, changeRequest.id, 'APPROVED'),
+          onRemoved: async tx => {
+            await finishRequest(tx, changeRequest.id, 'APPROVED');
+            await recordDecisionSideEffects(tx, 'APPROVED', `Your request to leave ${changeRequest.group.name} was approved.`);
+          },
         });
         if (removal.kind !== 'removed') return NextResponse.json({ error: 'Student is no longer in this group' }, { status: 409 });
       }
     } else {
       // Reject
-      await finishRequest(db, changeRequest.id, 'REJECTED');
+      await db.$transaction(async tx => {
+        await finishRequest(tx, changeRequest.id, 'REJECTED');
+        await recordDecisionSideEffects(tx, 'REJECTED', 'Your group request was declined.');
+      });
     }
 
     return NextResponse.json({ message: 'Request processed successfully' });

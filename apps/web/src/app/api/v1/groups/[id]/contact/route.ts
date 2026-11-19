@@ -29,7 +29,7 @@ export async function GET(
       return NextResponse.json({ error: 'Enroll in this course to view group contact details' }, { status: 403 });
     }
     const existingMembership = await db.groupMembership.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
+      where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: group.offeringId } },
       select: { groupId: true },
     });
     if (existingMembership) return NextResponse.json({ error: 'You are already in a group for this course' }, { status: 409 });

@@ -40,9 +40,9 @@ export async function GET(
       }
     });
 
-    // Fetch all memberships in this offering
+    // Fetch active memberships in this offering
     const memberships = await db.groupMembership.findMany({
-      where: { offeringId },
+      where: { offeringId, archivedAt: null },
       select: { studentId: true }
     });
     const membershipSet = new Set(memberships.map(m => m.studentId));

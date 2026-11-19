@@ -18,7 +18,7 @@ export async function savePendingGroupRequest(studentId: string, groupId: string
         });
         if (!enrollment) throw new GroupRequestConflict('Active enrollment is required to request a group.');
         const membership = await tx.groupMembership.findUnique({
-          where: { studentId_offeringId: { studentId, offeringId: origin.offeringId } },
+          where: { studentId_activeOfferingId: { studentId, activeOfferingId: origin.offeringId } },
         });
         if (targetGroupId ? membership?.groupId !== groupId : !!membership)
           throw new GroupRequestConflict('Your group membership changed. Reload the group list.');

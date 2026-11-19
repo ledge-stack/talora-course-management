@@ -52,12 +52,12 @@ export default async function RosterPage() {
           where: {
             OR: [
               { enrollments: { some: { offeringId: offering.id, status: 'ACTIVE' } } },
-              { memberships: { some: { offeringId: offering.id, enrollment: { status: 'ACTIVE' } } } }
+              { memberships: { some: { offeringId: offering.id, archivedAt: null, group: { status: { not: 'ARCHIVED' } }, enrollment: { status: 'ACTIVE' } } } }
             ]
           },
           include: {
             memberships: {
-              where: { offeringId: offering.id },
+              where: { offeringId: offering.id, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
               include: { group: true }
             }
           },

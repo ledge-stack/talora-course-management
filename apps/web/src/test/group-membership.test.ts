@@ -53,7 +53,7 @@ describe('group membership transaction', () => {
     expect(groupCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
       offeringId: 'offering', sequenceNumber: 8, name: 'Group 8', leaderId: 'leader',
     }) }));
-    expect(tx.groupMembership.create).toHaveBeenCalledWith({ data: { groupId: 'new-group', studentId: 'leader', offeringId: 'offering' } });
+    expect(tx.groupMembership.create).toHaveBeenCalledWith({ data: { groupId: 'new-group', studentId: 'leader', offeringId: 'offering', activeOfferingId: 'offering' } });
     expect(tx.userRole.create).toHaveBeenCalled();
   });
 

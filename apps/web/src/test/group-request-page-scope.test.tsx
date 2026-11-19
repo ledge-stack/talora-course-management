@@ -85,7 +85,7 @@ describe('group request page scope', () => {
     expect(markup).toContain('Group 1');
     expect(markup).not.toContain('Leave group');
     expect(db.groupMembership.findMany).toHaveBeenCalledWith({
-      where: { offeringId: 'offering-a', studentId: { in: ['student-a'] } },
+      where: { offeringId: 'offering-a', archivedAt: null, studentId: { in: ['student-a'] } },
       select: { studentId: true, groupId: true },
     });
   });

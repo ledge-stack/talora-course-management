@@ -18,22 +18,27 @@ export async function GET(
 
     const group = await db.group.findUnique({
       where: { id: (await params).id },
-      select: { id: true, offeringId: true, leaderId: true, offering: { select: { classId: true } } },
+      select: { id: true, offeringId: true, leaderId: true, status: true, offering: { select: { classId: true } } },
     });
 
     if (!group) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
     if (!(await canViewOffering(scope, group.offeringId))) return NextResponse.json({ code: 'NOT_FOUND', message: 'Group not found' }, { status: 404 });
 
     const isPrivileged = await canManageOffering(scope, group.offeringId);
-    const ownMembership = await db.groupMembership.findUnique({
-      where: { studentId_offeringId: { studentId: scope.userId, offeringId: group.offeringId } },
-      select: { groupId: true },
-    });
+    const ownMembership = group.status === 'ARCHIVED'
+      ? await db.groupMembership.findUnique({
+          where: { groupId_studentId: { groupId: group.id, studentId: scope.userId } },
+          select: { groupId: true },
+        })
+      : await db.groupMembership.findUnique({
+          where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: group.offeringId } },
+          select: { groupId: true },
+        });
     const isMember = ownMembership?.groupId === group.id;
     if (!isPrivileged && !isMember) return NextResponse.json({ error: 'Join this group to view its members' }, { status: 403 });
 
     const memberships = await db.groupMembership.findMany({
-      where: { groupId: group.id },
+      where: group.status === 'ARCHIVED' ? { groupId: group.id } : { groupId: group.id, archivedAt: null },
       orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
       select: {
         student: { select: { id: true, fullName: true, studentNumber: true, registrationNumber: true, phoneNumber: true } },
