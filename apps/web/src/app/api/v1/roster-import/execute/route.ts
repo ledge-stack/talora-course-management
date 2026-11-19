@@ -172,17 +172,18 @@ export async function POST(request: Request) {
     const simulatedAssignments = new Map<string, string>();
     for (let index = 0; index < extractedData.length; index++) {
       const data = extractedData[index];
+      const rowNumber = structureType === 'FLAT' ? index + 2 : index + 1;
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.studentNumber !== 'string' || typeof data.fullName !== 'string' || !data.studentNumber.trim() || !data.fullName.trim()) {
         results.errors++;
         const row = data && typeof data === 'object' && !Array.isArray(data)
           ? { fullName: typeof data.fullName === 'string' ? data.fullName : '', studentNumber: typeof data.studentNumber === 'string' ? data.studentNumber : '' }
           : {};
-        results.details.push({ row, error: 'Missing required fields (Name or Student Number)' });
+        results.details.push({ rowNumber, row, error: 'Missing required fields (Name or Student Number)' });
         continue;
       }
       if (duplicateRows.has(index)) {
         results.errors++;
-        results.details.push({ row: data, error: 'Duplicate student number, registration number, or email in this file. Correct each duplicate row before importing.' });
+        results.details.push({ rowNumber, row: data, error: 'Duplicate student number, registration number, or email in this file. Correct each duplicate row before importing.' });
         continue;
       }
 
@@ -194,7 +195,7 @@ export async function POST(request: Request) {
       const registrationNumber = typeof data.registrationNumber === 'string' ? normalizeImportRegistrationNumber(data.registrationNumber) || null : null;
       if (!studentNumber) {
         results.errors++;
-        results.details.push({ row: data, error: 'Missing required fields (Name or Student Number)' });
+        results.details.push({ rowNumber, row: data, error: 'Missing required fields (Name or Student Number)' });
         continue;
       }
       
@@ -208,7 +209,7 @@ export async function POST(request: Request) {
         results.retakers++;
         if (importType === 'CLASS_ROSTER') {
           results.errors++;
-          results.details.push({ row: data, error: 'Retaker found in a Class Roster import. Use Course Enrollment mode instead.' });
+          results.details.push({ rowNumber, row: data, error: 'Retaker found in a Class Roster import. Use Course Enrollment mode instead.' });
           continue;
         }
       }
@@ -219,13 +220,13 @@ export async function POST(request: Request) {
         const registrationOwner = registrationNumber ? await db.user.findFirst({ where: { registrationNumber, institutionId: offering.term.institutionId }, select: { id: true } }) : null;
         if (importIdentifiersConflict(user, registrationOwner, registrationNumber)) {
           results.errors++;
-          results.details.push({ row: data, error: IMPORT_IDENTIFIER_CONFLICT });
+          results.details.push({ rowNumber, row: data, error: IMPORT_IDENTIFIER_CONFLICT });
           continue;
         }
         const otherEmailOwner = email ? await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, ...(user ? { id: { not: user.id } } : {}) }, select: { id: true } }) : null;
         if (importEmailConflict(user, otherEmailOwner, email)) {
           results.errors++;
-          results.details.push({ row: data, error: IMPORT_EMAIL_CONFLICT });
+          results.details.push({ rowNumber, row: data, error: IMPORT_EMAIL_CONFLICT });
           continue;
         }
         const enrollmentExists = user ? await db.enrollment.findUnique({
@@ -233,17 +234,17 @@ export async function POST(request: Request) {
         }) : null;
         if (enrollmentExists && enrollmentExists.status !== 'ACTIVE') {
           results.errors++;
-          results.details.push({ row: data, error: 'Enrollment is not active. Review the request before assigning a group.' });
+          results.details.push({ rowNumber, row: data, error: 'Enrollment is not active. Review the request before assigning a group.' });
           continue;
         }
         if (!enrollmentExists && approvalRequired) {
           results.errors++;
-          results.details.push({ row: data, error: 'This offering requires enrollment approval. Review this student before assigning a group.' });
+          results.details.push({ rowNumber, row: data, error: 'This offering requires enrollment approval. Review this student before assigning a group.' });
           continue;
         }
         if (!user && !email) {
           results.skipped++;
-          results.details.push({ row: data, warning: 'No email provided. Account cannot be created.' });
+          results.details.push({ rowNumber, row: data, warning: 'No email provided. Account cannot be created.' });
           continue;
         }
         if (dryRun) {
@@ -318,7 +319,7 @@ export async function POST(request: Request) {
                 await addGroupMember(targetId, user!.id);
               }
               isGroupUpdated = true;
-              if (currentGroupId) results.details.push({ row: data, warning: `Moved from previous group to '${name}'.` });
+              if (currentGroupId) results.details.push({ rowNumber, row: data, warning: `Moved from previous group to '${name}'.` });
             }
           }
         }
@@ -336,7 +337,7 @@ export async function POST(request: Request) {
         console.error('Error importing row');
         if (!dryRun && isNewEnrollment) results.enrolled++;
         results.errors++;
-        results.details.push({ row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
+        results.details.push({ rowNumber, row: data, error: err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict ? err.message : 'Could not process this row. Check the supplied details before trying again.' });
       }
     }
 

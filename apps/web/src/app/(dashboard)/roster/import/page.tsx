@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { readImportResult, type ImportResult } from '@/lib/roster-import-response';
+import { buildRosterImportIssueReportCsv, buildRosterImportIssueReportFilename } from '@/lib/roster-import-report';
 
 type Offering = { id: string; unit?: { code?: string; title?: string }; class?: { name?: string }; term?: { name?: string } };
 
@@ -117,6 +118,21 @@ export default function RosterImportWizard() {
   };
   const handleExecute = () => void executeImport(true);
   const handleApplyChanges = () => void executeImport(false);
+  const hasDownloadableIssues = Boolean(results?.details.some(item => item.error?.trim() || item.warning?.trim()));
+  const downloadIssueReport = (phase: 'simulation' | 'final') => {
+    if (!results) return;
+    const csv = buildRosterImportIssueReportCsv(results.details);
+    if (!csv) return;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = buildRosterImportIssueReportFilename(phase, selectedOffering?.unit?.code);
+    document.body.appendChild(link);
+    link.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(link);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '900px', margin: '0 auto' }}>
@@ -227,7 +243,8 @@ export default function RosterImportWizard() {
                   {previewData.columns.map((col: string, i: number) => (
                     <th key={i} style={{ padding: '1rem', borderBottom: '1px solid var(--border-subtle)', borderRight: '1px solid var(--border-subtle)' }}>
                       <div style={{ fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{col}</div>
-                      <select 
+                      <select
+                        aria-label={`Map column ${col}`}
                         value={mapping[i.toString()] || ''}
                         onChange={(e) => setMapping(prev => ({ ...prev, [i.toString()]: e.target.value }))}
                         className="select"
@@ -325,11 +342,24 @@ export default function RosterImportWizard() {
 
           {results.details.length > 0 && (
             <div style={{ textAlign: 'left', marginTop: '2rem' }}>
-              <div className="eyebrow" style={{ marginBottom: '1rem' }}>Simulation log</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                <div className="eyebrow" style={{ margin: 0 }}>Simulation log</div>
+                {hasDownloadableIssues && (
+                  <button type="button" className="btn-secondary" onClick={() => downloadIssueReport('simulation')}>
+                    Download issue report (CSV)
+                  </button>
+                )}
+              </div>
+              {hasDownloadableIssues && (
+                <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 0, marginBottom: '0.75rem' }}>
+                  Generated locally in your browser with row identifiers and messages only. Nothing is sent to a third party.
+                </p>
+              )}
               <div style={{ maxHeight: '300px', overflowY: 'auto', background: 'var(--color-bg-surface)', borderRadius: '8px', padding: '1rem', border: '1px solid var(--border-subtle)', fontSize: '0.875rem' }}>
                 {results.details.map((d, i) => (
-                  <div key={i} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '1rem' }}>
+                  <div key={i} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                     <span style={{ color: d.error ? 'var(--color-danger)' : 'var(--color-warning)' }}>{d.error ? 'Error' : 'Warning'}</span>
+                    {d.rowNumber ? <span className="reg-number">Row {d.rowNumber}</span> : null}
                     <span className="reg-number">{String(d.row.fullName || d.row.studentNumber || 'Unknown row')}</span>
                     <span style={{ color: 'var(--color-text-primary)' }}>{d.error || d.warning}</span>
                   </div>
@@ -373,10 +403,33 @@ export default function RosterImportWizard() {
             </div>
           </div>
 
-          {results.details.length > 0 && <div style={{ textAlign: 'left', marginTop: '2rem' }}>
-            <h4>Import details</h4>
-            {results.details.map((detail, index) => <p key={index}>{String(detail.row.fullName || detail.row.studentNumber || 'Unknown row')}: {detail.error || detail.warning}</p>)}
-          </div>}
+          {results.details.length > 0 && (
+            <div style={{ textAlign: 'left', marginTop: '2rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                <h4 style={{ margin: 0 }}>Import details</h4>
+                {hasDownloadableIssues && (
+                  <button type="button" className="btn-secondary" onClick={() => downloadIssueReport('final')}>
+                    Download issue report (CSV)
+                  </button>
+                )}
+              </div>
+              {hasDownloadableIssues && (
+                <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 0, marginBottom: '0.75rem' }}>
+                  Generated locally in your browser with row identifiers and messages only. Nothing is sent to a third party.
+                </p>
+              )}
+              <div style={{ maxHeight: '300px', overflowY: 'auto', background: 'var(--color-bg-surface)', borderRadius: '8px', padding: '1rem', border: '1px solid var(--border-subtle)', fontSize: '0.875rem' }}>
+                {results.details.map((detail, index) => (
+                  <div key={index} style={{ padding: '0.5rem 0', borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                    <span style={{ color: detail.error ? 'var(--color-danger)' : 'var(--color-warning)' }}>{detail.error ? 'Error' : 'Warning'}</span>
+                    {detail.rowNumber ? <span className="reg-number">Row {detail.rowNumber}</span> : null}
+                    <span className="reg-number">{String(detail.row.fullName || detail.row.studentNumber || 'Unknown row')}</span>
+                    <span style={{ color: 'var(--color-text-primary)' }}>{detail.error || detail.warning}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div style={{ marginTop: '3rem' }}>
             <Link href="/roster" className="btn-primary" style={{ textDecoration: 'none' }}>
