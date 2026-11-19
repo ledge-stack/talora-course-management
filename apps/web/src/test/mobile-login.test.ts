@@ -4,6 +4,7 @@ vi.mock('@talora/database', () => ({
   db: {
     user: { findUnique: vi.fn() },
     mobileSession: { create: vi.fn() },
+    auditLog: { create: vi.fn() },
   },
 }));
 vi.mock('@talora/auth', () => ({
@@ -58,6 +59,9 @@ describe('mobile login session contract', () => {
       expect.objectContaining({ mobileSessionId: 'mobile-session-1' }),
       '12h',
     );
+    expect(db.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ userId: 'student-1', action: 'USER_LOGIN' }),
+    }));
   });
 
   it('keeps the existing web cookie login behavior when no mobile marker is present', async () => {

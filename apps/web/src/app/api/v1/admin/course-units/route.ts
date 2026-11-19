@@ -27,7 +27,17 @@ export async function POST(request: NextRequest) {
     if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(code) || title.length < 2 || title.length > 160) {
       return NextResponse.json({ error: 'Enter a valid course code and title.' }, { status: 400 });
     }
-    const unit = await db.courseUnit.create({ data: { institutionId: current.actor.institutionId, code, title } });
+    const unit = await db.$transaction(async tx => {
+      const created = await tx.courseUnit.create({ data: { institutionId: current.actor.institutionId, code, title } });
+      await tx.auditLog.create({
+        data: {
+          userId: current.actor.id,
+          action: 'COURSE_UNIT_CREATED',
+          details: JSON.stringify({ courseUnitId: created.id, code }),
+        },
+      });
+      return created;
+    });
     return NextResponse.json({ data: unit }, { status: 201 });
   } catch (error) {
     if ((error as { code?: string })?.code === 'P2002') return NextResponse.json({ error: 'That course code already exists in this institution.' }, { status: 409 });

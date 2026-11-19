@@ -17,6 +17,9 @@ export async function POST(request: Request) {
         data: { revokedAt: new Date() },
       });
       if (revoked.count !== 1) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      await db.auditLog.create({
+        data: { userId: scope.userId, action: 'USER_LOGOUT', details: JSON.stringify({ client: 'mobile' }) },
+      });
       return NextResponse.json({ success: true });
     } catch (error) {
       if (error instanceof UnauthorizedError) {
@@ -26,8 +29,26 @@ export async function POST(request: Request) {
     }
   }
 
-  // We can just clear the cookie and redirect to login
+  const scopeHeader = request.headers.get('x-user-scope');
+  if (scopeHeader) {
+    try {
+      const scope = await loadCurrentScope(scopeHeader);
+      await db.auditLog.create({
+        data: { userId: scope.userId, action: 'USER_LOGOUT', details: JSON.stringify({ client: 'web' }) },
+      });
+    } catch {
+      // Expired or invalidated web session must still clear the cookie.
+    }
+  }
+
+  // Clear the cookie and redirect to login
   const response = NextResponse.redirect(new URL('/login', request.url), { status: 302 });
-  response.cookies.set('talora_token', '', { maxAge: 0, path: '/' });
+  response.cookies.set('talora_token', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 0,
+    path: '/',
+  });
   return response;
 }

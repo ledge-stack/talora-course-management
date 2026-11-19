@@ -37,8 +37,18 @@ export async function POST(request: NextRequest) {
       !Number.isInteger(durationYears) || Number(durationYears) < 1 || Number(durationYears) > 12) {
       return NextResponse.json({ error: 'Enter a unique 2–20 character program code, a name, and a duration from 1 to 12 years.' }, { status: 400 });
     }
-    const program = await db.academicProgram.create({
-      data: { institutionId: current.actor.institutionId, code, name, durationYears: Number(durationYears), acceptsNewIntake },
+    const program = await db.$transaction(async tx => {
+      const created = await tx.academicProgram.create({
+        data: { institutionId: current.actor.institutionId, code, name, durationYears: Number(durationYears), acceptsNewIntake },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: current.actor.id,
+          action: 'ACADEMIC_PROGRAM_CREATED',
+          details: JSON.stringify({ programId: created.id, code, durationYears: Number(durationYears) }),
+        },
+      });
+      return created;
     });
     return NextResponse.json({ data: program }, { status: 201 });
   } catch (error) {

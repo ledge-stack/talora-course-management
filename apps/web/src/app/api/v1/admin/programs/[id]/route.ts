@@ -19,17 +19,31 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       (hasIntakeState && typeof body.acceptsNewIntake !== 'boolean')) {
       return NextResponse.json({ error: 'Provide a duration from 1 to 12 years and/or a valid new-intake setting.' }, { status: 400 });
     }
-    const result = await db.academicProgram.updateMany({
-      where: { id: (await params).id, institutionId: current.actor.institutionId },
-      data: {
-        ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
-        ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
-      },
-    });
-    if (result.count !== 1) return NextResponse.json({ error: 'Program not found.' }, { status: 404 });
-    const program = await db.academicProgram.findFirst({
-      where: { id: (await params).id, institutionId: current.actor.institutionId },
-      include: { cohorts: { select: { durationYears: true } } },
+    const { id } = await params;
+    const program = await db.$transaction(async tx => {
+      const result = await tx.academicProgram.updateMany({
+        where: { id, institutionId: current.actor.institutionId },
+        data: {
+          ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
+          ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
+        },
+      });
+      if (result.count !== 1) return null;
+      await tx.auditLog.create({
+        data: {
+          userId: current.actor.id,
+          action: 'ACADEMIC_PROGRAM_UPDATED',
+          details: JSON.stringify({
+            programId: id,
+            ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
+            ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
+          }),
+        },
+      });
+      return tx.academicProgram.findFirst({
+        where: { id, institutionId: current.actor.institutionId },
+        include: { cohorts: { select: { durationYears: true } } },
+      });
     });
     if (!program) return NextResponse.json({ error: 'Program not found.' }, { status: 404 });
     const { cohorts, ...data } = program;

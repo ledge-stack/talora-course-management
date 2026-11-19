@@ -4,7 +4,13 @@ import { db } from '@talora/database';
 import { getAcademicActor, isInstitutionAdmin } from '@/lib/academic-planning';
 import { NextRequest } from 'next/server';
 
-vi.mock('@talora/database', () => ({ db: { academicProgram: { updateMany: vi.fn(), findFirst: vi.fn() } } }));
+vi.mock('@talora/database', () => ({
+  db: {
+    academicProgram: { updateMany: vi.fn(), findFirst: vi.fn() },
+    auditLog: { create: vi.fn() },
+    $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(db)),
+  },
+}));
 vi.mock('@/lib/academic-planning', () => ({
   getAcademicActor: vi.fn(),
   isInstitutionAdmin: vi.fn(),

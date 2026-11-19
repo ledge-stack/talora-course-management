@@ -96,6 +96,16 @@ export async function DELETE(
           if (changed.count !== 1) throw new EnrollmentStateConflictError();
           await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
           await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
+          await tx.notification.create({
+            data: {
+              userId: studentId,
+              title: 'Removed from course roster',
+              message: 'You were removed from this course offering. Reapplication requires approval.',
+              referenceId: offeringId,
+              referenceType: 'ENROLLMENT',
+              isRead: false,
+            },
+          });
         },
       });
       if (result.kind !== 'removed') return NextResponse.json({ error: 'Enrollment changed; reload and retry' }, { status: 409 });
@@ -106,6 +116,16 @@ export async function DELETE(
         if (changed.count !== 1) throw new EnrollmentStateConflictError();
         await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
         await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
+        await tx.notification.create({
+          data: {
+            userId: studentId,
+            title: 'Removed from course roster',
+            message: 'You were removed from this course offering. Reapplication requires approval.',
+            referenceId: offeringId,
+            referenceType: 'ENROLLMENT',
+            isRead: false,
+          },
+        });
       }, { isolationLevel: 'Serializable' });
     }
 
