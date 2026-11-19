@@ -1,11 +1,9 @@
-import { canManageOffering, canViewOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
-import { NextResponse } from 'next/server';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { validateCreateAnnouncement } from '@/lib/communication-validation';
 import { db } from '@talora/database';
-import type { UserScope } from '@talora/auth';
+import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
-
 
 export async function GET(request: Request) {
   try {
@@ -14,22 +12,26 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const offeringId = url.searchParams.get('offeringId');
-    const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10));
-    const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') ?? '20', 10)));
+    const rawPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
+    const rawLimit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10);
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(50, rawLimit) : 20;
     const skip = (page - 1) * limit;
 
     if (!offeringId) {
       return NextResponse.json({ code: 'BAD_REQUEST', message: 'offeringId is required' }, { status: 400 });
     }
     const scope = await loadCurrentScope(scopeHeader);
-    if (!(await canViewOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!(await canViewOffering(scope, offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const [announcements, total] = await Promise.all([
       db.announcement.findMany({
         where: { offeringId },
         orderBy: { createdAt: 'desc' },
         include: {
-          author: { select: { id: true, fullName: true } }
+          author: { select: { id: true, fullName: true } },
         },
         skip,
         take: limit,
@@ -41,10 +43,10 @@ export async function GET(request: Request) {
       data: announcements,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit), hasMore: skip + limit < total },
     });
-  } catch (error) {
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching announcements:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
+    console.error('Error fetching announcements:', error instanceof Error ? error.message : 'Unknown error');
+    return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to load announcements' }, { status: 500 });
   }
 }
 
@@ -53,59 +55,71 @@ export async function POST(request: Request) {
     const scopeHeader = request.headers.get('x-user-scope');
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
 
-    const scope = await loadCurrentScope(scopeHeader) as UserScope;
-    
-    // Only reps or admins can create announcements
+    const scope = await loadCurrentScope(scopeHeader);
     const isRep = scope.roles.some(r => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
     if (!isRep) {
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Not authorized to create announcements' }, { status: 403 });
     }
 
-    const { title, content, offeringId } = await request.json();
-    if (!(await canManageOffering(scope, offeringId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-
-    if (!title || !content || !offeringId) {
-      return NextResponse.json({ code: 'BAD_REQUEST', message: 'title, content, and offeringId are required' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: 'Invalid request body' }, { status: 400 });
     }
 
-    const announcement = await db.announcement.create({
-      data: {
-        title,
-        content,
-        offeringId,
-        authorId: scope.userId
-      },
-      include: {
-        author: { select: { id: true, fullName: true } }
-      }
-    });
+    const validation = validateCreateAnnouncement(body);
+    if (!validation.ok) {
+      return NextResponse.json({ code: 'BAD_REQUEST', message: validation.message }, { status: 400 });
+    }
 
-    // Generate notifications for enrolled students
-    const enrollments = await db.enrollment.findMany({
-      where: {
-        offeringId,
-        status: 'ACTIVE',
-        student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
-      },
-      select: { studentId: true }
-    });
+    const { title, content, offeringId, tag } = validation.data;
+    if (!(await canManageOffering(scope, offeringId))) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
-    if (enrollments.length > 0) {
-      await db.notification.createMany({
-        data: enrollments.map(e => ({
-          userId: e.studentId,
-          title: 'New Announcement',
-          message: title,
-          referenceId: announcement.id,
-          referenceType: 'ANNOUNCEMENT'
-        }))
+    const announcement = await db.$transaction(async tx => {
+      const created = await tx.announcement.create({
+        data: {
+          title,
+          content,
+          tag,
+          offeringId,
+          authorId: scope.userId,
+        },
+        include: {
+          author: { select: { id: true, fullName: true } },
+        },
       });
-    }
+
+      const enrollments = await tx.enrollment.findMany({
+        where: {
+          offeringId,
+          status: 'ACTIVE',
+          student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } },
+        },
+        select: { studentId: true },
+      });
+
+      if (enrollments.length > 0) {
+        await tx.notification.createMany({
+          data: enrollments.map(e => ({
+            userId: e.studentId,
+            title: 'New Announcement',
+            message: title,
+            referenceId: created.id,
+            referenceType: 'ANNOUNCEMENT',
+          })),
+        });
+      }
+
+      return created;
+    });
 
     return NextResponse.json({ data: announcement }, { status: 201 });
-  } catch (error) {
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating announcement:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
+    console.error('Error creating announcement:', error instanceof Error ? error.message : 'Unknown error');
+    return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to create announcement' }, { status: 500 });
   }
 }
