@@ -1,7 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { ConfirmModal } from '@/components/ui/Modals';
 
 type Category = 'NOTE' | 'PAST_PAPER' | 'SLIDES' | 'BOOK_LINK';
 type Material = { id: string; title: string; description: string; category: Category; paperYear: number | null;
@@ -28,7 +27,6 @@ export default function MaterialsClient({ offeringId, canManage }: { offeringId:
   const [source, setSource] = useState<'LINK' | 'R2'>('LINK');
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [pendingRemove, setPendingRemove] = useState<Material | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -145,19 +143,8 @@ export default function MaterialsClient({ offeringId, canManage }: { offeringId:
             <h3>{m.title}</h3>{m.description && <p>{m.description}</p>}
             <span className="materials-credit">Shared by {m.uploader.fullName} · {new Date(m.createdAt).toLocaleDateString()}</span></div>
           <div className="materials-review-actions"><button className="btn-ghost materials-open" onClick={() => openMaterial(m.id)} aria-label={`Open ${m.title}`}>Open resource ↗</button>
-            {canManage && <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPendingRemove(m)} aria-label={`Remove ${m.title}`}>Remove</button>}</div>
+            {canManage && <button className="btn-ghost" disabled={busy} onClick={() => { if (window.confirm(`Remove “${m.title}” from the library?`)) void withdraw(m.id); }} aria-label={`Remove ${m.title}`}>Remove</button>}</div>
         </article>)}</div> : <div className="materials-empty ledger-panel"><h2>{search || category !== 'ALL' ? 'No matching resources' : 'No materials yet'}</h2><p>{search || category !== 'ALL' ? 'Try another search or filter.' : 'Add a link or suggest the first useful note or past paper for this course.'}</p></div>}
     </section>
-    <ConfirmModal
-      isOpen={pendingRemove !== null}
-      onClose={() => setPendingRemove(null)}
-      onConfirm={() => {
-        if (pendingRemove) void withdraw(pendingRemove.id);
-      }}
-      title="Remove resource from library?"
-      description={pendingRemove ? `“${pendingRemove.title}” will no longer appear in this course library.` : undefined}
-      confirmText="Remove"
-      destructive
-    />
   </>;
 }

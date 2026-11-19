@@ -2,14 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
-import { ConfirmModal } from '@/components/ui/Modals';
 
 export default function TimetableGrid({ events, canEdit = false, courseUnits = [] }: any) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -65,16 +62,12 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
   };
 
   const handleDelete = async (id: string) => {
+    if (!confirm('Delete this event?')) return;
     try {
-      const res = await fetch(`/api/v1/timetable-events/${id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || data.error || 'Failed to delete event');
-      }
-      toast.success('Event deleted.');
+      await fetch(`/api/v1/timetable-events/${id}`, { method: 'DELETE' });
       router.refresh();
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Failed to delete event');
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -148,28 +141,26 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                   {dayEvents.map((event: any) => {
                     const colors = getEventColors(event.offeringId);
                     return (
-                      <div key={event.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: 'var(--color-bg-surface)', border: `1px solid ${colors.border}` }}>
+                      <div key={event.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: 'var(--color-bg-surface)', border: '1px solid var(--border-subtle)', borderLeft: `4px solid ${colors.border}` }}>
                         <div style={{ position: 'absolute', inset: 0, opacity: 0.05, background: colors.border }} />
                         <div style={{ position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           <div>
                             <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
                             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                               {event.startTime} - {event.endTime}
                             </div>
                             <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                               {event.location}
                             </div>
                           </div>
                           {canEdit && (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteId(event.id)}
-                              aria-label={`Delete ${event.title}`}
+                            <button 
+                              onClick={() => handleDelete(event.id)}
                               style={{ background: 'none', border: 'none', padding: '0.375rem', color: 'var(--color-danger)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                             </button>
                           )}
                         </div>
@@ -224,6 +215,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                         ...getEventStyle(event),
                         background: colors.bg,
                         border: `1px solid ${colors.border}`,
+                        borderLeft: `3px solid ${colors.border}`,
                         padding: '0.5rem 0.625rem',
                         display: 'flex',
                         flexDirection: 'column',
@@ -237,14 +229,12 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                           {event.title}
                         </div>
                         {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => setPendingDeleteId(event.id)}
+                          <button 
+                            onClick={() => handleDelete(event.id)}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             title="Delete event"
-                            aria-label={`Delete ${event.title}`}
                           >
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                           </button>
                         )}
                       </div>
@@ -358,18 +348,6 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
           </div>
         </form>
       </Modal>
-
-      <ConfirmModal
-        isOpen={pendingDeleteId !== null}
-        onClose={() => setPendingDeleteId(null)}
-        onConfirm={() => {
-          if (pendingDeleteId) void handleDelete(pendingDeleteId);
-        }}
-        title="Delete event?"
-        description="This scheduled session will be removed from the class timetable."
-        confirmText="Delete event"
-        destructive
-      />
     </div>
   );
 }

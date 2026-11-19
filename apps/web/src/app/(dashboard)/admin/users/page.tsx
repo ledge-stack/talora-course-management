@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
-import { ConfirmModal } from '@/components/ui/Modals';
 
 type RoleType = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 'STUDENT';
 
@@ -41,7 +40,6 @@ export default function AdminUsersPage() {
 
   // Edit Modal State
   const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [pendingAction, setPendingAction] = useState<{ kind: 'toggle' | 'delete'; user: User } | null>(null);
   // editRoles: array of { role, classId }
   const [editRoles, setEditRoles] = useState<{ role: RoleType; classId?: string }[]>([]);
   const [savingRoles, setSavingRoles] = useState(false);
@@ -146,30 +144,30 @@ export default function AdminUsersPage() {
   };
 
   const handleToggleActive = async (user: User) => {
+    if (!confirm(`Are you sure you want to ${user.isActive ? 'suspend' : 'activate'} this user?`)) return;
     try {
       const res = await fetch(`/api/v1/users/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !user.isActive })
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update status');
       setUsers(users.map(u => u.id === user.id ? { ...u, isActive: !user.isActive } : u));
-      toast.success(user.isActive ? `${user.fullName} suspended.` : `${user.fullName} activated.`);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update status');
+    } catch (err: any) {
+      toast.error(err.message);
     }
   };
 
   const handleDeleteAccount = async (user: User) => {
+    if (!confirm(`Are you absolutely sure you want to permanently DELETE ${user.fullName}'s account? This action cannot be undone.`)) return;
     try {
       const res = await fetch(`/api/v1/users/${user.id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete account');
       setUsers(users.filter(u => u.id !== user.id));
-      toast.success(`${user.fullName} deleted.`);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete account');
+    } catch (err: any) {
+      toast.error(err.message);
     }
   };
 
@@ -212,7 +210,7 @@ export default function AdminUsersPage() {
       </div>
 
       {error && (
-        <div role="alert" style={{ padding: '1rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px' }}>
+        <div style={{ padding: '1rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px' }}>
           {error}
         </div>
       )}
@@ -260,13 +258,13 @@ export default function AdminUsersPage() {
                   </td>
                   <td data-label="Actions" style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                      <button type="button" onClick={() => setPendingAction({ kind: 'toggle', user })} className="btn-secondary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
+                      <button onClick={() => handleToggleActive(user)} className="btn-secondary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
                         {user.isActive ? 'Suspend' : 'Activate'}
                       </button>
-                      <button type="button" onClick={() => openEditModal(user)} className="btn-primary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
+                      <button onClick={() => openEditModal(user)} className="btn-primary" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}>
                         Edit roles
                       </button>
-                      <button type="button" onClick={() => setPendingAction({ kind: 'delete', user })} className="btn-ghost" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}>
+                      <button onClick={() => handleDeleteAccount(user)} className="btn-ghost" style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem', color: 'var(--color-danger)' }}>
                         Delete
                       </button>
                     </div>
@@ -355,40 +353,6 @@ export default function AdminUsersPage() {
           </div>
         </div>
       </Modal>
-      <ConfirmModal
-        isOpen={pendingAction !== null}
-        onClose={() => setPendingAction(null)}
-        onConfirm={() => {
-          if (!pendingAction) return;
-          if (pendingAction.kind === 'toggle') {
-            void handleToggleActive(pendingAction.user);
-          } else {
-            void handleDeleteAccount(pendingAction.user);
-          }
-        }}
-        title={
-          pendingAction?.kind === 'delete'
-            ? `Delete ${pendingAction.user.fullName}'s account?`
-            : pendingAction?.user.isActive
-              ? `Suspend ${pendingAction.user.fullName}?`
-              : `Activate ${pendingAction?.user.fullName ?? 'user'}?`
-        }
-        description={
-          pendingAction?.kind === 'delete'
-            ? 'This permanently removes the account and associated user records. This action cannot be undone.'
-            : pendingAction?.user.isActive
-              ? 'This user will immediately lose access to Talora until reactivated.'
-              : 'This user will regain access to Talora with their assigned roles.'
-        }
-        confirmText={
-          pendingAction?.kind === 'delete'
-            ? 'Delete account'
-            : pendingAction?.user.isActive
-              ? 'Suspend'
-              : 'Activate'
-        }
-        destructive={pendingAction?.kind === 'delete' || pendingAction?.user.isActive === true}
-      />
     </div>
   );
 }
