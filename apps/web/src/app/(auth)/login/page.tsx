@@ -1,15 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function LoginPage() {
   const [email, setEmail]               = useState('');
   const [password, setPassword]         = useState('');
   const [error, setError]               = useState('');
+  const [emailChangedNotice, setEmailChangedNotice] = useState(false);
   const [loading, setLoading]           = useState(false);
   const [rememberMe, setRememberMe]     = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('emailChanged') === '1') {
+      setEmailChangedNotice(true);
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,6 +171,21 @@ export default function LoginPage() {
               Welcome back.
             </h1>
           </div>
+
+          {/* Email change notice */}
+          {emailChangedNotice && (
+            <div role="status" style={{
+              padding: '0.75rem 1rem',
+              marginBottom: '1.5rem',
+              background: 'var(--color-success-bg)',
+              color: 'var(--color-text-primary)',
+              borderRadius: '6px',
+              fontSize: '0.875rem',
+              border: '1px solid var(--color-success)',
+            }}>
+              Your email address was updated. Sign in again using your new address.
+            </div>
+          )}
 
           {/* Error */}
           {error && (

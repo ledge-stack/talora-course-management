@@ -41,8 +41,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
     if (currentUser.institutionId !== caller?.institutionId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    if (!isPlatformAdmin && typeof email === 'string' && email.trim().toLowerCase() !== currentUser.email.toLowerCase()) {
-      return NextResponse.json({ error: 'Email changes require verification; contact your institution administrator for help.' }, { status: 409 });
+    if (typeof email === 'string' && email.trim().toLowerCase() !== currentUser.email.toLowerCase()) {
+      return NextResponse.json({
+        code: 'EMAIL_CHANGE_REQUIRES_VERIFICATION',
+        error: 'Email changes must be verified from the account profile.',
+      }, { status: 409 });
     }
     const requestedStudentNumber = typeof studentNumber === 'string' ? studentNumber.trim() : studentNumber;
     const requestedRegistrationNumber = typeof registrationNumber === 'string' ? registrationNumber.trim().toUpperCase() : registrationNumber;
@@ -122,27 +125,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       finalIsActive = isActive;
     }
 
-    let emailChanged = false;
-
-    if (email && email !== currentUser.email) {
-      emailChanged = true;
-    }
-
     const updateData: any = {
-      fullName, 
-      ...(typeof email === 'string' ? { email: email.trim().toLowerCase() } : {}),
+      fullName,
       ...(requestedStudentNumber !== undefined ? { studentNumber: requestedStudentNumber } : {}),
       ...(requestedRegistrationNumber !== undefined ? { registrationNumber: requestedRegistrationNumber } : {}),
       phoneNumber,
       ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}),
-      ...(emailChanged ? { isEmailVerified: false, verificationToken: null, verificationTokenExpires: null } : {}),
       ...(finalIsActive !== undefined ? { isActive: finalIsActive } : {})
     };
 
     if (acceptedTerms !== undefined) {
       if (acceptedTerms === true) updateData.acceptedTerms = true;
     }
-    if (emailChanged || finalIsActive === false) updateData.sessionVersion = { increment: 1 };
+    if (finalIsActive === false) updateData.sessionVersion = { increment: 1 };
 
     let user;
     try {
@@ -173,13 +168,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }, { status: 202 });
     }
 
-    return NextResponse.json({ data: user, emailChanged });
+    return NextResponse.json({ data: user });
   } catch (err: any) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    if (err.code === 'P2002') {
-      return NextResponse.json({ error: 'Email, student number, or registration number already in use' }, { status: 400 });
+    if (err?.code === 'P2002') {
+      return NextResponse.json({ error: 'Student number or registration number already in use' }, { status: 400 });
     }
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('Update user failed:', err?.code ?? 'UNKNOWN_ERROR');
+    return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
   }
 }
 

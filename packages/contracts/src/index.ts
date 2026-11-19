@@ -13,6 +13,8 @@ export interface ApiErrorResponse {
 
 export const ENDPOINTS = {
   AUTH_LOGIN: '/auth/login',
+  AUTH_CHANGE_EMAIL: '/auth/change-email',
+  AUTH_VERIFY_EMAIL_CHANGE: '/auth/verify-email-change',
   ME: '/me',
   GROUPS: (offeringId: string) => `/offerings/${offeringId}/groups`,
   INVITATIONS: (groupId: string) => `/groups/${groupId}/invitations`,
