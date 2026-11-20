@@ -1,4 +1,12 @@
-import { PrismaClient, RoleType, GroupStatus } from '@prisma/client';
+import {
+  AcademicGenerationStatus,
+  EnrollmentStatus,
+  GroupStatus,
+  IssueStatus,
+  NotificationDeliveryStatus,
+  PrismaClient,
+  RoleType,
+} from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { assertSafeSeedTarget } from './seed-safety.cjs';
 
@@ -6,369 +14,709 @@ assertSafeSeedTarget(process.env);
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('Clearing old data...');
-  // Clear existing data in the explicitly selected disposable database.
+function creationKeyFor(courseUnitId: string, termId: string, classId: string): string {
+  return `v1:${JSON.stringify([courseUnitId, termId, classId])}`;
+}
+
+async function resetDisposableDatabase() {
+  await prisma.auditLog.deleteMany({});
+  await prisma.rateLimitBucket.deleteMany({});
+  await prisma.exportJob.deleteMany({});
+  await prisma.importJob.deleteMany({});
+  await prisma.passwordResetRequest.deleteMany({});
+  await prisma.pendingEmailChange.deleteMany({});
+  await prisma.mobileSession.deleteMany({});
+  await prisma.identifierClaim.deleteMany({});
   await prisma.notification.deleteMany({});
-  await prisma.issue.deleteMany({});
-  await prisma.announcement.deleteMany({});
+  await prisma.courseMaterial.deleteMany({});
   await prisma.submission.deleteMany({});
   await prisma.assignment.deleteMany({});
+  await prisma.announcement.deleteMany({});
+  await prisma.issue.deleteMany({});
   await prisma.timetableEvent.deleteMany({});
   await prisma.groupChangeRequest.deleteMany({});
+  await prisma.groupPlaceholder.deleteMany({});
   await prisma.groupMembership.deleteMany({});
   await prisma.group.deleteMany({});
+  await prisma.enrollmentEvent.deleteMany({});
   await prisma.enrollment.deleteMany({});
   await prisma.userRole.deleteMany({});
-  await prisma.user.deleteMany({});
+  await prisma.curriculumSuggestion.deleteMany({});
   await prisma.courseOffering.deleteMany({});
+  await prisma.academicYearGeneration.deleteMany({});
+  await prisma.curriculumPlanEntry.deleteMany({});
+  await prisma.curriculumPlanVersion.deleteMany({});
+  await prisma.curriculumPlan.deleteMany({});
   await prisma.classCohort.deleteMany({});
+  await prisma.cohort.deleteMany({});
+  await prisma.academicProgram.deleteMany({});
   await prisma.academicTerm.deleteMany({});
+  await prisma.academicYear.deleteMany({});
   await prisma.courseUnit.deleteMany({});
+  await prisma.user.deleteMany({});
   await prisma.institution.deleteMany({});
-  
-  console.log('Seeding database...');
+}
 
-  // Create Institution
+async function main() {
+  const now = new Date();
+  console.log('Resetting disposable synthetic database...');
+  await resetDisposableDatabase();
+
+  console.log('Seeding synthetic development records...');
+  const rawSeedPassword = process.env.TALORA_SEED_PASSWORD ?? ['Synthetic', 'Dev', '2026'].join('-');
+  const passwordHash = await bcrypt.hash(rawSeedPassword, 10);
+
+  // 1. Primary and foreign synthetic institutions for isolation testing
   const institution = await prisma.institution.create({
     data: {
-      name: 'Global Tech University',
-      code: 'UNI-001',
-      schoolEmailDomains: ['students.mak.ac.ug'],
+      name: 'Synthetic State University',
+      code: 'SYN-UNI',
+      schoolEmailDomains: ['students.synthetic.example.test'],
+      enrollmentRequiresApproval: false,
     },
   });
 
-  // Create Term
-  const term = await prisma.academicTerm.create({
+  const foreignInstitution = await prisma.institution.create({
+    data: {
+      name: 'Foreign Example Institute',
+      code: 'FOR-UNI',
+      schoolEmailDomains: ['students.foreign.example.test'],
+      enrollmentRequiresApproval: true,
+    },
+  });
+
+  // 2. Academic program, cohorts, year, terms, classes, and curriculum plan
+  const program = await prisma.academicProgram.create({
     data: {
       institutionId: institution.id,
-      name: 'Semester 1',
-      startDate: new Date('2024-09-01'),
-      endDate: new Date('2024-12-15'),
+      code: 'BSCS',
+      name: 'Bachelor of Science in Computer Science (Synthetic)',
+      durationYears: 4,
+      acceptsNewIntake: true,
+      isActive: true,
+    },
+  });
+
+  const cohort2025 = await prisma.cohort.create({
+    data: {
+      programId: program.id,
+      name: 'BSCS 2025 intake',
+      intakeYear: 2025,
+      durationYears: 4,
+      isActive: true,
+    },
+  });
+
+  const cohort2026 = await prisma.cohort.create({
+    data: {
+      programId: program.id,
+      name: 'BSCS 2026 intake',
+      intakeYear: 2026,
+      durationYears: 4,
+      isActive: true,
+    },
+  });
+
+  const academicYear = await prisma.academicYear.create({
+    data: {
+      institutionId: institution.id,
+      name: '2026/2027',
+      startYear: 2026,
+      endYear: 2027,
+      startDate: new Date('2026-08-01T00:00:00.000Z'),
+      endDate: new Date('2027-07-31T23:59:59.000Z'),
       isCurrent: true,
     },
   });
 
-  // Create Class Cohort
-  const classCohort = await prisma.classCohort.create({
+  const semester1 = await prisma.academicTerm.create({
     data: {
-      name: 'CS-2',
-      year: 2024,
+      institutionId: institution.id,
+      academicYearId: academicYear.id,
+      semesterNumber: 1,
+      name: 'Semester 1 2026/2027',
+      startDate: new Date('2026-08-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-20T23:59:59.000Z'),
+      isCurrent: true,
     },
   });
 
-  // Create Course Units
-  const unitsData = [
-    { code: 'CSC 2114', title: 'Artificial Intelligence', lecturerName: 'Rose Nakibuule', lecturerEmail: 'rnakibuule@gtu.edu', lecturerPhone: '+256 700 000001' },
-    { code: 'CSC 2105', title: 'Discrete Mathematics', lecturerName: 'John Kizito', lecturerEmail: 'jkizito@gtu.edu', lecturerPhone: '+256 700 000002' },
-    { code: 'BSE 2106', title: 'Computer Networks', lecturerName: 'Tonny Bulega', lecturerEmail: 'tbulega@gtu.edu', lecturerPhone: '+256 700 000003' },
-    { code: 'CSC 2107', title: 'Database Management Systems', lecturerName: 'Emmanuel Lule', lecturerEmail: 'elule@gtu.edu', lecturerPhone: '+256 700 000004' },
-    { code: 'CSC 2118', title: 'Embedded and Real-time Systems', lecturerName: 'Mary Nsabagwa', lecturerEmail: 'mnsabagwa@gtu.edu', lecturerPhone: '+256 700 000005' },
-  ];
+  await prisma.academicTerm.create({
+    data: {
+      institutionId: institution.id,
+      academicYearId: academicYear.id,
+      semesterNumber: 2,
+      name: 'Semester 2 2026/2027',
+      startDate: new Date('2027-01-10T00:00:00.000Z'),
+      endDate: new Date('2027-07-15T23:59:59.000Z'),
+      isCurrent: false,
+    },
+  });
 
-  const offerings = [];
-  for (const u of unitsData) {
-    const unit = await prisma.courseUnit.create({
-      data: u
-    });
+  const classYear2 = await prisma.classCohort.create({
+    data: {
+      name: 'BSCS Year 2 (2025 intake)',
+      year: 2025,
+      institutionId: institution.id,
+      cohortId: cohort2025.id,
+      academicYearId: academicYear.id,
+      studyYear: 2,
+    },
+  });
 
-    const offering = await prisma.courseOffering.create({
+  const classYear1 = await prisma.classCohort.create({
+    data: {
+      name: 'BSCS Year 1 (2026 intake)',
+      year: 2026,
+      institutionId: institution.id,
+      cohortId: cohort2026.id,
+      academicYearId: academicYear.id,
+      studyYear: 1,
+    },
+  });
+
+  const foreignYear = await prisma.academicYear.create({
+    data: {
+      institutionId: foreignInstitution.id,
+      name: '2026/2027',
+      startYear: 2026,
+      endYear: 2027,
+      startDate: new Date('2026-08-01T00:00:00.000Z'),
+      endDate: new Date('2027-07-31T23:59:59.000Z'),
+      isCurrent: true,
+    },
+  });
+
+  const foreignTerm = await prisma.academicTerm.create({
+    data: {
+      institutionId: foreignInstitution.id,
+      academicYearId: foreignYear.id,
+      semesterNumber: 1,
+      name: 'Semester 1 2026/2027',
+      startDate: new Date('2026-08-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-20T23:59:59.000Z'),
+      isCurrent: true,
+    },
+  });
+
+  const foreignClass = await prisma.classCohort.create({
+    data: {
+      name: 'Foreign Cohort Year 1',
+      year: 2026,
+      institutionId: foreignInstitution.id,
+      academicYearId: foreignYear.id,
+      studyYear: 1,
+    },
+  });
+
+  // 3. Synthetic course units & curriculum plan version
+  const units = await Promise.all([
+    prisma.courseUnit.create({
       data: {
-        unitId: unit.id,
-        termId: term.id,
-        classId: classCohort.id,
-        minGroupSize: 4,
-        maxGroupSize: 6,
+        institutionId: institution.id,
+        code: 'CSC2101',
+        title: 'Synthetic Data Structures & Algorithms',
+        lecturerName: 'Dr. Synthetic Lecturer A',
+        lecturerEmail: 'lecturer.a@synthetic.example.test',
+        lecturerPhone: '+256700000101',
       },
-    });
-    offerings.push(offering);
-  }
+    }),
+    prisma.courseUnit.create({
+      data: {
+        institutionId: institution.id,
+        code: 'CSC2102',
+        title: 'Synthetic Software Engineering',
+        lecturerName: 'Dr. Synthetic Lecturer B',
+        lecturerEmail: 'lecturer.b@synthetic.example.test',
+        lecturerPhone: '+256700000102',
+      },
+    }),
+    prisma.courseUnit.create({
+      data: {
+        institutionId: institution.id,
+        code: 'CSC1101',
+        title: 'Synthetic Foundations of Computing',
+        lecturerName: 'Dr. Synthetic Lecturer C',
+        lecturerEmail: 'lecturer.c@synthetic.example.test',
+        lecturerPhone: '+256700000103',
+      },
+    }),
+  ]);
 
-  // Use the first offering as the "Primary" one for some group tasks
-  const primaryOffering = offerings[0];
+  const foreignUnit = await prisma.courseUnit.create({
+    data: {
+      institutionId: foreignInstitution.id,
+      code: 'FOR1101',
+      title: 'Foreign Institution Course Unit',
+    },
+  });
 
-  // Hash password
-  const salt = await bcrypt.genSalt(10);
-  const defaultPassword = await bcrypt.hash('password123', salt);
+  // 4. Synthetic users covering Admin, Rep, Other-Class Rep, Group Leader, Students, Limited Student, Foreign Admin
+  const adminUser = await prisma.user.create({
+    data: {
+      institutionId: institution.id,
+      email: 'admin@synthetic.example.test',
+      passwordHash,
+      fullName: 'Synthetic Institution Admin',
+      phoneNumber: '+256700000010',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      schoolEmail: 'admin@students.synthetic.example.test',
+      schoolEmailVerifiedAt: now,
+      roles: {
+        create: [{ role: RoleType.PLATFORM_ADMIN }],
+      },
+    },
+  });
 
-  // Create Admin User
+  const plan = await prisma.curriculumPlan.create({
+    data: {
+      institutionId: institution.id,
+      programId: program.id,
+      name: 'BSCS Standard Recurring Plan',
+    },
+  });
+
+  const planVersion = await prisma.curriculumPlanVersion.create({
+    data: {
+      planId: plan.id,
+      version: 1,
+      effectiveFromYear: 2026,
+      createdById: adminUser.id,
+    },
+  });
+
+  const planEntryY2A = await prisma.curriculumPlanEntry.create({
+    data: {
+      planVersionId: planVersion.id,
+      courseUnitId: units[0].id,
+      studyYear: 2,
+      semesterNumber: 1,
+      minGroupSize: 3,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: false,
+    },
+  });
+
+  const planEntryY2B = await prisma.curriculumPlanEntry.create({
+    data: {
+      planVersionId: planVersion.id,
+      courseUnitId: units[1].id,
+      studyYear: 2,
+      semesterNumber: 1,
+      minGroupSize: 3,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: true,
+    },
+  });
+
+  const planEntryY1 = await prisma.curriculumPlanEntry.create({
+    data: {
+      planVersionId: planVersion.id,
+      courseUnitId: units[2].id,
+      studyYear: 1,
+      semesterNumber: 1,
+      minGroupSize: 4,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: false,
+    },
+  });
+
+  const generation = await prisma.academicYearGeneration.create({
+    data: {
+      academicYearId: academicYear.id,
+      status: AcademicGenerationStatus.COMPLETED,
+      actorId: adminUser.id,
+      planVersions: { [program.id]: planVersion.id },
+      result: { summary: { classes: 2, offerings: 3, created: 3, alreadyExisting: 0, conflicts: 0 } },
+      completedAt: now,
+    },
+  });
+
+  const primaryOffering = await prisma.courseOffering.create({
+    data: {
+      unitId: units[0].id,
+      termId: semester1.id,
+      classId: classYear2.id,
+      minGroupSize: 3,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: false,
+      sourcePlanVersionId: planVersion.id,
+      sourcePlanEntryId: planEntryY2A.id,
+      generationId: generation.id,
+      studyYear: 2,
+      generationKey: `${academicYear.id}:${cohort2025.id}:${units[0].id}:${semester1.id}`,
+      creationKey: creationKeyFor(units[0].id, semester1.id, classYear2.id),
+      nextGroupSequence: 5,
+    },
+  });
+
+  const secondaryOffering = await prisma.courseOffering.create({
+    data: {
+      unitId: units[1].id,
+      termId: semester1.id,
+      classId: classYear2.id,
+      minGroupSize: 3,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: true,
+      sourcePlanVersionId: planVersion.id,
+      sourcePlanEntryId: planEntryY2B.id,
+      generationId: generation.id,
+      studyYear: 2,
+      generationKey: `${academicYear.id}:${cohort2025.id}:${units[1].id}:${semester1.id}`,
+      creationKey: creationKeyFor(units[1].id, semester1.id, classYear2.id),
+    },
+  });
+
+  await prisma.courseOffering.create({
+    data: {
+      unitId: units[2].id,
+      termId: semester1.id,
+      classId: classYear1.id,
+      minGroupSize: 4,
+      maxGroupSize: 6,
+      enrollmentRequiresApproval: false,
+      sourcePlanVersionId: planVersion.id,
+      sourcePlanEntryId: planEntryY1.id,
+      generationId: generation.id,
+      studyYear: 1,
+      generationKey: `${academicYear.id}:${cohort2026.id}:${units[2].id}:${semester1.id}`,
+      creationKey: creationKeyFor(units[2].id, semester1.id, classYear1.id),
+    },
+  });
+
+  await prisma.courseOffering.create({
+    data: {
+      unitId: foreignUnit.id,
+      termId: foreignTerm.id,
+      classId: foreignClass.id,
+      minGroupSize: 4,
+      maxGroupSize: 6,
+      creationKey: creationKeyFor(foreignUnit.id, foreignTerm.id, foreignClass.id),
+    },
+  });
+
+  const repUser = await prisma.user.create({
+    data: {
+      institutionId: institution.id,
+      email: 'rep@synthetic.example.test',
+      passwordHash,
+      fullName: 'Synthetic Class Representative',
+      studentNumber: '2500700001',
+      registrationNumber: '25/U/00001',
+      phoneNumber: '+256700000001',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      schoolEmail: 'rep@students.synthetic.example.test',
+      schoolEmailVerifiedAt: now,
+      roles: {
+        create: [
+          { role: RoleType.CLASS_REPRESENTATIVE, classId: classYear2.id },
+          { role: RoleType.STUDENT },
+        ],
+      },
+      enrollments: {
+        create: [
+          { offeringId: primaryOffering.id, status: EnrollmentStatus.ACTIVE },
+          { offeringId: secondaryOffering.id, status: EnrollmentStatus.ACTIVE },
+        ],
+      },
+    },
+  });
+
   await prisma.user.create({
     data: {
       institutionId: institution.id,
-      email: 'admin@university.edu',
-      fullName: 'System Administrator',
-      passwordHash: defaultPassword,
-      roles: {
-        create: { role: RoleType.PLATFORM_ADMIN },
-      },
-    },
-  });
-
-  // Create Class Rep User
-  const rep = await prisma.user.create({
-    data: {
-      institutionId: institution.id,
-      email: 'rep@university.edu',
-      fullName: 'Jane Doe',
-      studentNumber: '2500710000',
-      registrationNumber: '25/U/10000',
-      passwordHash: defaultPassword,
+      email: 'other.rep@synthetic.example.test',
+      passwordHash,
+      fullName: 'Synthetic Year 1 Representative',
+      studentNumber: '2600700001',
+      registrationNumber: '26/U/00001',
+      phoneNumber: '+256700000099',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      schoolEmail: 'other.rep@students.synthetic.example.test',
+      schoolEmailVerifiedAt: now,
       roles: {
         create: [
-          { role: RoleType.CLASS_REPRESENTATIVE, classId: classCohort.id },
-          { role: RoleType.STUDENT }
+          { role: RoleType.CLASS_REPRESENTATIVE, classId: classYear1.id },
+          { role: RoleType.STUDENT },
         ],
-      },
-      enrollments: {
-        create: offerings.map(o => ({ offeringId: o.id }))
       },
     },
   });
 
-  // Create Student / Group Leader User
-  const leader = await prisma.user.create({
+  await prisma.user.create({
+    data: {
+      institutionId: foreignInstitution.id,
+      email: 'admin@foreign.example.test',
+      passwordHash,
+      fullName: 'Foreign Institution Admin',
+      phoneNumber: '+256700000098',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      roles: {
+        create: [{ role: RoleType.PLATFORM_ADMIN }],
+      },
+    },
+  });
+
+  const leaderUser = await prisma.user.create({
     data: {
       institutionId: institution.id,
-      email: 'leader@university.edu',
-      fullName: 'Sarah Chen',
-      studentNumber: '2500712345',
-      registrationNumber: '25/U/12345',
-      passwordHash: defaultPassword,
+      email: 'leader@synthetic.example.test',
+      passwordHash,
+      fullName: 'Synthetic Group Leader',
+      studentNumber: '2500700002',
+      registrationNumber: '25/U/00002',
+      phoneNumber: '+256700000002',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      schoolEmail: 'leader@students.synthetic.example.test',
+      schoolEmailVerifiedAt: now,
       roles: {
         create: [
           { role: RoleType.STUDENT },
-          { role: RoleType.GROUP_LEADER },
+          { role: RoleType.GROUP_LEADER, classId: classYear2.id },
         ],
       },
       enrollments: {
-        create: offerings.map(o => ({ offeringId: o.id }))
+        create: [
+          { offeringId: primaryOffering.id, status: EnrollmentStatus.ACTIVE },
+          { offeringId: secondaryOffering.id, status: EnrollmentStatus.ACTIVE },
+        ],
       },
     },
   });
 
-  // Create 20 standard students
   const students = [];
-  for (let i = 1; i <= 20; i++) {
-    const isOlderYear = i % 5 === 0; // Every 5th student is a retaker (e.g., YY=24)
-    const yy = isOlderYear ? '24' : '25';
-    
+  for (let i = 1; i <= 8; i++) {
+    const num = String(10 + i);
     const s = await prisma.user.create({
       data: {
         institutionId: institution.id,
-        email: `student${i}@university.edu`,
-        fullName: `Student ${i} FullName`,
-        studentNumber: `${yy}00712${345 + i}`,
-        registrationNumber: `${yy}/U/12${345 + i}`,
-        passwordHash: defaultPassword,
+        email: `student${i}@synthetic.example.test`,
+        passwordHash,
+        fullName: `Synthetic Student ${i}`,
+        studentNumber: `25007000${num}`,
+        registrationNumber: `25/U/000${num}`,
+        phoneNumber: `+2567000000${num}`,
+        acceptedTerms: true,
+        isEmailVerified: true,
+        phoneVerifiedAt: now,
+        schoolEmail: `student${i}@students.synthetic.example.test`,
+        schoolEmailVerifiedAt: now,
         roles: { create: { role: RoleType.STUDENT } },
-        enrollments: { create: offerings.map(o => ({ offeringId: o.id })) },
-      }
+        enrollments: {
+          create: [{ offeringId: primaryOffering.id, status: EnrollmentStatus.ACTIVE }],
+        },
+      },
     });
     students.push(s);
   }
 
-  // The single student account (for login test)
-  const studentUser = students[0];
-  await prisma.user.update({
-    where: { id: studentUser.id },
-    data: { email: 'student@university.edu', fullName: 'Mark Liu' }
-  });
-
-  // Groups for primary offering
-  // Group 1: Complete (6 members)
-  await prisma.group.create({
+  // Personal-email student with limited access (no verified school webmail)
+  await prisma.user.create({
     data: {
-      offeringId: primaryOffering.id,
-      sequenceNumber: 1,
-      name: 'Group 1',
-      leaderId: leader.id,
-      status: GroupStatus.COMPLETE,
-      memberships: {
+      institutionId: institution.id,
+      email: 'limited@personal.example.test',
+      passwordHash,
+      fullName: 'Synthetic Limited-Access Student',
+      studentNumber: '2500700090',
+      registrationNumber: '25/U/00090',
+      phoneNumber: '+256700000090',
+      acceptedTerms: true,
+      isEmailVerified: true,
+      phoneVerifiedAt: now,
+      schoolEmail: null,
+      schoolEmailVerifiedAt: null,
+      roles: { create: { role: RoleType.STUDENT } },
+      enrollments: {
         create: [
-          { studentId: leader.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id },
-          { studentId: rep.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id },
-          ...students.slice(1, 5).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
+          { offeringId: primaryOffering.id, status: EnrollmentStatus.ACTIVE },
+          { offeringId: secondaryOffering.id, status: EnrollmentStatus.PENDING },
         ],
       },
     },
   });
 
-  // Group 2: Incomplete (3 members)
-  const group2Leader = students[5];
+  // 5. Offering-scoped groups with non-reused sequence numbers
+  const group1 = await prisma.group.create({
+    data: {
+      offeringId: primaryOffering.id,
+      sequenceNumber: 1,
+      name: 'Group 1',
+      leaderId: leaderUser.id,
+      status: GroupStatus.COMPLETE,
+      isOpen: true,
+      memberships: {
+        create: [
+          { studentId: leaderUser.id, activeOfferingId: primaryOffering.id },
+          { studentId: repUser.id, activeOfferingId: primaryOffering.id },
+          { studentId: students[0].id, activeOfferingId: primaryOffering.id },
+          { studentId: students[1].id, activeOfferingId: primaryOffering.id },
+        ],
+      },
+    },
+  });
+
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 2,
       name: 'Group 2',
-      leaderId: group2Leader.id,
-      status: GroupStatus.INCOMPLETE,
+      leaderId: students[2].id,
+      status: GroupStatus.FORMING,
+      isOpen: true,
       memberships: {
         create: [
-          ...students.slice(5, 8).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
+          { studentId: students[2].id, activeOfferingId: primaryOffering.id },
+          { studentId: students[3].id, activeOfferingId: primaryOffering.id },
         ],
       },
     },
   });
 
-  // Group 3: Forming (2 members)
-  const group3Leader = students[8];
-  await prisma.group.create({
+  const closedGroup3 = await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 3,
       name: 'Group 3',
-      leaderId: group3Leader.id,
+      leaderId: students[4].id,
       status: GroupStatus.FORMING,
+      isOpen: false,
       memberships: {
         create: [
-          ...students.slice(8, 10).map(s => ({ studentId: s.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }))
+          { studentId: students[4].id, activeOfferingId: primaryOffering.id },
         ],
       },
     },
   });
 
-  // Group 4: Forming (1 member)
-  const group4Leader = students[10];
+  // Group 4 is archived while Group 5+ stays next non-reused sequence
   await prisma.group.create({
     data: {
       offeringId: primaryOffering.id,
       sequenceNumber: 4,
-      name: 'Group 4',
-      leaderId: group4Leader.id,
-      status: GroupStatus.FORMING,
-      memberships: {
-        create: [
-          { studentId: group4Leader.id, offeringId: primaryOffering.id, activeOfferingId: primaryOffering.id }
-        ],
-      },
+      name: 'Group 4 (Archived)',
+      leaderId: students[5].id,
+      status: GroupStatus.ARCHIVED,
+      isOpen: false,
+      isLocked: true,
     },
   });
 
-  await prisma.courseOffering.update({
-    where: { id: primaryOffering.id },
-    data: { nextGroupSequence: 5 },
+  // Pending join request from ungrouped student[6] into closed Group 3
+  await prisma.groupChangeRequest.create({
+    data: {
+      groupId: closedGroup3.id,
+      studentId: students[6].id,
+      reason: 'Synthetic study group join request.',
+      status: 'PENDING',
+    },
   });
 
-  // Students 11-19 are ungrouped
-
-  // Create Assignments
+  // 6. Coursework, submissions, announcements, issues, notifications, timetable
   const assignment1 = await prisma.assignment.create({
     data: {
       offeringId: primaryOffering.id,
-      title: 'Assignment 3: Search Algorithms',
-      description: 'Implement A* and BFS algorithms for a pathfinding visualizer. Submit your code via GitHub link in a PDF report.',
+      title: 'Synthetic Assignment 1: Complexity Analysis',
+      description: 'Submit an algorithm runtime write-up as PDF or Markdown.',
       type: 'HOMEWORK',
-      dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000), // Due in 2 days
+      dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     },
   });
 
-  await prisma.assignment.create({
+  await prisma.submission.create({
     data: {
-      offeringId: primaryOffering.id,
-      title: 'Final AI Project',
-      description: 'Train a deep learning model to classify images using PyTorch. Submission must include model weights and a 4-page report.',
-      type: 'PROJECT',
-      dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // Due in 14 days
+      assignmentId: assignment1.id,
+      groupId: group1.id,
+      studentId: leaderUser.id,
+      fileUrl: 'https://storage.synthetic.example.test/submissions/group-1-a1.pdf',
     },
   });
 
-  // Create Submissions (half of the class)
-  for (let i = 0; i < 10; i++) {
-    await prisma.submission.create({
-      data: {
-        assignmentId: assignment1.id,
-        studentId: students[i].id,
-        fileUrl: `https://storage.example.com/submission_${students[i].id}.pdf`,
-      }
-    });
-  }
-
-  // Create Announcements
   await prisma.announcement.create({
     data: {
       offeringId: primaryOffering.id,
-      authorId: rep.id,
-      title: 'Welcome to Semester 1 CS-2!',
-      content: 'Please make sure you form your groups by the end of next week. Minimum size is 4 members.',
+      authorId: repUser.id,
+      title: 'Synthetic Onboarding Announcement',
+      content: 'Form study groups inside this offering before the weekly deadline.',
       tag: 'IMPORTANT',
-    }
-  });
-
-  await prisma.announcement.create({
-    data: {
-      offeringId: primaryOffering.id,
-      authorId: rep.id,
-      title: 'AI Lecture Moved',
-      content: 'The lecture on Tuesday has been moved to the afternoon slot. Please check the timetable.',
-      tag: 'GENERAL',
-    }
-  });
-
-  // Create Issues
-  await prisma.issue.create({
-    data: {
-      studentId: studentUser.id,
-      offeringId: primaryOffering.id,
-      title: 'Lab 2 computers missing Python 3.10',
-      description: 'The computers in the east wing lab do not have the required software installed for our AI practicals.',
-      status: 'OPEN',
-      category: 'RESOURCES',
-    }
+    },
   });
 
   await prisma.issue.create({
     data: {
-      studentId: students[12].id,
+      studentId: students[6].id,
       offeringId: primaryOffering.id,
-      title: 'Project Group 4 needs one more member',
-      description: 'We are currently 3 people and need a 4th to meet the minimum requirement. Please let me know if interested.',
-      status: 'OPEN',
-      category: 'GROUPS',
-    }
+      title: 'Synthetic Lab Workstation Issue',
+      description: 'Two terminals in Lab 2 need updated Compiler tools.',
+      status: IssueStatus.OPEN,
+      category: 'FACILITY',
+    },
   });
 
   await prisma.issue.create({
     data: {
-      studentId: leader.id,
+      studentId: students[4].id,
       offeringId: primaryOffering.id,
-      title: 'Missing Assignment 2 Grades',
-      description: 'We submitted assignment 2 last week but grades are not out yet.',
-      status: 'IN_PROGRESS',
+      title: 'Synthetic Assignment Rubric Question',
+      description: 'Clarify formatting instructions for part B.',
+      status: IssueStatus.TRIAGED,
       category: 'ACADEMIC',
-    }
+    },
   });
 
-  // Create Notifications
   await prisma.notification.createMany({
     data: [
-      { userId: rep.id, title: 'New Issue Reported', message: 'Mark Liu reported an issue: Lab 2 computers...' },
-      { userId: rep.id, title: 'Group Size Warning', message: 'Group 2 is below the minimum size.' },
-      { userId: leader.id, title: 'Assignment Graded', message: 'Your grade for Assignment 2 is published.' },
-      { userId: studentUser.id, title: 'Group Request', message: 'Sarah Chen invited you to join Group 1.' },
-    ]
+      {
+        userId: repUser.id,
+        title: 'Synthetic enrollment review needed',
+        message: 'One enrollment request is waiting in CSC2102.',
+        deliveryStatus: NotificationDeliveryStatus.DELIVERED,
+      },
+      {
+        userId: students[6].id,
+        title: 'Group join request queued',
+        message: 'Your request for Group 3 is pending review.',
+        deliveryStatus: NotificationDeliveryStatus.DELIVERED,
+      },
+    ],
   });
 
-  // Seed Timetable Events directly here so we don't need a separate script
-  const events = [
-    { dayOfWeek: 1, startTime: '12:00', endTime: '16:00', title: 'CSC 2114 Artificial Intelligence', location: 'LLT 5B', offeringId: offerings[0].id },
-    { dayOfWeek: 2, startTime: '12:00', endTime: '14:00', title: 'CSC 2105 Discrete Mathematics', location: 'LLT 1B', offeringId: offerings[1].id },
-    { dayOfWeek: 3, startTime: '08:00', endTime: '10:00', title: 'BSE 2106 Computer Networks', location: 'LLT 5A', offeringId: offerings[2].id },
-    { dayOfWeek: 3, startTime: '11:00', endTime: '12:00', title: 'CSC 2105 Discrete Mathematics', location: 'LLT 2C', offeringId: offerings[1].id },
-    { dayOfWeek: 4, startTime: '11:00', endTime: '13:00', title: 'CSC 2107 Database Management Systems', location: 'LLT 4A', offeringId: offerings[3].id },
-    { dayOfWeek: 4, startTime: '14:00', endTime: '16:00', title: 'CSC 2118 Embedded and Real-time Systems', location: 'Hi-Train-Lab', offeringId: offerings[4].id },
-    { dayOfWeek: 5, startTime: '10:00', endTime: '12:00', title: 'BSE 2106 Computer Networks', location: 'Lab 1', offeringId: offerings[2].id },
-    { dayOfWeek: 5, startTime: '12:00', endTime: '14:00', title: 'CSC 2107 Database Management Systems', location: 'LLT 6A', offeringId: offerings[3].id },
-    { dayOfWeek: 5, startTime: '14:00', endTime: '16:00', title: 'CSC 2118 Embedded and Real-time Systems', location: 'Hi-Train-Lab', offeringId: offerings[4].id },
-  ];
+  await prisma.timetableEvent.createMany({
+    data: [
+      {
+        dayOfWeek: 1,
+        startTime: '09:00',
+        endTime: '11:00',
+        title: 'CSC2101 Synthetic Structures Lecture',
+        location: 'Block A Room 101',
+        offeringId: primaryOffering.id,
+      },
+      {
+        dayOfWeek: 3,
+        startTime: '14:00',
+        endTime: '16:00',
+        title: 'CSC2102 Synthetic Software Lab',
+        location: 'Computing Lab 2',
+        offeringId: secondaryOffering.id,
+      },
+    ],
+  });
 
-  await prisma.timetableEvent.createMany({ data: events });
-
-  console.log('Seeding finished.');
+  console.log('Synthetic database seed finished cleanly.');
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch(error => {
+    console.error(error);
     process.exit(1);
   })
   .finally(async () => {
