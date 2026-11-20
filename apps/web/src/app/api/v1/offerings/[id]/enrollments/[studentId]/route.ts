@@ -1,5 +1,5 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { removeGroupMember } from '@/lib/group-membership';
@@ -27,9 +27,10 @@ export async function PATCH(
 
     const nextStatus = action === 'APPROVE' ? 'ACTIVE' : 'DENIED';
     const updated = await db.$transaction(async tx => {
+      const decidedAt = new Date();
       const result = await tx.enrollment.updateMany({
         where: { studentId, offeringId, status: 'PENDING' },
-        data: { status: nextStatus, requiresReapplicationApproval: action === 'DENY', decidedAt: new Date(), decidedById: scope.userId, decisionReason: reason },
+        data: { status: nextStatus, requiresReapplicationApproval: action === 'DENY', decidedAt, decidedById: scope.userId, decisionReason: reason },
       });
       if (result.count !== 1) return false;
       const enrollment = await tx.enrollment.findUnique({
@@ -37,21 +38,24 @@ export async function PATCH(
         select: { id: true },
       });
       if (!enrollment) throw new Error('Enrollment disappeared during decision.');
-      await tx.enrollmentEvent.create({
+      const event = await tx.enrollmentEvent.create({
         data: { enrollmentId: enrollment.id, actorId: scope.userId, status: nextStatus, action: `ENROLLMENT_${action}`, reason },
       });
       await tx.auditLog.create({
         data: { userId: scope.userId, action: `ENROLLMENT_${action}`, details: JSON.stringify({ offeringId, studentId }) },
       });
-      await tx.notification.create({
-        data: {
-          userId: studentId,
-          title: action === 'APPROVE' ? 'Enrollment approved' : 'Enrollment request denied',
-          message: action === 'APPROVE' ? 'Your request to join this course was approved.' : `Your request was denied. ${reason}`,
-          referenceId: offeringId,
-          referenceType: 'ENROLLMENT',
-        },
-      });
+      await recordInAppNotification(tx, {
+        userId: studentId,
+        title: action === 'APPROVE' ? 'Enrollment approved' : 'Enrollment request denied',
+        message: action === 'APPROVE' ? 'Your request to join this course was approved.' : `Your request was denied. ${reason}`,
+        referenceId: offeringId,
+        referenceType: 'ENROLLMENT',
+        dedupeKey: buildNotificationDedupeKey([
+          'enrollment-decision',
+          event?.id ?? decidedAt.toISOString(),
+          studentId,
+        ]),
+      }, decidedAt);
       return true;
     }, { isolationLevel: 'Serializable' });
 
@@ -91,41 +95,47 @@ export async function DELETE(
         allowLocked: true,
         allowArchived: true,
         onRemoved: async tx => {
+          const removedAt = new Date();
           await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-          const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
+          const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt, decidedById: scope.userId, decidedAt: removedAt, decisionReason: reason } });
           if (changed.count !== 1) throw new EnrollmentStateConflictError();
-          await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
+          const event = await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
           await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
-          await tx.notification.create({
-            data: {
-              userId: studentId,
-              title: 'Removed from course roster',
-              message: 'You were removed from this course offering. Reapplication requires approval.',
-              referenceId: offeringId,
-              referenceType: 'ENROLLMENT',
-              isRead: false,
-            },
-          });
-        },
-      });
-      if (result.kind !== 'removed') return NextResponse.json({ error: 'Enrollment changed; reload and retry' }, { status: 409 });
-    } else {
-      await db.$transaction(async tx => {
-        await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
-        const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt: new Date(), decidedById: scope.userId, decidedAt: new Date(), decisionReason: reason } });
-        if (changed.count !== 1) throw new EnrollmentStateConflictError();
-        await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
-        await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
-        await tx.notification.create({
-          data: {
+          await recordInAppNotification(tx, {
             userId: studentId,
             title: 'Removed from course roster',
             message: 'You were removed from this course offering. Reapplication requires approval.',
             referenceId: offeringId,
             referenceType: 'ENROLLMENT',
-            isRead: false,
-          },
-        });
+            dedupeKey: buildNotificationDedupeKey([
+              'enrollment-removed',
+              event?.id ?? removedAt.toISOString(),
+              studentId,
+            ]),
+          }, removedAt);
+        },
+      });
+      if (result.kind !== 'removed') return NextResponse.json({ error: 'Enrollment changed; reload and retry' }, { status: 409 });
+    } else {
+      await db.$transaction(async tx => {
+        const removedAt = new Date();
+        await tx.groupChangeRequest.updateMany({ where: { studentId, group: { offeringId }, status: 'PENDING' }, data: { status: 'REJECTED' } });
+        const changed = await tx.enrollment.updateMany({ where: { id: enrollment.id, status: 'ACTIVE' }, data: { status: 'REMOVED', requiresReapplicationApproval: true, removedAt, decidedById: scope.userId, decidedAt: removedAt, decisionReason: reason } });
+        if (changed.count !== 1) throw new EnrollmentStateConflictError();
+        const event = await tx.enrollmentEvent.create({ data: { enrollmentId: enrollment.id, actorId: scope.userId, status: 'REMOVED', action: 'ENROLLMENT_REMOVED', reason } });
+        await tx.auditLog.create({ data: { userId: scope.userId, action: 'ENROLLMENT_REMOVED', details: JSON.stringify({ offeringId, studentId }) } });
+        await recordInAppNotification(tx, {
+          userId: studentId,
+          title: 'Removed from course roster',
+          message: 'You were removed from this course offering. Reapplication requires approval.',
+          referenceId: offeringId,
+          referenceType: 'ENROLLMENT',
+          dedupeKey: buildNotificationDedupeKey([
+            'enrollment-removed',
+            event?.id ?? removedAt.toISOString(),
+            studentId,
+          ]),
+        }, removedAt);
       }, { isolationLevel: 'Serializable' });
     }
 

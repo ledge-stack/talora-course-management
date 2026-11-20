@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { validateCreateAnnouncement } from '@/lib/communication-validation';
+import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
 import { db } from '@talora/database';
 import { NextResponse } from 'next/server';
 
@@ -102,15 +103,17 @@ export async function POST(request: Request) {
       });
 
       if (enrollments.length > 0) {
-        await tx.notification.createMany({
-          data: enrollments.map(e => ({
+        await recordInAppNotifications(
+          tx,
+          enrollments.map(e => ({
             userId: e.studentId,
             title: 'New Announcement',
             message: title,
             referenceId: created.id,
             referenceType: 'ANNOUNCEMENT',
+            dedupeKey: buildNotificationDedupeKey(['announcement', created.id, e.studentId]),
           })),
-        });
+        );
       }
 
       return created;

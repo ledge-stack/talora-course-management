@@ -74,6 +74,16 @@ enum CurriculumSuggestionStatus {
   REJECTED
 }
 
+enum NotificationChannel {
+  IN_APP
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
 model Institution {
   id        String   @id @default(uuid())
   name      String
@@ -699,20 +709,29 @@ model RateLimitBucket {
 }
 
 model Notification {
-  id            String   @id @default(uuid())
-  userId        String
-  title         String
-  message       String
-  referenceId   String?
-  referenceType String?
-  isRead        Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  id               String                     @id @default(uuid())
+  userId           String
+  title            String
+  message          String
+  referenceId      String?
+  referenceType    String?
+  isRead           Boolean                    @default(false)
+  readAt           DateTime?
+  deliveryChannel  NotificationChannel        @default(IN_APP)
+  deliveryStatus   NotificationDeliveryStatus @default(DELIVERED)
+  deliveryAttempts Int                        @default(1)
+  deliveredAt      DateTime?                  @default(now())
+  lastAttemptAt    DateTime?
+  lastErrorCode    String?
+  dedupeKey        String?                    @unique
+  createdAt        DateTime                   @default(now())
 
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([isRead])
   @@index([referenceId, referenceType])
+  @@index([deliveryStatus, createdAt])
 }
 
 model AuditLog {

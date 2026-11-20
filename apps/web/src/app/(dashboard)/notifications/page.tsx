@@ -9,7 +9,7 @@ import Link from 'next/link';
 
 const destination: Record<string, string> = {
   MATERIAL: '/materials', ANNOUNCEMENT: '/announcements', ASSIGNMENT: '/assignments',
-  ISSUE: '/issues', GROUP_CHANGE_REQUEST: '/groups/requests',
+  ISSUE: '/issues', GROUP_CHANGE_REQUEST: '/groups/requests', GROUP_ARCHIVED: '/groups',
 };
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -24,7 +24,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       const payload = await loadCurrentScope(scopeHeader);
 
       const dbNotifications = await db.notification.findMany({
-        where: { userId: payload.userId },
+        where: { userId: payload.userId, deliveryStatus: 'DELIVERED' },
         orderBy: { createdAt: 'desc' }, skip: (page - 1) * 30, take: 31,
       });
       hasMore = dbNotifications.length > 30;

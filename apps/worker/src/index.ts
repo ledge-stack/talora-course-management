@@ -1,44 +1,50 @@
 import { logInfo, logError } from '@talora/observability';
 import { db } from '@talora/database';
-
-function validateDatabaseUrl(rawUrl: string | undefined): boolean {
-  if (!rawUrl || !rawUrl.trim()) return false;
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'postgres:' || parsed.protocol === 'postgresql:';
-  } catch {
-    return false;
-  }
-}
+import {
+  createMaintenanceScheduler,
+  parseWorkerIntervalMs,
+  validateDatabaseUrl,
+} from './jobs';
 
 if (!validateDatabaseUrl(process.env.DATABASE_URL)) {
   logError(
     'Missing or invalid DATABASE_URL configuration; worker refusing to start.',
     new Error('INVALID_DATABASE_URL'),
-    { module: 'Worker', action: 'CONFIG_VALIDATION' }
+    { module: 'Worker', action: 'CONFIG_VALIDATION' },
   );
   process.exit(1);
 }
 
-const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+const intervalMs = parseWorkerIntervalMs(process.env.WORKER_INTERVAL_MS);
 
-logInfo('Talora Background Worker starting...', { module: 'Worker', action: 'INIT' });
+logInfo('Talora Background Worker starting...', {
+  module: 'Worker',
+  action: 'INIT',
+  intervalMs,
+});
 
-// Keep the shared authentication limiter bounded as expired windows accumulate.
-// Legacy unhardened `import-jobs` processing was removed; roster imports execute
-// synchronously through the hardened `/api/v1/roster-import/execute` endpoint (#25).
-const cleanupTimer = setInterval(() => {
-  db.rateLimitBucket
-    .deleteMany({ where: { expiresAt: { lt: new Date() } } })
-    .catch(error => logError('Rate-limit cleanup failed', error, { module: 'Worker', action: 'CLEANUP' }));
-}, CLEANUP_INTERVAL_MS);
+// Maintenance scheduler cleans expired rate-limit/auth records and recovers any stalled
+// pending IN_APP notification records without polling external brokers.
+// Synchronous roster exports and transactional roster imports run directly inside API handlers.
+const scheduler = createMaintenanceScheduler(db, {
+  intervalMs,
+  runOnStart: true,
+});
+scheduler.start();
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
-  clearInterval(cleanupTimer);
-  logInfo(`Received ${signal}; shutting down maintenance worker.`, { module: 'Worker', action: 'SHUTDOWN' });
+  logInfo(`Received ${signal}; shutting down maintenance worker.`, {
+    module: 'Worker',
+    action: 'SHUTDOWN',
+  });
+  try {
+    await scheduler.stop();
+  } catch (error) {
+    logError('Scheduler drain failed during shutdown', error, { module: 'Worker', action: 'SHUTDOWN' });
+  }
   try {
     await db.$disconnect();
   } catch (error) {

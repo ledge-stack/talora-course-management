@@ -92,10 +92,32 @@ describe('archive membership lifecycle', () => {
     });
     expect(tx.notification.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ userId: 'leader-1', referenceId: 'group-1', referenceType: 'GROUP_ARCHIVED' }),
-        expect.objectContaining({ userId: 'member-2', referenceId: 'group-1', referenceType: 'GROUP_ARCHIVED' }),
-        expect.objectContaining({ userId: 'requester-3', referenceId: 'group-1', referenceType: 'GROUP_ARCHIVED' }),
+        expect.objectContaining({
+          userId: 'leader-1',
+          referenceId: 'group-1',
+          referenceType: 'GROUP_ARCHIVED',
+          deliveryChannel: 'IN_APP',
+          deliveryStatus: 'DELIVERED',
+          dedupeKey: 'group-archived:group-1:leader-1',
+        }),
+        expect.objectContaining({
+          userId: 'member-2',
+          referenceId: 'group-1',
+          referenceType: 'GROUP_ARCHIVED',
+          deliveryChannel: 'IN_APP',
+          deliveryStatus: 'DELIVERED',
+          dedupeKey: 'group-archived:group-1:member-2',
+        }),
+        expect.objectContaining({
+          userId: 'requester-3',
+          referenceId: 'group-1',
+          referenceType: 'GROUP_ARCHIVED',
+          deliveryChannel: 'IN_APP',
+          deliveryStatus: 'DELIVERED',
+          dedupeKey: 'group-archived:group-1:requester-3',
+        }),
       ],
+      skipDuplicates: true,
     });
     expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ action: 'GROUP_ARCHIVED' }),

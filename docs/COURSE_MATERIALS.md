@@ -29,4 +29,4 @@ Without these four variables the Materials page still supports HTTPS links and h
 - Only PDFs may be uploaded. Other formats can be linked. Talora does not virus-scan files; representative review and the PDF signature check are partial safeguards.
 - Search covers the 200 most recent visible records for the selected course in the current release; pagination and full-text search can be added for a larger library.
 - Links are outside Talora's control and can be deleted or have their sharing settings changed. Check that you have permission to distribute each uploaded resource or linked paper.
-- Upload authorization is short-lived, but a signed URL can be reused until expiry. Review Cloudflare R2 for unused uploads and remove them periodically.
+- Upload authorization is short-lived (`120` seconds) and rate-limited (`10` PDF upload requests per hour per user), and download URLs expire after `60` seconds with `Cache-Control: no-store`. Review Cloudflare R2 for unused uploads and remove them periodically. See [STORAGE_SECURITY.md](STORAGE_SECURITY.md) for full storage controls, retention notes, and coordination with #63.

@@ -89,7 +89,7 @@ export default async function Dashboard() {
       const [kpiData, activityData, myGroupData] = await Promise.all([
         getCachedOfferingKPIs(offering.id, offering.classId, offering.termId),
         db.notification.findMany({
-          where: { userId: scope.userId },
+          where: { userId: scope.userId, deliveryStatus: 'DELIVERED' },
           orderBy: { createdAt: 'desc' },
           take: 4,
         }),

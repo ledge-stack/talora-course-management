@@ -384,3 +384,5 @@ jobs:
         run: npm run test -w apps/web -- --reporter=dot src/test/reset-password-db.test.ts
       - name: Test concurrent email verification
         run: npm run test -w apps/web -- --reporter=dot src/test/verify-email-db.test.ts
+      - name: Test notification delivery and worker recovery
+        run: npm run test -w apps/web -- --reporter=dot src/test/notification-delivery-db.test.ts
