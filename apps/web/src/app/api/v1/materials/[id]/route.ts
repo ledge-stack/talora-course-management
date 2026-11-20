@@ -3,6 +3,7 @@ import { canReadPublishedMaterial } from '@/lib/material-access';
 import {
   deleteMaterialObject,
   DOWNLOAD_URL_TTL_SECONDS,
+  getMaterialExtensionFromKey,
   isValidMaterialStorageKey,
   MaterialStorageUnavailableError,
   signMaterialDownload,
@@ -48,9 +49,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Resource unavailable' }, { status: 404 });
     }
 
-    const url = await signMaterialDownload(material.storageKey!);
+    const url = await signMaterialDownload(material.storageKey!, material.title);
     return NextResponse.json(
-      { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS },
+      {
+        url,
+        expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
+        fileExtension: getMaterialExtensionFromKey(material.storageKey),
+      },
       {
         headers: {
           'Cache-Control': 'no-store',
@@ -102,7 +107,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       if (status === 'APPROVED') {
         if (material.sizeBytes === null || !(await verifyMaterialUpload(material.storageKey!, material.sizeBytes))) {
-          return NextResponse.json({ error: 'The uploaded PDF is missing or its size/type differs' }, { status: 400 });
+          return NextResponse.json({ error: 'The uploaded file is missing or its size/type differs' }, { status: 400 });
         }
       } else if (status === 'REJECTED' && material.storageKey) {
         await deleteMaterialObject(material.storageKey);

@@ -14,7 +14,7 @@ TALORA_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/taloradb"
 LEGACY_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/legacydb"
 IMPORT_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/talora_import_test"
 LOCAL_REDIS_URL="redis://127.0.0.1:${REDIS_PORT}"
-LOCAL_JWT_SECRET="ci-disposable-local-setup-secret-at-least-32-characters"
+LOCAL_JWT_SECRET="ci-disposable-local-example-secret-32-chars"
 
 cleanup() {
   rm -f "$PREFLIGHT_FILE"
@@ -62,7 +62,7 @@ docker exec "$PG_CONTAINER" psql -U talora -d taloradb -c "CREATE DATABASE talor
 export DATABASE_URL="$TALORA_DB_URL"
 export DIRECT_URL="$TALORA_DB_URL"
 export REDIS_URL="$LOCAL_REDIS_URL"
-export JWT_SECRET="$LOCAL_JWT_SECRET"
+export JWT_SECRET="${LOCAL_JWT_SECRET}"
 unset TALORA_IMPORT_DB_TEST || true
 
 log_step "JOB 0: Security audit & secret hygiene"
