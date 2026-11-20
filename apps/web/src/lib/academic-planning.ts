@@ -4,6 +4,7 @@ import { UnauthorizedError, loadCurrentScope } from '@/lib/authorization';
 import type { NextRequest } from 'next/server';
 import { offeringCreationKey, offeringGenerationKey, selectCurriculumVersion, studyYearForCohort } from '@talora/domain/academic-planning';
 import type { UserScope } from '@talora/auth';
+import { logApiError } from '@/lib/api-logging';
 
 type AcademicActorResult =
   | { actor: { id: string; institutionId: string }; roles: UserScope['roles'] }
@@ -25,9 +26,13 @@ export function isInstitutionAdmin(roles: { role: string }[]) {
   return roles.some(role => role.role === 'PLATFORM_ADMIN');
 }
 
-export function respondAcademicError(error: unknown) {
+export function respondAcademicError(
+  error: unknown,
+  request?: Pick<Request, 'headers'>,
+  action = 'ACADEMIC_PLANNING',
+) {
   if (error instanceof UnauthorizedError) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  console.error('Academic planning request failed', error);
+  logApiError('Academic planning request failed', error, { request, module: 'AcademicPlanning', action });
   return Response.json({ error: 'Unable to complete academic planning request.' }, { status: 500 });
 }
 

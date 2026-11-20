@@ -1,6 +1,7 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { validateCreateAnnouncement } from '@/lib/communication-validation';
 import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import { NextResponse } from 'next/server';
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching announcements:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Error fetching announcements', error, { request, module: 'Announcements', action: 'LIST' });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to load announcements' }, { status: 500 });
   }
 }
@@ -122,7 +123,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: announcement }, { status: 201 });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating announcement:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Error creating announcement', error, { request, module: 'Announcements', action: 'CREATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to create announcement' }, { status: 500 });
   }
 }

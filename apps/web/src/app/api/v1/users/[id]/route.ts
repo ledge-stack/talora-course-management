@@ -1,5 +1,6 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { sendEmail } from '@/lib/email';
@@ -174,7 +175,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (err?.code === 'P2002') {
       return NextResponse.json({ error: 'Student number or registration number already in use' }, { status: 400 });
     }
-    console.error('Update user failed:', err?.code ?? 'UNKNOWN_ERROR');
+    logApiError('Failed to update user', err, {
+      request: req,
+      route: '/api/v1/users/[id]',
+      action: 'UPDATE',
+      prismaCode: err?.code ?? 'UNKNOWN_ERROR',
+    });
     return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });
   }
 }
@@ -211,7 +217,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ message: 'Account deleted successfully' });
   } catch (err: any) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Delete user error:', err);
+    logApiError('Failed to delete user', err, {
+      request: req,
+      route: '/api/v1/users/[id]',
+      action: 'DELETE',
+    });
     return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
   }
 }

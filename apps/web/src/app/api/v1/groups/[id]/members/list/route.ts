@@ -1,4 +1,5 @@
 import { loadCurrentScope, canManageOffering, canViewOffering, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -58,7 +59,7 @@ export async function GET(
     return NextResponse.json({ data: members });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching group members:', error);
+    logApiError('Error fetching group members', error, { request, module: 'Groups', action: 'LIST_MEMBERS' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

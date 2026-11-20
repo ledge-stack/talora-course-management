@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { rateLimit } from '@/lib/rateLimit';
+import { logApiError } from '@/lib/api-logging';
 import { matchesOtp } from '@/lib/otp';
 import { sendEmail } from '@/lib/email';
 
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       subject: 'Your Talora email address changed',
       html: '<p>The email address on your Talora account was changed after the new address was verified. If you did not make this change, contact your institution administrator immediately.</p>',
     });
-    if (!notice.success) console.error('Previous email address change notification failed');
+    if (!notice.success) logApiError('Previous email address change notification failed', 'EMAIL_DELIVERY_FAILED', { request, userId: user.id, module: 'Auth', action: 'VERIFY_EMAIL_CHANGE_NOTICE' });
 
     const response = NextResponse.json({
       success: true,
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
         message: 'This code is invalid or expired. Request a new email change code.',
       }, { status: 400 });
     }
-    console.error('Email change verification failed:', prismaCode ?? 'UNKNOWN_ERROR');
+    logApiError('Email change verification failed', prismaCode ?? 'UNKNOWN_ERROR', { request, module: 'Auth', action: 'VERIFY_EMAIL_CHANGE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

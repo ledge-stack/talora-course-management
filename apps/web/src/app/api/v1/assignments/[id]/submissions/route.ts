@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { validateSubmissionUrl } from '@/lib/academic-work-validation';
+import { logApiError } from '@/lib/api-logging';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ data: submissions });
   } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching submissions');
+    logApiError('Error fetching submissions', err, { request: req, module: 'Submissions', action: 'LIST' });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ data: submission }, { status: 201 });
   } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Submission error');
+    logApiError('Submission error', err, { request: req, module: 'Submissions', action: 'SUBMIT' });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

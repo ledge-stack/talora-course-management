@@ -1,4 +1,6 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
+import { rateLimit } from '@/lib/rateLimit';
 import { sanitizeSpreadsheetCell } from '@/lib/spreadsheet-safety';
 import { db } from '@talora/database';
 import * as ExcelJS from 'exceljs';
@@ -21,6 +23,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       role => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN'
     );
     if (!isRep) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+    const rl = await rateLimit(`export-roster:${scope.userId}`, 5, 60 * 60 * 1000);
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: 'Too many export requests. Please try again later.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(Math.max(1, Math.ceil((rl.reset - Date.now()) / 1000))) },
+        },
+      );
+    }
 
     const offering = await db.courseOffering.findUnique({
       where: { id: offeringId },
@@ -135,7 +148,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (err instanceof UnauthorizedError) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    console.error('Export Error:', err instanceof Error ? err.message : 'Unknown error');
+    logApiError('Roster export failed', err, { request: req, module: 'Exports', action: 'EXPORT_ROSTER' });
     return NextResponse.json({ error: 'Unable to export roster' }, { status: 500 });
   }
 }

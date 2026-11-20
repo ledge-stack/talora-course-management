@@ -1,5 +1,6 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -56,7 +57,7 @@ export async function PATCH(
     return NextResponse.json({ data: updated });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating group:', error);
+    logApiError('Error updating group', error, { request, module: 'Groups', action: 'UPDATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -193,7 +194,7 @@ export async function DELETE(
     });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error deleting group');
+    logApiError('Error archiving group', error, { request, module: 'Groups', action: 'ARCHIVE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

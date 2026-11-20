@@ -41,6 +41,9 @@ jobs:
       - name: Fail on unapproved high or critical production advisories
         run: npm run security:audit
 
+      - name: Fail on tracked secrets or credential hygiene issues
+        run: npm run security:secrets
+
   # ─────────────────────────────────────────────
   # JOB 1: Type-check all TypeScript packages
   # ─────────────────────────────────────────────
@@ -62,6 +65,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: npm run prisma:generate -w packages/database
+
+      - name: Validate OpenAPI contracts and route parity
+        run: npm run contracts:validate
 
       - name: TypeScript — packages/domain
         run: npx tsc --noEmit -p packages/domain/tsconfig.json

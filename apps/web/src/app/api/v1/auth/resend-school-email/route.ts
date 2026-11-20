@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { rateLimit } from '@/lib/rateLimit';
 import { createOtp, hashOtp } from '@/lib/otp';
 import { sendEmail, escapeHtml } from '@/lib/email';
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
-    console.error('School email resend failed:', error);
+    logApiError('School email resend failed', error, { request, module: 'Auth', action: 'RESEND_SCHOOL_EMAIL' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

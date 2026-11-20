@@ -1,4 +1,5 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -81,9 +82,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ data: safeUsers }, { status: 200 });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Fetch Users API Error:', error);
-    return NextResponse.json({ error: String(error) + ' ' + (error.stack || '') }, { status: 500 });
+    logApiError('Failed to fetch users', error, { request: req, module: 'Users', action: 'LIST' });
+    return NextResponse.json({ error: 'Unable to fetch users' }, { status: 500 });
   }
 }

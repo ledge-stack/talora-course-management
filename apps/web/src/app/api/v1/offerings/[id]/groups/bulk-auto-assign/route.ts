@@ -1,4 +1,5 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { createGroupWithNextNumber } from '@/lib/group-membership';
@@ -116,14 +117,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      message: `Successfully assigned ${assignedCount} students. Created ${newGroupsCreated} new groups.` 
+    await db.auditLog.create({
+      data: {
+        userId: payload.userId,
+        action: 'GROUPS_BULK_AUTO_ASSIGNED',
+        details: JSON.stringify({
+          offeringId,
+          assignedCount,
+          newGroupsCreated,
+        }),
+      },
     });
 
-  } catch (error: any) {
+    return NextResponse.json({
+      success: true,
+      message: `Successfully assigned ${assignedCount} students. Created ${newGroupsCreated} new groups.`
+    });
+
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    console.error('Error in bulk auto-assign:', error);
-    return NextResponse.json({ message: error.message }, { status: 500 });
+    logApiError('Bulk auto-assign failed', error, { request, module: 'Groups', action: 'BULK_AUTO_ASSIGN' });
+    return NextResponse.json({ message: 'Unable to auto-assign students' }, { status: 500 });
   }
 }

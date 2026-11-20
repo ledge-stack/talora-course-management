@@ -1,6 +1,7 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { parsePositiveInt, validateCreateAssignmentInput } from '@/lib/academic-work-validation';
 import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching assignments');
+    logApiError('Error fetching assignments', error, { request, module: 'Assignments', action: 'LIST' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -171,15 +172,20 @@ export async function POST(request: Request) {
             </div>
           `,
         }),
-      ).catch(() => {
-        console.error('Failed to dispatch assignment notification emails');
+      ).catch((mailErr: unknown) => {
+        logApiError('Failed to dispatch assignment notification emails', mailErr, {
+          request,
+          userId: scope.userId,
+          module: 'Assignments',
+          action: 'EMAIL_DISPATCH',
+        });
       });
     }
 
     return NextResponse.json({ data: assignment }, { status: 201 });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating assignment');
+    logApiError('Error creating assignment', error, { request, module: 'Assignments', action: 'CREATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

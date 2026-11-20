@@ -2,6 +2,7 @@ import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError
 import { validateCreateTimetableEvent } from '@/lib/communication-validation';
 import { db, Prisma } from '@talora/database';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ data: events });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching timetable events:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Failed to fetch timetable events', error, {
+      request,
+      route: '/api/v1/timetable-events',
+      action: 'LIST',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to load timetable events' }, { status: 500 });
   }
 }
@@ -107,7 +112,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: newEvent }, { status: 201 });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating timetable event:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Failed to create timetable event', error, {
+      request,
+      route: '/api/v1/timetable-events',
+      action: 'CREATE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to create timetable event' }, { status: 500 });
   }
 }

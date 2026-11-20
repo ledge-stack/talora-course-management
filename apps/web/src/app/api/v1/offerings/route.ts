@@ -1,4 +1,5 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Offering creation failed:', error);
+    logApiError('Offering creation failed', error, { request, module: 'Offerings', action: 'CREATE' });
     return NextResponse.json({ error: 'Could not create the course offering.' }, { status: 500 });
   }
 }
@@ -169,7 +170,7 @@ export async function GET(request: Request) {
     })) });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching offerings:', error);
+    logApiError('Error fetching offerings', error, { request, module: 'Offerings', action: 'LIST' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

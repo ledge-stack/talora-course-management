@@ -6,6 +6,7 @@ import CourseSwitcher from '../../components/CourseSwitcher';
 import DashboardClientShell from './DashboardClientShell';
 import PhoneOnboardingModal from './PhoneOnboardingModal';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError } from '@talora/observability';
 
 export const metadata = {
   title: 'Talora — Class & Group Coordination Platform',
@@ -83,7 +84,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         activeOfferingId = (await resolveAuthorizedOffering(payload))?.id ?? null;
       }
     } catch (e) {
-      console.error(e);
+      logError('Failed to load dashboard shell layout', e, { module: 'Dashboard', action: 'SSR_LAYOUT' });
     }
   }
 

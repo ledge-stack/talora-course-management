@@ -6,6 +6,7 @@ import { db } from '@talora/database';
 import { getCachedOfferingKPIs } from '@/lib/cached-queries';
 import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError } from '@talora/observability';
 import DashboardLoadError from './DashboardLoadError';
 import RepresentativeWorkQueue from './RepresentativeWorkQueue';
 import { redirect } from 'next/navigation';
@@ -111,8 +112,8 @@ export default async function Dashboard() {
       latestAssignment = kpiData.latestAssignment;
       myGroup = myGroupData?.group ?? null;
 
-    } catch {
-      console.error('Failed to load dashboard data');
+    } catch (error) {
+      logError('Failed to load dashboard data', error, { module: 'Dashboard', action: 'SSR_LOAD' });
       return <DashboardLoadError />;
     }
   }

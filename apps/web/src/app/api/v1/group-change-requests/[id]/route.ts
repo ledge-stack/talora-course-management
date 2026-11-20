@@ -1,6 +1,7 @@
 import { addGroupMember, GroupTransferStateConflict, removeGroupMember, transferGroupMember } from '@/lib/group-membership';
 import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/authorization';
 import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -173,7 +174,7 @@ export async function PATCH(
     if (error instanceof RequestStateConflict) return NextResponse.json({ error: 'This request changed while you were deciding it. Reload and try again.' }, { status: 409 });
     if (error instanceof GroupTransferStateConflict) return NextResponse.json({ error: 'The enrollment or a group changed. Refresh requests before deciding.' }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error processing group change request:', error);
+    logApiError('Error processing group change request', error, { request, module: 'GroupChangeRequests', action: 'DECIDE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

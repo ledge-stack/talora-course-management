@@ -1,6 +1,7 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { canManageOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -187,7 +188,10 @@ export async function POST(request: Request) {
         try {
           aiParsed = JSON.parse(text);
         } catch (e) {
-          console.error("Failed to parse Gemini response:", text);
+          logApiError('Roster import AI preview returned invalid JSON', e, {
+            route: '/api/v1/roster-import/preview',
+            action: 'PARSE_AI_RESPONSE',
+          });
           throw new Error("AI returned invalid JSON");
         }
 
@@ -201,14 +205,20 @@ export async function POST(request: Request) {
         });
 
       } catch (aiError) {
-        console.error("AI Analysis failed:", aiError);
+        logApiError('Roster import AI structure analysis failed', aiError, {
+          route: '/api/v1/roster-import/preview',
+          action: 'AI_ANALYZE',
+        });
         return NextResponse.json({ error: 'AI structure analysis failed' }, { status: 500 });
       }
     }
 
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error previewing import:', error);
+    logApiError('Failed to preview roster import', error, {
+      route: '/api/v1/roster-import/preview',
+      action: 'PREVIEW',
+    });
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

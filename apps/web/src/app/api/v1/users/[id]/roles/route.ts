@@ -1,5 +1,6 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
@@ -116,7 +117,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Update user roles failed');
+    logApiError('Failed to update user roles', error, {
+      request: req,
+      route: '/api/v1/users/[id]/roles',
+      action: 'UPDATE',
+    });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

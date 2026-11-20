@@ -1,4 +1,5 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -57,7 +58,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ data: updatedOffering });
   } catch (err) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Course offering update failed:', err);
+    logApiError('Course offering update failed', err, { request: req, module: 'Offerings', action: 'UPDATE' });
     return NextResponse.json({ error: 'Could not update this course offering.' }, { status: 500 });
   }
 }

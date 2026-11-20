@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Talora API
-  version: 1.1.0
+  version: 1.2.0
   description: "Protected routes accept a Talora session cookie for web or a short-lived bearer token with X-Talora-Client: mobile for Flutter clients. Public auth routes are marked separately."
 servers:
   - url: /api/v1
@@ -18,6 +18,66 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        code: { type: string }
+        error: { type: string }
+        message: { type: string }
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        request_id: { type: string }
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+        database: { type: string }
+        timestamp: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, title, message, isRead, deliveryChannel, deliveryStatus, createdAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        message: { type: string }
+        referenceId: { type: string, nullable: true }
+        referenceType: { type: string, nullable: true }
+        isRead: { type: boolean }
+        readAt: { type: string, format: date-time, nullable: true }
+        deliveryChannel: { type: string, enum: [IN_APP] }
+        deliveryStatus: { type: string, enum: [PENDING, DELIVERED, FAILED] }
+        deliveredAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Insufficient permissions or missing verification prerequisites
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ServiceUnavailable:
+      description: Service or storage backend temporarily unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
 paths:
   /auth/login:
     post:
@@ -127,8 +187,12 @@ paths:
   /auth/change-password:
     put:
       summary: Change the current user's password
+      description: Rate-limited (5 attempts per 15 minutes per user). Atomically revokes active mobile sessions and writes a USER_PASSWORD_CHANGED audit log.
       responses:
         '200': { description: Password changed and prior sessions invalidated }
+        '400': { description: Invalid current or replacement password }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /auth/logout:
     post:
       summary: Revoke the current mobile session or clear the web session cookie
@@ -152,6 +216,13 @@ paths:
         '200': { description: Profile updated }
         '202': { description: Identifier correction queued for review }
         '409': { description: Direct email edits are rejected; verify email changes via /auth/change-email and /auth/verify-email-change }
+    delete:
+      summary: Delete a user account as an institution or platform administrator
+      responses:
+        '200': { description: User account deleted }
+        '400': { description: Invalid delete request (e.g. self-deletion) }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: User not found }
   /me/enrollments:
     get:
       summary: List the current user's enrollment statuses
@@ -366,6 +437,13 @@ paths:
         in: path
         required: true
         schema: { type: string }
+    patch:
+      summary: Update group metadata, visibility/open status, or lock state
+      responses:
+        '200': { description: Group updated }
+        '400': { description: Invalid group update }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group not found }
     delete:
       summary: Archive a group while retaining membership, request, and academic history
       description: Marks the group ARCHIVED, clears activeOfferingId and sets archivedAt on its GroupMembership rows so former members can join another active group, closes pending requests targeting or originating from the group as GROUP_ARCHIVED, cleans up orphaned GROUP_LEADER roles, records an audit log, and notifies affected students.
@@ -374,6 +452,18 @@ paths:
         '403': { description: Assigned class representative or institution administrator required }
         '404': { description: Group not found }
   /group-change-requests:
+    get:
+      summary: List scoped group join, transfer, and leave requests
+      description: Students see their own requests; assigned representatives and administrators see requests within their managed offering/class scope.
+      parameters:
+        - name: offeringId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Scoped group change requests }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       summary: Save a pending join or transfer request
       description: Repeated submissions for the same student, origin, and target return the original pending request without changing its reason. Creation rechecks active enrollment and group eligibility in a serializable transaction. Distinct destinations remain separate requests.
@@ -789,10 +879,428 @@ paths:
   /roster-import/execute:
     post:
       summary: Import a roster for an offering the caller manages
+      description: Committing changes (dryRun=false) is rate-limited (5 per hour per user) and writes a non-PII ROSTER_IMPORT_COMMITTED audit log.
       responses:
         '200': { description: Per-row import results }
+        '400': { description: Invalid import payload or mapping }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /notifications:
     get:
-      summary: List the current user's notifications
+      summary: List the current user's delivered in-app notifications
+      parameters:
+        - name: unread
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50 }
       responses:
-        '200': { description: Notifications }
+        '200':
+          description: Paginated delivered notifications and unread count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  unreadCount: { type: integer }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/{id}/read:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Mark a notification owned by the current user as read
+      responses:
+        '200': { description: Notification marked read }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Notification not found }
+  /health:
+    get:
+      security: []
+      summary: Check web API and database liveness
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthStatus' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /active-offering:
+    post:
+      summary: Switch the authenticated user's persisted active course offering
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offeringId]
+              properties:
+                offeringId: { type: string }
+      responses:
+        '200': { description: Active offering updated }
+        '400': { description: Missing or invalid offeringId }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/programs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Update academic program duration or new-intake acceptance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                durationYears: { type: integer, minimum: 1, maximum: 12 }
+                acceptsNewIntake: { type: boolean }
+      responses:
+        '200': { description: Academic program updated }
+        '400': { description: Invalid update payload }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Program not found }
+  /announcements/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Update an announcement as an authorized offering manager
+      responses:
+        '200': { description: Announcement updated }
+        '400': { description: Invalid announcement payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Announcement not found }
+    delete:
+      summary: Delete an announcement as an authorized offering manager
+      responses:
+        '200': { description: Announcement deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Announcement not found }
+  /course-units/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Update course unit metadata within institution admin scope
+      responses:
+        '200': { description: Course unit updated }
+        '400': { description: Invalid course unit payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Course unit not found }
+  /groups/{id}/contact:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Reveal a group leader's verified phone number in authorized join/request context
+      description: Restricted to students enrolled in the group's offering; does not expose other members' phone numbers.
+      responses:
+        '200': { description: Leader contact returned for authorized enrolled student }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group not found }
+  /groups/{id}/members:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Add an enrolled student directly to a group with atomic audit logging
+      responses:
+        '201': { description: Student added to group and GROUP_MEMBER_ADDED audit logged }
+        '400': { description: Invalid student selection }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Group capacity or active membership conflict }
+  /groups/{id}/members/{studentId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+      - name: studentId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Remove a student member from a group
+      responses:
+        '200': { description: Member removed and GROUP_MEMBER_REMOVED audit logged }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group or membership not found }
+  /groups/{id}/members/list:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List members of a group within authorized offering or own-group scope
+      responses:
+        '200': { description: Group member list without other members' private phone numbers }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group not found }
+  /groups/{id}/placeholders:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Reserve a group seat placeholder within offering capacity limits
+      responses:
+        '201': { description: Placeholder added }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Group capacity or lock conflict }
+    delete:
+      summary: Remove a group seat placeholder
+      responses:
+        '200': { description: Placeholder removed }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Placeholder not found }
+  /groups/{id}/transfer-leadership:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Transfer group leadership atomically to another active member
+      responses:
+        '200': { description: Group leadership transferred and GROUP_LEADERSHIP_TRANSFERRED audit logged }
+        '400': { description: Target member is invalid }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Group not found }
+  /groups/auto-assign:
+    post:
+      summary: Auto-assign an enrolled student into an open group for an offering
+      responses:
+        '200': { description: Student assigned to an open or new group }
+        '400': { description: Missing offeringId }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Student already in an active group or no capacity available }
+  /materials:
+    get:
+      summary: List approved and caller-pending course materials (including shared unit past papers)
+      parameters:
+        - name: offeringId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Accessible materials, management flag, and storage readiness }
+        '400': { description: Missing offeringId }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Offering not found }
+    post:
+      summary: Publish an external link or request a presigned R2 upload URL for a course material
+      responses:
+        '201': { description: Material created or presigned upload metadata issued }
+        '400': { description: Invalid material metadata or link }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /materials/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Obtain a short-lived presigned download URL or external link for an accessible material
+      responses:
+        '200': { description: Presigned URL or verified HTTPS link }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Material unavailable }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      summary: Complete a pending upload, approve/reject a submission, or edit material metadata
+      responses:
+        '200': { description: Material updated or upload verified }
+        '400': { description: Invalid update or uploaded object }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Material not found }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      summary: Delete a course material and its stored R2 object if applicable
+      responses:
+        '200': { description: Material deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Material not found }
+  /offerings/{id}/enrollments:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List scoped enrollments for an offering the caller manages
+      responses:
+        '200': { description: Scoped offering enrollments }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /offerings/{id}/export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Export scoped offering enrollment roster as a hardened Excel (.xlsx) workbook
+      description: Rate-limited (5 exports per hour per user) with CSV/formula neutralization and separate student identifiers.
+      responses:
+        '200':
+          description: Binary XLSX workbook download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Offering not found }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /offerings/{id}/groups/bulk-auto-assign:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Bulk auto-assign all ungrouped active students in an offering with audit logging
+      responses:
+        '200': { description: Ungrouped students assigned and GROUPS_BULK_AUTO_ASSIGNED audit logged }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Offering not found }
+  /offerings/{id}/groups/export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Export active group assignments as a hardened Excel (.xlsx) workbook
+      description: Rate-limited (5 exports per hour per user); excludes archived groups and neutralizes spreadsheet formula triggers.
+      responses:
+        '200':
+          description: Binary XLSX workbook download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Offering not found }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /offerings/{id}/students/ungrouped:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List active enrolled students in an offering who have no active group membership
+      responses:
+        '200': { description: Ungrouped student list }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /timetable-events:
+    get:
+      summary: List timetable events for an accessible offering
+      parameters:
+        - name: offeringId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Timetable events }
+        '400': { description: Missing offeringId }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a timetable event for a managed offering
+      responses:
+        '201': { description: Timetable event created }
+        '400': { description: Invalid timetable event payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /timetable-events/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Update a timetable event
+      responses:
+        '200': { description: Timetable event updated }
+        '400': { description: Invalid update payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Timetable event not found }
+    delete:
+      summary: Delete a timetable event
+      responses:
+        '200': { description: Timetable event deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Timetable event not found }
+  /users:
+    get:
+      summary: List institution-scoped users for administrators and assigned representatives
+      responses:
+        '200': { description: Scoped user roster summary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}/gap-year:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Toggle or update a student's gap-year status within authorized scope
+      responses:
+        '200': { description: Gap-year status updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: User not found }
+  /users/{id}/roles:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      summary: Replace a user's institutional/class role assignments as an administrator
+      responses:
+        '200': { description: User roles updated }
+        '400': { description: Invalid role payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: User not found }

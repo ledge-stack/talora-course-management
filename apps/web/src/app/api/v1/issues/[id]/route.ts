@@ -1,6 +1,7 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { ALLOWED_ISSUE_TRANSITIONS, type IssueStatus, validateUpdateIssueInput } from '@/lib/academic-work-validation';
 import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -58,7 +59,7 @@ export async function GET(
     return NextResponse.json({ data: issue });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching issue detail');
+    logApiError('Error fetching issue detail', error, { request, module: 'Issues', action: 'DETAIL' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -256,7 +257,7 @@ export async function PATCH(
     return NextResponse.json({ data: outcome.issue });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating issue');
+    logApiError('Error updating issue', error, { request, module: 'Issues', action: 'UPDATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

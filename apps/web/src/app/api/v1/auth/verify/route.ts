@@ -6,6 +6,7 @@ import { rateLimit } from '@/lib/rateLimit';
 import { sendEmail, escapeHtml } from '@/lib/email';
 import { matchesOtp } from '@/lib/otp';
 import { isSchoolEmailAddress } from '@/lib/school-email';
+import { logApiError } from '@/lib/api-logging';
 
 export const dynamic = 'force-dynamic';
 const invalidChallenge = () => NextResponse.json({ error: 'Invalid or expired code. Request a new code, or sign in if already verified.' }, { status: 400 });
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
           <p>Best,<br/>The Talora Team</p>
         </div>
       `
-    }).catch(() => console.error('Failed to send welcome email'));
+    }).catch((err: unknown) => logApiError('Failed to send welcome email', err, { request: req, userId: user.id, module: 'Auth', action: 'WELCOME_EMAIL' }));
 
     const response = NextResponse.json({
       success: true,
@@ -125,8 +126,8 @@ export async function POST(req: NextRequest) {
     });
 
     return response;
-  } catch {
-    console.error('Verification failed');
+  } catch (error) {
+    logApiError('Verification failed', error, { request: req, module: 'Auth', action: 'VERIFY_EMAIL' });
     return NextResponse.json({ error: 'Internal server error during verification.' }, { status: 500 });
   }
 }

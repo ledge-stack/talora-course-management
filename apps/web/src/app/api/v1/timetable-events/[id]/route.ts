@@ -2,6 +2,7 @@ import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/au
 import { validateUpdateTimetableEvent } from '@/lib/communication-validation';
 import { db } from '@talora/database';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,7 +72,11 @@ export async function PATCH(
     return NextResponse.json({ data: updated });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating timetable event:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Failed to update timetable event', error, {
+      request,
+      route: '/api/v1/timetable-events/[id]',
+      action: 'UPDATE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to update timetable event' }, { status: 500 });
   }
 }
@@ -100,7 +105,11 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error deleting timetable event:', error instanceof Error ? error.message : 'Unknown error');
+    logApiError('Failed to delete timetable event', error, {
+      request,
+      route: '/api/v1/timetable-events/[id]',
+      action: 'DELETE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to delete timetable event' }, { status: 500 });
   }
 }

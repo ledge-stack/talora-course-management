@@ -1,6 +1,7 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import { removeGroupMember } from '@/lib/group-membership';
 
@@ -144,7 +145,11 @@ export async function DELETE(
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (error instanceof EnrollmentStateConflictError || (error as { code?: string }).code === 'P2034')
       return NextResponse.json({ error: 'Enrollment changed while you were removing it. Reload and try again.' }, { status: 409 });
-    console.error('Error removing student from offering:', error);
+    logApiError('Failed to remove student from offering', error, {
+      request,
+      route: '/api/v1/offerings/[id]/enrollments/[studentId]',
+      action: 'DELETE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

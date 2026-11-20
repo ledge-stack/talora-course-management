@@ -1,4 +1,5 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -43,7 +44,7 @@ export async function DELETE(
     if ((error as { code?: string }).code === 'P2034') {
       return NextResponse.json({ code: 'CONFLICT', message: 'Group changed concurrently; reload and retry' }, { status: 409 });
     }
-    console.error('Error removing member:', error);
+    logApiError('Error removing member', error, { request, module: 'Groups', action: 'REMOVE_MEMBER' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { ISSUE_STATUSES, type IssueStatus, parsePositiveInt, validateCreateIssueInput } from '@/lib/academic-work-validation';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db, Prisma } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching issues');
+    logApiError('Error fetching issues', error, { request, module: 'Issues', action: 'LIST' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: issue }, { status: 201 });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating issue');
+    logApiError('Error creating issue', error, { request, module: 'Issues', action: 'CREATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

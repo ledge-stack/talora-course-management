@@ -1,4 +1,5 @@
 import { canViewOffering, loadCurrentScope } from '@/lib/authorization';
+import { logError } from '@talora/observability';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -88,7 +89,7 @@ export default async function AssignmentDetailsPage({ params }: { params: Promis
         }));
       }
     } catch (e) {
-      console.error('Failed to load assignment details');
+      logError('Failed to load assignment details', e, { module: 'Assignments', action: 'SSR_DETAIL_LOAD' });
     }
   }
 

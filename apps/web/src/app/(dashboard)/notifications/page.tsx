@@ -1,4 +1,5 @@
 import { loadCurrentScope } from '@/lib/authorization';
+import { logError } from '@talora/observability';
 import React from 'react';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cookies } from 'next/headers';
@@ -38,7 +39,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         date: new Date(n.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
       }));
     } catch (e) {
-      console.error(e);
+      logError('Failed to load notifications page', e, { module: 'Notifications', action: 'SSR_LOAD' });
     }
   }
 

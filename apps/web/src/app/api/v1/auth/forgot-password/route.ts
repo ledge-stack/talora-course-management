@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { rateLimit } from '@/lib/rateLimit';
+import { logApiError } from '@/lib/api-logging';
 import { sendEmail, escapeHtml } from '@/lib/email';
 import { createOtp, hashOtp } from '@/lib/otp';
 
@@ -64,10 +65,10 @@ export async function POST(req: Request) {
         </div>
       `
     });
-    if (!delivery.success) console.error('Password reset email delivery failed');
+    if (!delivery.success) logApiError('Password reset email delivery failed', 'EMAIL_DELIVERY_FAILED', { request: req, userId: user.id, module: 'Auth', action: 'FORGOT_PASSWORD_EMAIL' });
     return NextResponse.json({ message: publicMessage });
-  } catch {
-    console.error('Password reset request failed');
+  } catch (error) {
+    logApiError('Password reset request failed', error, { request: req, module: 'Auth', action: 'FORGOT_PASSWORD' });
     return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'An error occurred while submitting the request' }, { status: 500 });
   }
 }

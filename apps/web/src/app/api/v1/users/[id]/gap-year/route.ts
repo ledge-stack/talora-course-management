@@ -1,6 +1,7 @@
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
+import { logApiError } from '@/lib/api-logging';
 import type { UserScope } from '@talora/auth';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,11 @@ export async function PATCH(
     return NextResponse.json({ data: updatedUser });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating gap year status:', error);
+    logApiError('Failed to update gap year status', error, {
+      request,
+      route: '/api/v1/users/[id]/gap-year',
+      action: 'UPDATE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

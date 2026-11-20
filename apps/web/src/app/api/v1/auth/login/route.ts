@@ -3,6 +3,7 @@ import { db } from '@talora/database';
 import { verifyPassword, signJwt } from '@talora/auth';
 import type { UserScope, Role } from '@talora/auth';
 import { rateLimit } from '@/lib/rateLimit';
+import { logApiError } from '@/lib/api-logging';
 
 export const dynamic = 'force-dynamic';
 
@@ -143,8 +144,8 @@ export async function POST(request: Request) {
     }
 
     return response;
-  } catch {
-    console.error('Login error');
+  } catch (error) {
+    logApiError('Login error', error, { request, module: 'Auth', action: 'LOGIN' });
     return NextResponse.json(
       { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
       { status: 500 }

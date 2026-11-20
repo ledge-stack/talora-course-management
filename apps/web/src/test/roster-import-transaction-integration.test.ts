@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockRateLimit = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/rateLimit', () => ({ rateLimit: mockRateLimit }));
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
 vi.mock('../lib/authorization', () => ({ loadCurrentScope: vi.fn(async () => ({ userId: 'rep', roles: [{ role: 'CLASS_REPRESENTATIVE' }] })), canManageOffering: vi.fn(async () => true), UnauthorizedError: class extends Error {} }));
@@ -6,6 +9,7 @@ vi.mock('../lib/group-membership', () => ({ createOrJoinImportedGroup: vi.fn(), 
 vi.mock('@talora/database', () => ({ db: {
   $transaction: vi.fn(), courseOffering: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() },
   user: { findFirst: vi.fn() }, enrollment: { findUnique: vi.fn() }, groupMembership: { create: vi.fn(), update: vi.fn() },
+  auditLog: { create: vi.fn() },
 } }));
 const request = () => {
   const form = new FormData(); form.append('file', new File(['Name,Number\nSample,24/U/123\n'], 'sample.csv', { type: 'text/csv' }));
@@ -23,6 +27,7 @@ function txState(status: string | null, approval = false) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  mockRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 3600_000 });
   vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: null, maxGroupSize: 5 } as never);
   vi.mocked(db.institution.findUnique).mockResolvedValue({ enrollmentRequiresApproval: false } as never);
   vi.mocked(db.user.findFirst).mockResolvedValue({ id: 'student' } as never);

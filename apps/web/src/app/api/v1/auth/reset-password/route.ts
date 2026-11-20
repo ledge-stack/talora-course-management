@@ -3,6 +3,7 @@ import { db } from '@talora/database';
 import { hashPassword } from '@talora/auth';
 import { rateLimit } from '@/lib/rateLimit';
 import { matchesOtp } from '@/lib/otp';
+import { logApiError } from '@/lib/api-logging';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,8 +71,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, message: 'Password reset successfully.' }, { status: 200 });
-  } catch {
-    console.error('Password reset failed');
+  } catch (error) {
+    logApiError('Password reset failed', error, { request: req, module: 'Auth', action: 'RESET_PASSWORD' });
     return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { db } from '@talora/database';
 import { generateAcademicYear, generationFailureMessage, getAcademicActor, isInstitutionAdmin, respondAcademicError } from '@/lib/academic-planning';
+import { logApiError } from '@/lib/api-logging';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         update: { status: 'FAILED', actorId: current.actor.id, errorSummary: 'Generation did not complete; retry after reviewing the curriculum plan.', completedAt: new Date() },
         create: { academicYearId: year.id, actorId: current.actor.id, status: 'FAILED', planVersions: {}, errorSummary: 'Generation did not complete; retry after reviewing the curriculum plan.', completedAt: new Date() },
       });
-      console.error('Academic year generation failed', { yearId: year.id, error: summary });
+      logApiError('Academic year generation failed', error, { request, userId: current.actor.id, module: 'AcademicPlanning', action: 'GENERATE_YEAR', yearId: year.id, summary });
       return NextResponse.json({ error: 'Generation failed and can be retried after reviewing the curriculum plan.' }, { status: 500 });
     }
   } catch (error) {
