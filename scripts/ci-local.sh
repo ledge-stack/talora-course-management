@@ -41,12 +41,12 @@ docker run -d --name "$REDIS_CONTAINER" \
   redis:7-alpine >/dev/null
 
 for _ in $(seq 1 30); do
-  if docker exec "$PG_CONTAINER" pg_isready -U talora -d taloradb >/dev/null 2>&1; then
+  if docker exec -e PGPASSWORD=talorapassword "$PG_CONTAINER" psql -h 127.0.0.1 -U talora -d taloradb -tAc "SELECT 1" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-docker exec "$PG_CONTAINER" pg_isready -U talora -d taloradb >/dev/null
+docker exec -e PGPASSWORD=talorapassword "$PG_CONTAINER" psql -h 127.0.0.1 -U talora -d taloradb -tAc "SELECT 1" >/dev/null
 
 for _ in $(seq 1 20); do
   if [ "$(docker exec "$REDIS_CONTAINER" redis-cli ping 2>/dev/null || true)" = "PONG" ]; then
@@ -167,8 +167,26 @@ log_step "JOB 6: Real Postgres transactional DB integration tests (talora_import
   npm run test -w apps/web -- --reporter=dot src/test/notification-delivery-db.test.ts
 )
 
-log_step "JOB 7: Production build & git diff hygiene"
+log_step "JOB 7: Production build, seeded cross-role E2E & git diff hygiene"
 npm run build
+(
+  export DATABASE_URL="$SEED_DB_URL"
+  export DIRECT_URL="$SEED_DB_URL"
+  export TALORA_ALLOW_DESTRUCTIVE_SEED=yes
+  export NODE_ENV=test
+  npm run prisma:seed -w packages/database
+  PORT=3105 HOSTNAME=127.0.0.1 NODE_ENV=production npm exec -w apps/web -- next start -H 127.0.0.1 -p 3105 >/tmp/talora-ci-next-$$.log 2>&1 &
+  next_pid=$!
+  trap 'kill "$next_pid" >/dev/null 2>&1 || true; wait "$next_pid" >/dev/null 2>&1 || true; rm -f "/tmp/talora-ci-next-$$.log"' EXIT
+  for _ in $(seq 1 30); do
+    if curl -fsS http://127.0.0.1:3105/api/v1/health >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+  curl -fsS http://127.0.0.1:3105/api/v1/health >/dev/null
+  E2E_BASE_URL=http://127.0.0.1:3105 node scripts/verify-cross-role-e2e.mjs
+)
 git checkout -- apps/web/next-env.d.ts 2>/dev/null || true
 git diff --check
 

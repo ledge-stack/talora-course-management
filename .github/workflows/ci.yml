@@ -308,6 +308,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [security-audit, typecheck, lint, unit-tests, validate-db-schema, validate-existing-db-upgrade]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: talora
+          POSTGRES_PASSWORD: talorapassword
+          POSTGRES_DB: talora_seed_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -325,6 +339,28 @@ jobs:
 
       - name: Build all workspaces
         run: npm run build
+
+      - name: Verify seeded cross-role web E2E suite
+        env:
+          DATABASE_URL: postgresql://talora:talorapassword@localhost:5432/talora_seed_disposable
+          DIRECT_URL: postgresql://talora:talorapassword@localhost:5432/talora_seed_disposable
+          JWT_SECRET: ci-disposable-local-setup-secret-at-least-32-characters
+          TALORA_ALLOW_DESTRUCTIVE_SEED: 'yes'
+          NODE_ENV: test
+        run: |
+          npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+          npm run prisma:seed -w packages/database
+          PORT=3105 HOSTNAME=127.0.0.1 NODE_ENV=production npm exec -w apps/web -- next start -H 127.0.0.1 -p 3105 >/tmp/talora-ci-next.log 2>&1 &
+          next_pid=$!
+          trap 'kill "$next_pid" >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3105/api/v1/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3105/api/v1/health >/dev/null
+          E2E_BASE_URL=http://127.0.0.1:3105 node scripts/verify-cross-role-e2e.mjs
 
   # ─────────────────────────────────────────────
   # JOB 6: PR-only checks (title, size, labels)
