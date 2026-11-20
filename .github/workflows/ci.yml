@@ -217,6 +217,17 @@ jobs:
           TALORA_LOCAL_SMOKE: '1'
         run: bash scripts/smoke-local-startup.sh
 
+      - name: Verify repeatable synthetic seed on disposable DB
+        env:
+          SEED_DATABASE_URL: postgresql://talora:talorapassword@localhost:5432/talora_seed_disposable
+          TALORA_ALLOW_DESTRUCTIVE_SEED: 'yes'
+          NODE_ENV: test
+        run: |
+          printf 'CREATE DATABASE talora_seed_disposable;\n' | npx prisma db execute --schema=packages/database/prisma/schema.prisma --stdin
+          DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+          DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npm run prisma:seed -w packages/database
+          DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npm run prisma:seed -w packages/database
+
   # Test upgrading an existing installation as well as creating a fresh one.
   # This database is disposable and contains synthetic data only.
   validate-existing-db-upgrade:

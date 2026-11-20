@@ -13,6 +13,7 @@ PREFLIGHT_FILE="/tmp/talora-preflight-$$.txt"
 TALORA_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/taloradb"
 LEGACY_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/legacydb"
 IMPORT_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/talora_import_test"
+SEED_DB_URL="postgresql://talora:talorapassword@127.0.0.1:${PG_PORT}/talora_seed_disposable"
 LOCAL_REDIS_URL="redis://127.0.0.1:${REDIS_PORT}"
 LOCAL_JWT_SECRET="ci-disposable-local-example-secret-32-chars"
 
@@ -57,6 +58,7 @@ done
 
 docker exec "$PG_CONTAINER" psql -U talora -d taloradb -c "CREATE DATABASE legacydb;" >/dev/null
 docker exec "$PG_CONTAINER" psql -U talora -d taloradb -c "CREATE DATABASE talora_import_test;" >/dev/null
+docker exec "$PG_CONTAINER" psql -U talora -d taloradb -c "CREATE DATABASE talora_seed_disposable;" >/dev/null
 
 # Override any workspace .env database/redis settings with disposable local containers
 export DATABASE_URL="$TALORA_DB_URL"
@@ -100,6 +102,18 @@ node scripts/check-login-db-ready.cjs
 node scripts/test-reapplication-migration.cjs
 node scripts/test-divergent-migration-reconciliation.cjs
 TALORA_LOCAL_SMOKE=1 bash scripts/smoke-local-startup.sh
+(
+  export DATABASE_URL="$SEED_DB_URL"
+  export DIRECT_URL="$SEED_DB_URL"
+  export TALORA_ALLOW_DESTRUCTIVE_SEED=yes
+  export NODE_ENV=test
+  npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+  npm run prisma:seed -w packages/database
+  npm run prisma:seed -w packages/database
+  seed_counts="$(docker exec "$PG_CONTAINER" psql -U talora -d talora_seed_disposable -tAc 'SELECT (SELECT count(*) FROM "Institution") || '\'','\'' || (SELECT count(*) FROM "User") || '\'','\'' || (SELECT count(*) FROM "CourseOffering") || '\'','\'' || (SELECT count(*) FROM "Group");')"
+  echo "Repeatable disposable seed counts (Institution,User,CourseOffering,Group): $seed_counts"
+  [ "$seed_counts" = "2,14,4,4" ]
+)
 
 log_step "JOB 5: Validate existing database upgrade path (legacydb)"
 (

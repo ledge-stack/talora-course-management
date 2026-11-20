@@ -92,20 +92,23 @@ SMTP credentials and a verified sender are needed for real password-reset email.
 
 ```bash
 docker compose up -d postgres redis
+docker compose ps
 docker compose exec -T postgres pg_isready -U talora -d taloradb
 docker compose exec -T redis redis-cli ping
 ```
 
-Wait until PostgreSQL accepts connections and Redis responds `PONG` before proceeding. Compose does not configure health checks or persistent volumes; removing or recreating containers can discard local data. MinIO is optional and is not a substitute for the R2 configuration used by the current course-material upload code.
-
-If you need the optional MinIO container, start it with `docker compose up -d minio` and check `curl -f http://localhost:9000/minio/health/ready`. It requires access to its image registry and has no Compose health check. It is not required for the web startup below.
+`docker-compose.yml` defines built-in health checks for `postgres` (`pg_isready`), `redis` (`redis-cli ping`), and optional `minio` (`/minio/health/ready`). Wait until `postgres` and `redis` report `healthy` in `docker compose ps` before running migrations or starting servers. Local Compose containers do not mount persistent volumes by default, so recreating containers resets local data. MinIO is optional and is not a substitute for the Cloudflare R2 configuration used in course-material storage; environments whose container registry blocks `minio/minio` image pulls cannot verify the optional MinIO service locally without an alternative registry credential.
 
 ```bash
 npm run prisma:generate -w packages/database
 npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
 ```
 
-Run migrations only against the disposable database selected in `DATABASE_URL`. The legacy seed is not required to start the app and is not yet a verified fixture.
+Run migrations only against the disposable database selected in `DATABASE_URL`. Starting the app does not require seeding, and you can verify the complete local suite against ephemeral Docker Postgres and Redis with:
+
+```bash
+npm run ci:local
+```
 
 ### 5. Start and check the web app
 
@@ -120,15 +123,21 @@ curl -f http://localhost:3000/api/v1/health
 
 To start the separate legacy background worker when needed, use `npm run dev -w apps/worker` in another shell after exporting `.env`. The root `npm run dev` starts both web and worker; the worker requires Redis. The current web roster-import path does not enqueue its `import-jobs` queue, so starting it is not required for the web import flow.
 
-### Destructive development seed
+### Repeatable disposable synthetic seed
 
-The legacy Prisma seed deletes existing records and is not yet a verified current-schema fixture. Do not use it with real data. It refuses to run unless `NODE_ENV` is `development` or `test`, `TALORA_ALLOW_DESTRUCTIVE_SEED=yes`, and `DATABASE_URL` points to a local PostgreSQL database named `talora_seed_disposable` (optionally with `schema=public`). For example, after creating and migrating a truly disposable local database:
+`packages/database/prisma/seed.ts` clears and reseeds **synthetic non-production fixtures** (two institutions, a multi-cohort curriculum plan, offerings, synthetic admin/rep/group-leader/student/limited-access accounts, active + archived groups, coursework, and issues — zero real contact details or production secrets). It fails closed unless `NODE_ENV` is `development` or `test`, `VERCEL_ENV` is not `production`, `TALORA_ALLOW_DESTRUCTIVE_SEED=yes`, and `DATABASE_URL` points to a local PostgreSQL database named `talora_seed_disposable` (optionally with `schema=public`).
 
 ```bash
-NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes DATABASE_URL='postgresql://user:password@localhost:5432/talora_seed_disposable?schema=public' npx prisma db seed --schema=packages/database/prisma/schema.prisma
+NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes \
+  DATABASE_URL='postgresql://talora:talorapassword@127.0.0.1:5432/talora_seed_disposable?schema=public' \
+  npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
+
+NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes \
+  DATABASE_URL='postgresql://talora:talorapassword@127.0.0.1:5432/talora_seed_disposable?schema=public' \
+  npm run prisma:seed -w packages/database
 ```
 
-The same safeguard applies to the legacy cleanup, import undo, bulk verification, and timetable fixture scripts. These are not production recovery tools. The name and local address are safeguards, not proof that the database is disposable: never point a tunnel or proxy at real data. A replacement, repeatable synthetic fixture is tracked in issue #19.
+The same `assertSafeSeedTarget` guard applies to the legacy maintenance/verification scripts in `packages/database/`. The name and local address are safeguards, not proof that a database is disposable: never point a tunnel or proxy at production data.
 
 ---
 
