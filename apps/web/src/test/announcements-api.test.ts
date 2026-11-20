@@ -175,21 +175,28 @@ describe('announcements API', () => {
     );
     expect(txNotificationCreateMany).toHaveBeenCalledWith({
       data: [
-        {
+        expect.objectContaining({
           userId: 'student-1',
           title: 'New Announcement',
           message: 'Room change',
           referenceId: 'ann-1',
           referenceType: 'ANNOUNCEMENT',
-        },
-        {
+          deliveryChannel: 'IN_APP',
+          deliveryStatus: 'DELIVERED',
+          dedupeKey: 'announcement:ann-1:student-1',
+        }),
+        expect.objectContaining({
           userId: 'student-2',
           title: 'New Announcement',
           message: 'Room change',
           referenceId: 'ann-1',
           referenceType: 'ANNOUNCEMENT',
-        },
+          deliveryChannel: 'IN_APP',
+          deliveryStatus: 'DELIVERED',
+          dedupeKey: 'announcement:ann-1:student-2',
+        }),
       ],
+      skipDuplicates: true,
     });
   });
 

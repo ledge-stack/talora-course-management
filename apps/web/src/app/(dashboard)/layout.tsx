@@ -49,7 +49,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                      || payload.roles[0];
                      
         userRole = topRole?.role?.replace('_', ' ')?.toLowerCase() || 'Student';
-        unreadCount = await db.notification.count({ where: { userId: user.id, isRead: false } });
+        unreadCount = await db.notification.count({
+          where: { userId: user.id, isRead: false, deliveryStatus: 'DELIVERED' },
+        });
 
         // Fetch available offerings for this user
         // We look at their enrollments

@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { parsePositiveInt, validateCreateAssignmentInput } from '@/lib/academic-work-validation';
+import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -116,14 +117,17 @@ export async function POST(request: Request) {
       });
 
       if (enrollments.length > 0) {
-        await tx.notification.createMany({
-          data: enrollments.map(enrollment => ({
+        await recordInAppNotifications(
+          tx,
+          enrollments.map(enrollment => ({
             userId: enrollment.studentId,
             title: `New Assignment: ${parsed.data.title}`,
             message: `A new ${parsed.data.type.toLowerCase()} has been posted. Due: ${parsed.data.dueDate.toLocaleDateString()}`,
-            isRead: false,
+            referenceId: created.id,
+            referenceType: 'ASSIGNMENT',
+            dedupeKey: buildNotificationDedupeKey(['assignment', created.id, enrollment.studentId]),
           })),
-        });
+        );
       }
 
       await tx.auditLog.create({

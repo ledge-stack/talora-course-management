@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { ALLOWED_ISSUE_TRANSITIONS, type IssueStatus, validateUpdateIssueInput } from '@/lib/academic-work-validation';
+import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -191,13 +192,19 @@ export async function PATCH(
 
       if (current.studentId) {
         const noteSuffix = nextNotes ? ` Note: ${nextNotes}` : '';
-        await tx.notification.create({
-          data: {
-            userId: current.studentId,
-            title: 'Issue Updated',
-            message: `Your issue "${current.title}" is now marked as ${parsed.data.status}.${noteSuffix}`,
-            isRead: false,
-          },
+        await recordInAppNotification(tx, {
+          userId: current.studentId,
+          title: 'Issue Updated',
+          message: `Your issue "${current.title}" is now marked as ${parsed.data.status}.${noteSuffix}`,
+          referenceId: id,
+          referenceType: 'ISSUE',
+          dedupeKey: buildNotificationDedupeKey([
+            'issue',
+            id,
+            parsed.data.status,
+            updatedIssue.updatedAt.toISOString(),
+            current.studentId,
+          ]),
         });
       }
 

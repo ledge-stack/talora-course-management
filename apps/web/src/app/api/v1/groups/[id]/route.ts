@@ -1,5 +1,5 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { buildNotificationDedupeKey, recordInAppNotifications } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -144,16 +144,17 @@ export async function DELETE(
             ...pendingRequests.map(req => req.studentId),
           ]));
           if (affectedStudentIds.length > 0) {
-            await tx.notification.createMany({
-              data: affectedStudentIds.map(studentId => ({
+            await recordInAppNotifications(
+              tx,
+              affectedStudentIds.map(studentId => ({
                 userId: studentId,
                 title: 'Group archived',
                 message: `${current.name} was archived. You can now join or create another active group.`,
                 referenceId: current.id,
                 referenceType: 'GROUP_ARCHIVED',
-                isRead: false,
+                dedupeKey: buildNotificationDedupeKey(['group-archived', current.id, studentId]),
               })),
-            });
+            );
           }
 
           await tx.auditLog.create({

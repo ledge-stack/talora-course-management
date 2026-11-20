@@ -1,5 +1,6 @@
 import { addGroupMember, GroupTransferStateConflict, removeGroupMember, transferGroupMember } from '@/lib/group-membership';
 import { loadCurrentScope, canManageOffering, UnauthorizedError } from '@/lib/authorization';
+import { buildNotificationDedupeKey, recordInAppNotification } from '@/lib/notifications';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -98,15 +99,18 @@ export async function PATCH(
           }),
         },
       });
-      await tx.notification.create({
-        data: {
-          userId: changeRequest.studentId,
-          title: decisionStatus === 'APPROVED' ? 'Group request approved' : 'Group request declined',
-          message,
-          referenceId: changeRequest.id,
-          referenceType: 'GROUP_CHANGE_REQUEST',
-          isRead: false,
-        },
+      await recordInAppNotification(tx, {
+        userId: changeRequest.studentId,
+        title: decisionStatus === 'APPROVED' ? 'Group request approved' : 'Group request declined',
+        message,
+        referenceId: changeRequest.id,
+        referenceType: 'GROUP_CHANGE_REQUEST',
+        dedupeKey: buildNotificationDedupeKey([
+          'group-request',
+          changeRequest.id,
+          decisionStatus,
+          changeRequest.studentId,
+        ]),
       });
     };
 
