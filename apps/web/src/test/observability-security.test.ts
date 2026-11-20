@@ -97,12 +97,14 @@ describe('@talora/observability', () => {
 
   it('redacts sensitive fields, tokens, identifiers, credentials, and handles circular structures', () => {
     const raw = redactSensitiveString(
-      'Bearer tok.abc.def postgres://syntheticuser:syntheticpass@db.example.test:5432/talora mail=student@synthetic.example.test tel=+256700123456',
+      'Bearer tok.abc.def postgres://syntheticuser:syntheticpass@db.example.test:5432/talora mail=student@synthetic.example.test tel=+256700123456 studentNumber=2500700011 reg=25/U/00011',
     );
     expect(raw).not.toContain('tok.abc.def');
     expect(raw).not.toContain('syntheticpass');
     expect(raw).not.toContain('student@synthetic.example.test');
     expect(raw).not.toContain('+256700123456');
+    expect(raw).not.toContain('2500700011');
+    expect(raw).not.toContain('25/U/00011');
 
     const payload: Record<string, unknown> = {
       action: 'TEST_AUDIT',

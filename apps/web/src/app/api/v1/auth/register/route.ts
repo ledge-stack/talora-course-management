@@ -7,6 +7,7 @@ import { rateLimit } from '@/lib/rateLimit';
 import { verifyFirebaseToken } from '@/lib/firebase-admin';
 import { createOtp, hashOtp } from '@/lib/otp';
 import { isSchoolEmailAddress } from '@/lib/school-email';
+import { POLICY_VERSION } from '@/lib/policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,6 +129,19 @@ export async function POST(req: NextRequest) {
         role: 'STUDENT'
       }
     });
+
+    if (db.auditLog?.create) {
+      await db.auditLog.create({
+        data: {
+          userId: newUser.id,
+          action: 'POLICY_CONSENT_RECORDED',
+          details: JSON.stringify({
+            policyVersion: POLICY_VERSION,
+            channel: 'web-register',
+          }),
+        },
+      });
+    }
 
     const emailVerification = await sendEmail({
       to: email,

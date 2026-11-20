@@ -137,7 +137,7 @@ NODE_ENV=development TALORA_ALLOW_DESTRUCTIVE_SEED=yes \
   npm run prisma:seed -w packages/database
 ```
 
-The same `assertSafeSeedTarget` guard applies to the legacy maintenance/verification scripts in `packages/database/`. The name and local address are safeguards, not proof that a database is disposable: never point a tunnel or proxy at production data.
+The `assertSafeSeedTarget` guard applies to `packages/database/prisma/seed.ts`. All destructive reset, retention cleanup, and backup-restore rehearsal utilities live exclusively in [`scripts/ops/`](scripts/ops/README.md), block production targets, default to dry-run preview mode, and require explicit `--apply --confirm=...` flags for writes. Never point a tunnel or proxy at production data.
 
 ---
 
@@ -167,6 +167,9 @@ npm run format
 - [OpenAPI Specification](packages/contracts/openapi.yaml)
 - [Infrastructure & Deployment Guide](infrastructure/deployment/README.md)
 - [Course Materials & R2 Setup](docs/COURSE_MATERIALS.md)
+- [Privacy Operations, Retention & Processors](docs/PRIVACY_AND_RETENTION.md)
+- [Operations & Backup/Restore Runbook](docs/OPERATIONS_RUNBOOK.md)
+- [Guarded Operations Scripts (`scripts/ops/`)](scripts/ops/README.md)
 
 ---
 

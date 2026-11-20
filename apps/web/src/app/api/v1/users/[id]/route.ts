@@ -6,6 +6,7 @@ import { db } from '@talora/database';
 import { sendEmail } from '@/lib/email';
 import { cookies } from 'next/headers';
 import { verifyFirebaseToken } from '@/lib/firebase-admin';
+import { POLICY_VERSION } from '@/lib/policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,6 +149,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         select: { id: true, fullName: true, email: true, studentNumber: true,
           registrationNumber: true, phoneNumber: true, acceptedTerms: true, isActive: true },
       });
+      if (acceptedTerms === true && !currentUser.acceptedTerms && db.auditLog?.create) {
+        await db.auditLog.create({
+          data: {
+            userId: currentUser.id,
+            action: 'POLICY_CONSENT_RECORDED',
+            details: JSON.stringify({
+              policyVersion: POLICY_VERSION,
+              channel: 'profile-onboarding',
+            }),
+          },
+        });
+      }
     } catch (error) {
       const prismaError = error as { code?: string; meta?: { target?: unknown } };
       const target = Array.isArray(prismaError.meta?.target) ? prismaError.meta?.target.join(' ') : String(prismaError.meta?.target ?? '');

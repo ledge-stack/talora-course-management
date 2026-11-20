@@ -92,6 +92,7 @@ npm test -w packages/observability --if-present
 npm test -w packages/contracts --if-present
 npm test -w apps/worker --if-present
 node --test packages/database/prisma/seed-safety.test.cjs
+node --test scripts/ops/ops-safety.test.cjs
 npm run test -w apps/web
 
 log_step "JOB 4: Validate fresh database schema & local startup smoke"
@@ -113,6 +114,10 @@ TALORA_LOCAL_SMOKE=1 bash scripts/smoke-local-startup.sh
   seed_counts="$(docker exec "$PG_CONTAINER" psql -U talora -d talora_seed_disposable -tAc 'SELECT (SELECT count(*) FROM "Institution") || '\'','\'' || (SELECT count(*) FROM "User") || '\'','\'' || (SELECT count(*) FROM "CourseOffering") || '\'','\'' || (SELECT count(*) FROM "Group");')"
   echo "Repeatable disposable seed counts (Institution,User,CourseOffering,Group): $seed_counts"
   [ "$seed_counts" = "2,14,4,4" ]
+  node scripts/ops/retention-cleanup.cjs
+  node scripts/ops/retention-cleanup.cjs --apply --confirm=CONFIRM:talora_seed_disposable
+  post_retention_counts="$(docker exec "$PG_CONTAINER" psql -U talora -d talora_seed_disposable -tAc 'SELECT (SELECT count(*) FROM "Institution") || '\'','\'' || (SELECT count(*) FROM "User") || '\'','\'' || (SELECT count(*) FROM "CourseOffering") || '\'','\'' || (SELECT count(*) FROM "Group");')"
+  [ "$post_retention_counts" = "2,14,4,4" ]
 )
 
 log_step "JOB 5: Validate existing database upgrade path (legacydb)"

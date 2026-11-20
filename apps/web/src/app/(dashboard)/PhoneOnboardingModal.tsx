@@ -197,7 +197,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
                 style={{ marginTop: '0.2rem', width: '20px', height: '20px', accentColor: 'var(--color-primary)', flexShrink: 0 }}
               />
               <span style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'underline' }}>terms and conditions</a> regarding data usage for academic coordination on this platform.
+                I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'underline' }}>Terms and Conditions</a> and acknowledge the <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'underline' }}>Privacy Notice</a> for academic coordination.
               </span>
             </label>}
 

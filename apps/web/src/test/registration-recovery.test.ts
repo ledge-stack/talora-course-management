@@ -4,6 +4,7 @@ vi.mock('@talora/database', () => ({ db: {
   user: { findUnique: vi.fn(), create: vi.fn() },
   userRole: { create: vi.fn() },
   institution: { findFirst: vi.fn() },
+  auditLog: { create: vi.fn() },
 } }));
 vi.mock('@talora/auth', () => ({ hashPassword: vi.fn().mockResolvedValue('hashed-password') }));
 vi.mock('@/lib/rateLimit', () => ({ rateLimit: vi.fn().mockResolvedValue({ success: true }) }));
@@ -16,6 +17,7 @@ vi.mock('@/lib/otp', () => ({ createOtp: vi.fn().mockReturnValue('123456'), hash
 
 import { db } from '@talora/database';
 import { verifyFirebaseToken } from '@/lib/firebase-admin';
+import { POLICY_VERSION } from '@/lib/policy';
 import { POST } from '../app/api/v1/auth/register/route';
 
 describe('registration delivery recovery', () => {
@@ -44,6 +46,15 @@ describe('registration delivery recovery', () => {
     expect(db.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
       phoneVerifiedAt: expect.any(Date), isEmailVerified: false, verificationToken: 'hashed-code',
     }) }));
+    expect(db.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: 'student-1',
+          action: 'POLICY_CONSENT_RECORDED',
+          details: expect.stringContaining(POLICY_VERSION),
+        }),
+      }),
+    );
   });
 
   it('does not create an account if the Firebase token belongs to another number', async () => {
