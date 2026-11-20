@@ -1,6 +1,6 @@
 # Talora workflow and interface rebuild plan
 
-**Status:** In progress. This is the delivery plan for the November 2026 source and public-screen audit. Product rules in `PRODUCT.md`, the Roll-Call identity in `DESIGN.md`, and the broader recovery plan in `docs/TALORA_RECOVERY_PLAN.md` remain authoritative.
+**Status:** Core web slices delivered (`#77`–`#83` and `#61`); final cross-role integration validation and release gates tracked in `#84` and `#55`. Product rules in `PRODUCT.md`, the Roll-Call identity in `DESIGN.md`, navigation standards in `docs/NAVIGATION_AND_UX_GUIDE.md`, and the broader recovery plan in `docs/TALORA_RECOVERY_PLAN.md` remain authoritative.
 
 ## Outcome and sequence
 
@@ -28,7 +28,7 @@ Ship this in focused PRs, in order. Do not merge a dependent slice while its pre
 
 Each step is a separate PR or a small pair of backend/client PRs when a contract migration requires it. Backend authorization and state changes land before a dependent UI; no client-only hiding counts as a privacy fix. The accessibility token, focus, and motion work is independent of those dependencies and can land early.
 
-**Current delivery:** the first trust slice in [PR #72](https://github.com/ledge-stack/talora-course-management/pull/72) and the independent accessibility foundation in [PR #74](https://github.com/ledge-stack/talora-course-management/pull/74) are merged. [PR #76](https://github.com/ledge-stack/talora-course-management/pull/76) handles failed email delivery, returning account verification, and phone-proof reuse after a failed Talora API write. It does not prove production Firebase SMS delivery or complete slice 2. Issues #58 and #61 remain open for the broader work; #57, #59, #60, and #62 are closed groundwork trackers. The focused remaining work is tracked in #77–#84.
+**Current delivery:** All web workflow slices (`#77` activation/verification, `#78` enrollment policy/states, `#79` group discovery/privacy, `#80` prioritized representative queue/decisions, `#82` 4-step academic-year preview/publish, and `#83` role navigation/WCAG AA shell polish alongside `#61`) have landed on `master`, plus `#109`/`#111`/`#113` and multi-format course materials (`#61`). Detailed role navigation and verification boundaries are documented in `docs/NAVIGATION_AND_UX_GUIDE.md`; remaining rollout rehearsal and cross-role verification live in `#84` and `#63`.
 
 ## Interaction contracts
 

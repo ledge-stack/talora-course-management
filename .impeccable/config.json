@@ -6,5 +6,15 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "*",
+        "files": ["apps/web/src/app/globals.css"],
+        "reason": "DESIGN.md Roll-Call Identity establishes Inter alongside Fraunces and JetBrains Mono; preserve existing design language for refinements."
+      }
+    ]
   }
 }

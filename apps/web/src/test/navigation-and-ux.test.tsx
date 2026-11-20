@@ -1,0 +1,262 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  getNavigationSections,
+  getRouteBreadcrumb,
+  isNavItemActive,
+  type ActiveOfferingSummary,
+} from '@/lib/navigation';
+import SidebarNav from '../app/(dashboard)/SidebarNav';
+import DashboardClientShell from '../app/(dashboard)/DashboardClientShell';
+import CourseSwitcher from '../components/CourseSwitcher';
+
+const mockPathname = vi.hoisted(() => vi.fn(() => '/'));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+    refresh: vi.fn(),
+  }),
+  usePathname: () => mockPathname(),
+}));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('next-themes', () => ({
+  useTheme: () => ({
+    resolvedTheme: 'dark',
+    setTheme: vi.fn(),
+  }),
+}));
+vi.mock('../components/CommandPalette', () => ({
+  default: () => null,
+}));
+
+function parseThemeTokens(css: string, blockSelector: ':root' | "[data-theme='light']"): Record<string, string> {
+  const escaped = blockSelector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\n\\}`, 'm'));
+  if (!match) {
+    throw new Error(`Could not find token block ${blockSelector}`);
+  }
+  const tokens: Record<string, string> = {};
+  const lineRegex = /--([a-z0-9-]+)\s*:\s*([^;]+);/gi;
+  let entry: RegExpExecArray | null;
+  while ((entry = lineRegex.exec(match[1])) !== null) {
+    tokens[`--${entry[1]}`] = entry[2].trim();
+  }
+  return tokens;
+}
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const rgb = [0, 2, 4].map(offset => {
+    const channel = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+const SAMPLE_OFFERING: ActiveOfferingSummary = {
+  id: 'off-1',
+  unitCode: 'CSC2100',
+  unitTitle: 'Very Long Distributed Systems Engineering Title',
+  className: 'BSCS Year 2 Day Stream Cohort A',
+  termName: 'Semester 1 2026/2027',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockPathname.mockReturnValue('/');
+});
+
+describe('role navigation, offering context, accessibility landmarks, and WCAG AA tokens', () => {
+  it('groups menus by role task model without exposing unauthorized admin/rep links to students', () => {
+    const studentSections = getNavigationSections({ isAdmin: false, isRep: false });
+    const studentHrefs = studentSections.flatMap(s => s.items.map(i => i.href));
+    expect(studentSections.map(s => s.label)).toEqual(['Home', 'Coursework', 'Groups', 'Updates']);
+    expect(studentHrefs).not.toContain('/roster');
+    expect(studentHrefs).not.toContain('/admin/academic-planning');
+    expect(studentHrefs).not.toContain('/groups/requests');
+
+    const repSections = getNavigationSections({ isAdmin: false, isRep: true });
+    const repHrefs = repSections.flatMap(s => s.items.map(i => i.href));
+    expect(repSections.map(s => s.label)).toEqual([
+      'Overview',
+      'People',
+      'Groups',
+      'Coursework',
+      'Communications',
+      'Course setup',
+    ]);
+    expect(repHrefs).toContain('/roster');
+    expect(repHrefs).toContain('/groups/requests');
+    expect(repHrefs).toContain('/curriculum-suggestions');
+    expect(repHrefs).not.toContain('/admin/academic-planning');
+
+    const adminSections = getNavigationSections({ isAdmin: true, isRep: false });
+    const adminHrefs = adminSections.flatMap(s => s.items.map(i => i.href));
+    expect(adminSections.map(s => s.label)).toEqual([
+      'Overview',
+      'Institution',
+      'Course operations',
+      'Coursework & updates',
+    ]);
+    expect(adminHrefs).toContain('/admin/academic-planning');
+    expect(adminHrefs).toContain('/admin/institutions');
+    expect(adminHrefs).toContain('/roster');
+  });
+
+  it('highlights deepest matching route prefix cleanly for aria-current and builds readable breadcrumbs', () => {
+    const allHrefs = ['/roster', '/roster/import', '/groups', '/groups/requests', '/assignments'];
+
+    expect(isNavItemActive('/groups/requests', '/groups/requests', allHrefs)).toBe(true);
+    expect(isNavItemActive('/groups/requests', '/groups', allHrefs)).toBe(false);
+    expect(isNavItemActive('/roster/import', '/roster', allHrefs)).toBe(false);
+    expect(isNavItemActive('/assignments/asg-123', '/assignments', allHrefs)).toBe(true);
+    expect(isNavItemActive('/enroll', '/', allHrefs)).toBe(false);
+
+    expect(getRouteBreadcrumb('/')).toEqual({ title: 'Home' });
+    expect(getRouteBreadcrumb('/groups/requests')).toEqual({ section: 'Groups', title: 'Group change requests' });
+    expect(getRouteBreadcrumb('/admin/academic-planning')).toEqual({ section: 'Institution', title: 'Academic planning' });
+    expect(getRouteBreadcrumb('/assignments/asg-1')).toEqual({ section: 'Coursework', title: 'Assignments' });
+  });
+
+  it('renders SidebarNav with semantic sections, active offering + term context, and aria-current="page"', () => {
+    mockPathname.mockReturnValue('/groups/requests');
+
+    const repHtml = renderToStaticMarkup(
+      <SidebarNav
+        isAdmin={false}
+        isRep={true}
+        userName="Synthetic Rep"
+        userInitials="SR"
+        unreadCount={3}
+        activeOfferingSummary={SAMPLE_OFFERING}
+      />,
+    );
+
+    expect(repHtml).toContain('Dashboard &amp; queue');
+    expect(repHtml).toContain('Group requests');
+    expect(repHtml).toContain('Active offering');
+    expect(repHtml).toContain('CSC2100 — Very Long Distributed Systems Engineering Title');
+    expect(repHtml).toContain('BSCS Year 2 Day Stream Cohort A · Semester 1 2026/2027');
+    expect(repHtml).toContain('href="/groups/requests"');
+    expect(repHtml).toContain('aria-current="page"');
+    expect(repHtml).not.toContain('href="/admin/academic-planning"');
+
+    mockPathname.mockReturnValue('/');
+    const studentHtml = renderToStaticMarkup(
+      <SidebarNav
+        isAdmin={false}
+        isRep={false}
+        userName="Synthetic Student"
+        userInitials="SS"
+        activeOfferingSummary={SAMPLE_OFFERING}
+      />,
+    );
+    expect(studentHtml).toContain('Course enrollment');
+    expect(studentHtml).not.toContain('Class roster');
+    expect(studentHtml).not.toContain('Institution setup');
+  });
+
+  it('renders DashboardClientShell and CourseSwitcher with skip link, main target, breadcrumb nav, mobile drawer controls, and offering/term context', () => {
+    mockPathname.mockReturnValue('/groups/requests');
+
+    const shellHtml = renderToStaticMarkup(
+      <DashboardClientShell
+        canAccessRoster={true}
+        isRep={true}
+        isAdmin={false}
+        activeOfferingSummary={SAMPLE_OFFERING}
+        sidebarContent={<div>Nav content</div>}
+        topbarContent={
+          <CourseSwitcher
+            activeOfferingId="off-1"
+            availableOfferings={[
+              {
+                id: 'off-1',
+                unit: { code: 'CSC2100', title: 'Systems' },
+                class: { name: 'BSCS Year 2' },
+                term: { name: 'Semester 1 2026/2027' },
+              },
+            ]}
+          />
+        }
+      >
+        <p>Page body</p>
+      </DashboardClientShell>,
+    );
+
+    expect(shellHtml).toContain('class="skip-link"');
+    expect(shellHtml).toContain('href="#main-content"');
+    expect(shellHtml).toContain('id="main-content"');
+    expect(shellHtml).toContain('aria-label="Breadcrumb"');
+    expect(shellHtml).toContain('Group change requests');
+    expect(shellHtml).toContain('aria-label="Close navigation"');
+    expect(shellHtml).toContain('aria-controls="primary-sidebar"');
+    expect(shellHtml).toContain('CSC2100 · Semester 1 2026/2027');
+    expect(shellHtml).toContain('aria-label="Current course offering"');
+    expect(shellHtml).toContain('CSC2100 · Systems · BSCS Year 2 · Semester 1 2026/2027');
+  });
+
+  it('enforces >= 4.5:1 WCAG AA contrast ratios across dark and light tokens and removes feTurbulence noise', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+    expect(css).not.toContain('feTurbulence');
+
+    const dark = parseThemeTokens(css, ':root');
+    const light = parseThemeTokens(css, "[data-theme='light']");
+
+    const darkFgKeys = [
+      '--color-text-primary',
+      '--color-text-secondary',
+      '--color-text-muted',
+      '--color-primary',
+      '--color-success',
+      '--color-danger',
+      '--color-warning',
+      '--color-info',
+    ];
+    for (const fgKey of darkFgKeys) {
+      for (const bgKey of ['--color-bg-base', '--color-bg-surface', '--color-bg-sidebar']) {
+        expect(contrastRatio(dark[fgKey], dark[bgKey]), `dark ${fgKey} on ${bgKey}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrastRatio('#ffffff', dark['--color-primary-btn']), 'dark primary button white text').toBeGreaterThanOrEqual(4.5);
+
+    const lightFgKeys = [
+      '--color-text-primary',
+      '--color-text-secondary',
+      '--color-text-muted',
+      '--color-primary',
+      '--color-success',
+      '--color-danger',
+      '--color-warning',
+      '--color-info',
+    ];
+    for (const fgKey of lightFgKeys) {
+      for (const bgKey of ['--color-bg-base', '--color-bg-surface', '--color-bg-sidebar']) {
+        expect(contrastRatio(light[fgKey], light[bgKey]), `light ${fgKey} on ${bgKey}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrastRatio('#ffffff', light['--color-primary-btn']), 'light primary button white text').toBeGreaterThanOrEqual(4.5);
+  });
+});

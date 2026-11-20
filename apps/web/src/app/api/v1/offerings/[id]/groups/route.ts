@@ -115,8 +115,42 @@ export async function POST(
       }
     }
 
+    let displayName: string | undefined;
+    let isOpen: boolean | undefined;
+    const rawText = await request.text().catch(() => '');
+    if (rawText.trim().length > 0) {
+      let body: unknown;
+      try {
+        body = JSON.parse(rawText);
+      } catch {
+        return NextResponse.json({ code: 'BAD_REQUEST', error: 'Invalid JSON request body.' }, { status: 400 });
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return NextResponse.json({ code: 'BAD_REQUEST', error: 'Request body must be a JSON object.' }, { status: 400 });
+      }
+      const record = body as Record<string, unknown>;
+      if (record.displayName !== undefined && record.displayName !== null) {
+        if (typeof record.displayName !== 'string') {
+          return NextResponse.json({ code: 'BAD_REQUEST', error: 'Display name must be text.' }, { status: 400 });
+        }
+        const trimmed = record.displayName.trim();
+        if (trimmed.length > 60) {
+          return NextResponse.json({ code: 'BAD_REQUEST', error: 'Display name must be 60 characters or fewer.' }, { status: 400 });
+        }
+        if (trimmed.length > 0) displayName = trimmed;
+      }
+      if (record.isOpen !== undefined) {
+        if (typeof record.isOpen !== 'boolean') {
+          return NextResponse.json({ code: 'BAD_REQUEST', error: 'isOpen must be a boolean.' }, { status: 400 });
+        }
+        isOpen = record.isOpen;
+      }
+    }
+
     const newGroup = await createGroupWithNextNumber(offering.id, scope.userId, {
       addLeaderAsMember: isStudent,
+      ...(displayName !== undefined ? { displayName } : {}),
+      ...(isOpen !== undefined ? { isOpen } : {}),
     });
 
     return NextResponse.json({ data: newGroup }, { status: 201 });
