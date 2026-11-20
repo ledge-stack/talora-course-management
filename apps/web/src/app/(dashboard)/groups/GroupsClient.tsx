@@ -10,6 +10,10 @@ import { ConfirmModal, PromptModal } from '@/components/ui/Modals';
 import ClassSettingsModal from './ClassSettingsModal';
 import AssignUngroupedDnD from './AssignUngroupedDnD';
 import ArchiveGroupDialog from './ArchiveGroupDialog';
+import {
+  canShowLeaderContactInJoinContext,
+  getGroupDiscoveryBadges,
+} from '@/lib/activation-state';
 
 type Group = {
   id: string;
@@ -637,54 +641,146 @@ export default function GroupsClient({
       {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" aria-label="Your pending requests">
         <h2 className="text-lg font-semibold">Your pending group requests</h2>
         <p className="text-sm text-text-secondary">Cancelling a request keeps your current group membership.</p>
-        <ul>{pendingGroupIds.map(groupId => <li key={groupId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <span>{localGroups.find(group => group.id === groupId)?.name || 'Group request'} — awaiting a decision</span>
-          {ownRequests.find(item => item.groupId === groupId) && <button className="btn-secondary" disabled={loading} onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequests.find(item => item.groupId === groupId)!.id); }}>Cancel request</button>}
-        </li>)}</ul>
+        <ul>{pendingGroupIds.map(groupId => {
+          const targetGroup = localGroups.find(group => group.id === groupId);
+          const showContact = !userGroupId && targetGroup && canShowLeaderContactInJoinContext(targetGroup, {
+            isOwnGroup: false,
+            isUserInGroup: !!userGroupId,
+            isPending: true,
+          });
+          return (
+            <li key={groupId} className="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-border-subtle first:border-t-0">
+              <div className="min-w-0">
+                <div className="font-medium break-words">
+                  {targetGroup?.name || 'Group request'} — Request pending
+                </div>
+                {targetGroup && <div className="text-xs text-text-secondary">Leader: {targetGroup.leader}</div>}
+                {showContact && (
+                  <div style={{ marginTop: '0.35rem' }}>
+                    {Object.prototype.hasOwnProperty.call(leaderContacts, groupId) ? (
+                      leaderContacts[groupId] ? (
+                        <a href={`tel:${leaderContacts[groupId]}`} className="inline-flex items-center min-h-[44px]" style={{ fontSize: '0.875rem', color: 'var(--color-accent-teal)' }}>
+                          Call leader ({leaderContacts[groupId]})
+                        </a>
+                      ) : (
+                        <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>No verified phone number available</span>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ minHeight: '44px', fontSize: '0.8125rem' }}
+                        onClick={() => handleShowLeaderContact(groupId)}
+                        disabled={loadingContactFor === groupId}
+                      >
+                        {loadingContactFor === groupId ? 'Loading contact…' : 'Show leader contact'}
+                      </button>
+                    )}
+                    {contactErrors[groupId] && <div role="status" style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>{contactErrors[groupId]}</div>}
+                  </div>
+                )}
+              </div>
+              {ownRequests.find(item => item.groupId === groupId) && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ minHeight: '44px' }}
+                  disabled={loading}
+                  onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequests.find(item => item.groupId === groupId)!.id); }}
+                >
+                  Cancel request
+                </button>
+              )}
+            </li>
+          );
+        })}</ul>
       </section>}
       {cancelTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm request cancellation">
         <h2 className="text-lg font-semibold">Cancel this pending request?</h2>
         <p>Your current membership stays the same. You can submit a new request later.</p>
-        <div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" disabled={loading} onClick={() => void cancelOwnRequest()}>{loading ? 'Cancelling…' : 'Confirm cancellation'}</button><button className="btn-secondary" disabled={loading} onClick={() => setCancelTarget(null)}>Keep request</button></div>
+        <div className="flex flex-wrap gap-2 mt-3"><button type="button" className="btn-primary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => void cancelOwnRequest()}>{loading ? 'Cancelling…' : 'Confirm cancellation'}</button><button type="button" className="btn-secondary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => setCancelTarget(null)}>Keep request</button></div>
       </section>}
       {leaveTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm leaving group">
         <h2 className="text-lg font-semibold">Leave {localGroups.find(group => group.id === leaveTarget)?.name || 'this group'}?</h2>
         <p>You lose access to its member list and group submissions. Your course enrollment stays active. A leader with other members must transfer leadership first.</p>
-        <div className="flex flex-wrap gap-2 mt-3"><button className="btn-primary" disabled={loading} onClick={() => void confirmLeaveGroup()}>{loading ? 'Leaving…' : 'Confirm leave'}</button><button className="btn-secondary" disabled={loading} onClick={() => setLeaveTarget(null)}>Stay in group</button></div>
+        <div className="flex flex-wrap gap-2 mt-3"><button type="button" className="btn-primary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => void confirmLeaveGroup()}>{loading ? 'Leaving…' : 'Confirm leave'}</button><button type="button" className="btn-secondary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => setLeaveTarget(null)}>Stay in group</button></div>
       </section>}
       {joinNotice && <p role="status" className="ledger-panel p-4">{joinNotice}</p>}
       {joinError && <p role="alert" className="ledger-panel p-4">{joinError}</p>}
-      {joinTarget && <form className="ledger-panel p-5" onSubmit={event => { event.preventDefault(); void submitGroupJoin(joinTarget, joinReason.trim()); }}>
-        <h2 className="text-lg font-semibold">{userGroupId ? 'Request a transfer to' : 'Request to join'} {joinTarget.name}</h2>
-        <p className="text-sm text-text-secondary">{userGroupId ? 'You stay in your current group until the request is approved.' : 'The group leader or representative will review your request.'}</p>
-        <label className="flex flex-col gap-2 mt-3" htmlFor="group-join-reason">Reason for your request
-          <textarea id="group-join-reason" className="input" value={joinReason} onChange={event => setJoinReason(event.target.value)} required maxLength={1000} rows={3} disabled={loading} autoFocus />
-        </label>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <button className="btn-primary" type="submit" disabled={loading || !joinReason.trim()}>{loading ? 'Sending…' : 'Send request'}</button>
-          <button className="btn-secondary" type="button" disabled={loading} onClick={() => setJoinTarget(null)}>Cancel</button>
-        </div>
-      </form>}
+      {joinTarget && (
+        <form className="ledger-panel p-5" onSubmit={event => { event.preventDefault(); void submitGroupJoin(joinTarget, joinReason.trim()); }}>
+          <h2 className="text-lg font-semibold">{userGroupId ? 'Request a transfer to' : 'Request to join'} {joinTarget.name}</h2>
+          <p className="text-sm text-text-secondary">
+            {userGroupId
+              ? 'You stay in your current group until the request is approved.'
+              : `This group is closed and accepts join requests reviewed by ${joinTarget.leader} or a class representative.`}
+          </p>
+          {!userGroupId && currentUserId && canShowLeaderContactInJoinContext(joinTarget, {
+            isOwnGroup: false,
+            isUserInGroup: !!userGroupId,
+            isPending: pendingGroupIds.includes(joinTarget.id),
+          }) && (
+            <div className="mt-3 p-3 rounded-md border border-border-subtle bg-bg-base">
+              <div className="text-sm font-medium text-text-primary">Group leader: {joinTarget.leader}</div>
+              <div style={{ marginTop: '0.35rem' }}>
+                {Object.prototype.hasOwnProperty.call(leaderContacts, joinTarget.id) ? (
+                  leaderContacts[joinTarget.id] ? (
+                    <a href={`tel:${leaderContacts[joinTarget.id]}`} className="inline-flex items-center min-h-[44px]" style={{ fontSize: '0.875rem', color: 'var(--color-accent-teal)' }}>
+                      Call leader ({leaderContacts[joinTarget.id]})
+                    </a>
+                  ) : (
+                    <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>No verified phone number available</span>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ minHeight: '44px', fontSize: '0.8125rem' }}
+                    onClick={() => handleShowLeaderContact(joinTarget.id)}
+                    disabled={loadingContactFor === joinTarget.id}
+                  >
+                    {loadingContactFor === joinTarget.id ? 'Loading contact…' : 'Show leader contact'}
+                  </button>
+                )}
+                {contactErrors[joinTarget.id] && (
+                  <div role="status" style={{ fontSize: '0.8125rem', color: 'var(--color-danger)', marginTop: '0.25rem' }}>
+                    {contactErrors[joinTarget.id]}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <label className="flex flex-col gap-2 mt-3" htmlFor="group-join-reason">Reason for your request
+            <textarea id="group-join-reason" className="input" style={{ fontSize: '1rem' }} value={joinReason} onChange={event => setJoinReason(event.target.value)} required maxLength={1000} rows={3} disabled={loading} autoFocus />
+          </label>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <button className="btn-primary" style={{ minHeight: '44px' }} type="submit" disabled={loading || !joinReason.trim()}>{loading ? 'Sending…' : 'Send request'}</button>
+            <button className="btn-secondary" style={{ minHeight: '44px' }} type="button" disabled={loading} onClick={() => setJoinTarget(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
       <div className="ledger-panel groups-container-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
         <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
             <div style={{ position: 'relative', flex: '1 1 200px', minWidth: '150px' }}>
               <svg style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input 
-                type="text" 
+                aria-label="Search groups"
+                type="search"
                 placeholder="Search groups" 
                 className="input"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ paddingLeft: '2.5rem', width: '100%' }}
+                style={{ paddingLeft: '2.5rem', width: '100%', minHeight: '44px', fontSize: '1rem' }}
               />
             </div>
             
             <select 
+              aria-label="Filter groups by status"
               className="select" 
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ flex: '0 0 auto', minWidth: '140px' }}
+              style={{ flex: '0 0 auto', minWidth: '150px', minHeight: '44px', fontSize: '1rem' }}
             >
               <option value="all">All statuses</option>
               <option value="FORMING">Forming</option>
@@ -769,19 +865,24 @@ export default function GroupsClient({
                   const groupRequests = pendingRequests.filter(r => (r.targetGroupId || r.groupId) === group.id);
                   const canManage = isRep || currentUserId === group.leaderId;
                   const isOwnGroup = userGroupId === group.id;
+                  const isPendingRequest = pendingGroupIds.includes(group.id);
                   const isOverCapacity = group.membersCount > group.capacity;
+                  const discoveryBadges = getGroupDiscoveryBadges(group, { isOwnGroup, isPending: isPendingRequest });
+                  const isFull = group.membersCount + (group.reservedPlaces || 0) >= group.capacity;
 
                   return (
                     <tr key={group.id} className={isOwnGroup ? 'highlight-row' : ''}>
                       <td data-label="Group" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span className="font-display">{group.name}</span>
+                          <span className="font-display" style={{ overflowWrap: 'break-word' }}>{group.name}</span>
                           {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span className="text-xs text-text-muted">Group {group.sequenceNumber}</span>}
                           {isOwnGroup && (
                             <a href="/groups/mine" className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none' }}>
-                              Your group →
+                              Your group
                             </a>
                           )}
+                          {isPendingRequest && <span className="badge badge-warning">Request pending</span>}
+                          {isFull && !(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-warning">Full</span>}
                           
                           {isOverCapacity && (
                             <span 
@@ -810,12 +911,16 @@ export default function GroupsClient({
                               style={{ cursor: 'pointer', border: 'none', background: group.isOpen ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.05)' }}
                               title="Click to toggle group open/closed"
                             >
-                              {group.isOpen ? 'Open' : 'Invite only'}
+                              {group.isOpen ? 'Open' : 'Closed · Request only'}
                             </button>
                           ) : (
-                            <span className={`badge ${group.isOpen ? 'badge-primary' : 'badge-subtle'}`}>
-                              {group.isOpen ? 'Open' : 'Invite only'}
-                            </span>
+                            discoveryBadges
+                              .filter(b => b.label === 'Open' || b.label === 'Closed · Request only')
+                              .map(b => (
+                                <span key={b.label} className={`badge ${b.badgeClass}`}>
+                                  {b.label}
+                                </span>
+                              ))
                           )}
 
                           {canManage && groupRequests.length > 0 && (
@@ -833,21 +938,7 @@ export default function GroupsClient({
                         </div>
                       </td>
                       <td data-label="Leader" style={{ color: 'var(--color-text-primary)' }}>
-                        <div style={{ fontWeight: 500 }}>{group.leader}</div>
-                        {currentUserId && !isOwnGroup && (
-                          <div style={{ marginTop: '0.25rem' }}>
-                            {Object.prototype.hasOwnProperty.call(leaderContacts, group.id) ? (
-                              leaderContacts[group.id] ? (
-                                <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
-                              ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
-                            ) : (
-                              <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
-                                {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
-                              </button>
-                            )}
-                            {contactErrors[group.id] && <div role="status" style={{ fontSize: '0.7rem', color: 'var(--color-danger)' }}>{contactErrors[group.id]}</div>}
-                          </div>
-                        )}
+                        <div style={{ fontWeight: 500, overflowWrap: 'break-word' }}>{group.leader}</div>
                       </td>
                       <td data-label="Roll call">
                         <div className="roster-dots">
@@ -952,7 +1043,7 @@ export default function GroupsClient({
         </div>
 
         {/* ── Mobile card list — replaces table on small screens ── */}
-        <div className="groups-mobile-list" style={{ marginTop: '1rem', paddingBottom: '10rem', display: 'none', flexDirection: 'column', gap: '0.75rem' }}>
+        <div className="groups-mobile-list" style={{ marginTop: '1rem', paddingBottom: '2rem', display: 'none', flexDirection: 'column', gap: '0.75rem' }}>
           {filteredGroups.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>
               {localGroups.length === 0 ? (
@@ -969,7 +1060,10 @@ export default function GroupsClient({
             const groupRequests = pendingRequests.filter(r => (r.targetGroupId || r.groupId) === group.id);
             const canManage = isRep || currentUserId === group.leaderId;
             const isOwnGroup = userGroupId === group.id;
+            const isPendingRequest = pendingGroupIds.includes(group.id);
+            const isFull = group.membersCount + (group.reservedPlaces || 0) >= group.capacity;
             const isOverCapacity = group.membersCount > group.capacity;
+            const discoveryBadges = getGroupDiscoveryBadges(group, { isOwnGroup, isPending: isPendingRequest });
 
             return (
               <div
@@ -983,15 +1077,17 @@ export default function GroupsClient({
                 }}
               >
                 {/* Card header row */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-rule)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span className="font-display" style={{ fontWeight: 600, fontSize: '0.9375rem' }}>{group.name}</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-rule)', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
+                    <span className="font-display" style={{ fontWeight: 600, fontSize: '0.9375rem', overflowWrap: 'break-word' }}>{group.name}</span>
                     {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Group {group.sequenceNumber}</span>}
                     {isOwnGroup && (
                       <a href="/groups/mine" className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none', fontSize: '0.6875rem' }}>
-                        Your group →
+                        Your group
                       </a>
                     )}
+                    {isPendingRequest && <span className="badge badge-warning">Request pending</span>}
+                    {isFull && !(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-warning">Full</span>}
                     {isOverCapacity && (
                       <span 
                         className="badge badge-danger" 
@@ -1018,12 +1114,16 @@ export default function GroupsClient({
                         style={{ cursor: 'pointer', border: 'none', background: group.isOpen ? 'var(--color-primary-transparent)' : undefined }}
                         title="Click to toggle open/closed"
                       >
-                        {group.isOpen ? 'Open' : 'Invite only'}
+                        {group.isOpen ? 'Open' : 'Closed · Request only'}
                       </button>
                     ) : (
-                      <span className={`badge ${group.isOpen ? 'badge-primary' : 'badge-subtle'}`}>
-                        {group.isOpen ? 'Open' : 'Invite only'}
-                      </span>
+                      discoveryBadges
+                        .filter(b => b.label === 'Open' || b.label === 'Closed · Request only')
+                        .map(b => (
+                          <span key={b.label} className={`badge ${b.badgeClass}`}>
+                            {b.label}
+                          </span>
+                        ))
                     )}
                     {canManage && groupRequests.length > 0 && (
                       <button
@@ -1039,7 +1139,7 @@ export default function GroupsClient({
                     <button
                       className="btn-ghost"
                       aria-label={`Actions for ${group.name}`}
-                      style={{ padding: '0.4rem', color: 'var(--color-text-muted)', flexShrink: 0 }}
+                      style={{ padding: '0.4rem', minWidth: '44px', minHeight: '44px', color: 'var(--color-text-muted)', flexShrink: 0 }}
                       onClick={(e) => {
                         e.stopPropagation();
                         groupActionsRef.current = e.currentTarget;
@@ -1063,24 +1163,10 @@ export default function GroupsClient({
                 </div>
 
                 {/* Leader row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.625rem 1rem', borderBottom: '1px solid var(--border-rule)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.625rem 1rem', borderBottom: '1px solid var(--border-rule)', gap: '0.75rem' }}>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.625rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>Leader</span>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 500, fontSize: '0.875rem' }}>{group.leader}</div>
-                    {currentUserId && !isOwnGroup && (
-                      <div style={{ marginTop: '0.25rem' }}>
-                        {Object.prototype.hasOwnProperty.call(leaderContacts, group.id) ? (
-                          leaderContacts[group.id] ? (
-                            <a href={`tel:${leaderContacts[group.id]}`} style={{ fontSize: '0.75rem', color: 'var(--color-accent-teal)' }}>Call {leaderContacts[group.id]}</a>
-                          ) : <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>No phone number provided</span>
-                        ) : (
-                          <button type="button" className="btn-ghost" style={{ padding: 0, fontSize: '0.75rem' }} onClick={() => handleShowLeaderContact(group.id)} disabled={loadingContactFor === group.id}>
-                            {loadingContactFor === group.id ? 'Loading contact…' : 'Contact leader'}
-                          </button>
-                        )}
-                        {contactErrors[group.id] && <div role="status" style={{ fontSize: '0.7rem', color: 'var(--color-danger)' }}>{contactErrors[group.id]}</div>}
-                      </div>
-                    )}
+                  <div style={{ textAlign: 'right', minWidth: 0 }}>
+                    <div style={{ fontWeight: 500, fontSize: '0.875rem', overflowWrap: 'break-word' }}>{group.leader}</div>
                   </div>
                 </div>
 
@@ -1121,21 +1207,21 @@ export default function GroupsClient({
                       </>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     {currentUserId && group.membersCount + (group.reservedPlaces || 0) < group.capacity && !group.isLocked && group.status !== 'LOCKED' && !isOwnGroup && (
                       <button
                         className="btn-secondary"
-                        style={{ padding: '0.25rem 0.625rem', fontSize: '0.75rem' }}
+                        style={{ padding: '0.45rem 0.75rem', minHeight: '44px', fontSize: '0.8125rem' }}
                         onClick={(e) => handleJoinGroup(group.id, e, group.isOpen)}
                         disabled={loading || pendingGroupIds.includes(group.id)}
                       >
-                        {pendingGroupIds.includes(group.id) ? 'Request pending' : !isUserInGroup ? (group.isOpen ? 'Join' : 'Request') : 'Request transfer'}
+                        {pendingGroupIds.includes(group.id) ? 'Request pending' : !isUserInGroup ? (group.isOpen ? 'Join' : 'Request to join') : 'Request transfer'}
                       </button>
                     )}
                     {isOwnGroup && currentUserId && (
                       <button
                         className="btn-ghost"
-                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', color: 'var(--color-error)' }}
+                        style={{ padding: '0.45rem 0.75rem', minHeight: '44px', fontSize: '0.8125rem', color: 'var(--color-error)' }}
                         onClick={() => handleLeaveGroup(group.id)}
                         disabled={loading}
                       >

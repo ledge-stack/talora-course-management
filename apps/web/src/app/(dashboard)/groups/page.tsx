@@ -25,14 +25,14 @@ export default async function GroupsPage() {
   let userGroupId: string | null = null;
 
   let scope: any = null;
+  let pendingRequests: Awaited<ReturnType<typeof loadVisibleGroupRequests>> = [];
+  let ownRequests: Array<{ id: string; groupId: string; targetGroupId: string | null }> = [];
   const scopeHeader = (await headers()).get('x-user-scope');
   if (scopeHeader) {
-    scope = await loadCurrentScope(scopeHeader);
-    currentUserId = scope.userId;
-  }
-
-  if (scope) {
     try {
+      scope = await loadCurrentScope(scopeHeader);
+      currentUserId = scope.userId;
+
       const offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
@@ -41,7 +41,7 @@ export default async function GroupsPage() {
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         stats.minGroupSize = offering.minGroupSize;
         stats.maxGroupSize = offering.maxGroupSize;
-        
+
         const dbGroups = await db.group.findMany({
           where: { offeringId: offering.id, status: { not: 'ARCHIVED' } },
           orderBy: { sequenceNumber: 'asc' },
@@ -82,13 +82,19 @@ export default async function GroupsPage() {
           }
         });
 
-        if (scopeHeader) {
-          const userMembership = await db.groupMembership.findUnique({
-            where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } }
-          });
-          userGroupId = userMembership?.groupId || null;
-          canCreateGroup = !scope.roles.some((role: { role: string }) => role.role === 'STUDENT') || !userMembership;
-        }
+        const userMembership = await db.groupMembership.findUnique({
+          where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } }
+        });
+        userGroupId = userMembership?.groupId || null;
+        canCreateGroup = !scope.roles.some((role: { role: string }) => role.role === 'STUDENT') || !userMembership;
+
+        [pendingRequests, ownRequests] = await Promise.all([
+          loadVisibleGroupRequests(offering.id, scope),
+          db.groupChangeRequest.findMany({
+            where: { studentId: scope.userId, status: 'PENDING', group: { offeringId: offering.id } },
+            select: { id: true, groupId: true, targetGroupId: true },
+          }),
+        ]);
       }
     } catch (e) {
       logError('Failed to load group board', e, { module: 'Groups', action: 'SSR_LOAD' });
@@ -96,15 +102,6 @@ export default async function GroupsPage() {
     }
   }
 
-  // Fetch pending requests for the offering
-  const pendingRequests = offeringId && scope
-    ? await loadVisibleGroupRequests(offeringId, scope)
-    : [];
-
-  const ownRequests = offeringId && scope ? await db.groupChangeRequest.findMany({
-    where: { studentId: scope.userId, status: 'PENDING', group: { offeringId } },
-    select: { id: true, groupId: true, targetGroupId: true },
-  }) : [];
   const ownPendingGroupIds = ownRequests.map(request => request.targetGroupId || request.groupId);
 
   const overviewStats = [
@@ -119,7 +116,6 @@ export default async function GroupsPage() {
       {/* Header */}
       <header className="page-header">
         <div>
-          <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>Group formation</div>
           <h1>{offeringName}</h1>
         </div>
         <div className="flex items-center gap-3">

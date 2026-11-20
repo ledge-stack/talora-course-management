@@ -7,6 +7,7 @@ import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
+import { useWebOtp } from '@/lib/use-web-otp';
 
 export default function PhoneOnboardingModal({ userId, initialPhoneNumber, termsAlreadyAccepted }: {
   userId: string;
@@ -61,6 +62,8 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
     }
   };
 
+  const { abort: abortWebOtp } = useWebOtp(otpSent && !phoneConfirmed, code => setOtpCode(code.replace(/\D/g, '').slice(0, 6)));
+
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!phoneNumber) {
@@ -71,11 +74,23 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
       setError('You must accept the Terms and Conditions to continue.');
       return;
     }
-    if (phoneConfirmed && auth.currentUser?.phoneNumber === phoneNumber) {
-      setError('');
-      setOtpSent(true);
-      return;
+    setLoading(true);
+    try {
+      await auth.authStateReady();
+      const verifiedUser = auth.currentUser;
+      if (verifiedUser?.phoneNumber === phoneNumber) {
+        await verifiedUser.getIdToken(true);
+        setPhoneConfirmed(true);
+        setError('');
+        setOtpSent(true);
+        return;
+      }
+    } catch {
+      // Fall back to fresh SMS verification if existing Firebase state cannot be refreshed.
+    } finally {
+      setLoading(false);
     }
+
     const waitSeconds = secondsUntilPhoneResend(resendAvailableAt);
     if (waitSeconds > 0) {
       setError(`Wait ${waitSeconds}s before requesting another phone code.`);
@@ -88,6 +103,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
 
   const handleResendOtp = async () => {
     if (loading || phoneConfirmed || secondsUntilPhoneResend(resendAvailableAt) > 0) return;
+    abortWebOtp();
     await requestPhoneCode();
   };
 
@@ -95,6 +111,7 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
     e.preventDefault();
     if ((!otpCode || !confirmationResult) && !phoneConfirmed) return;
 
+    abortWebOtp();
     setLoading(true);
     setError('');
     let confirmed = phoneConfirmed;
@@ -134,18 +151,18 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
   };
 
   return (
-    <div className="modal-content" style={{ background: 'var(--color-bg-surface)', padding: '2rem', borderRadius: '16px', maxWidth: '450px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
+    <div className="modal-content" style={{ background: 'var(--color-bg-surface)', padding: 'clamp(1.25rem, 4vw, 2rem)', borderRadius: '16px', maxWidth: '450px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
       <div id="recaptcha-container"></div>
       <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div style={{ width: '48px', height: '48px', background: 'var(--color-primary-transparent)', color: 'var(--color-primary)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
           </div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-text-primary)' }}>One more step</h2>
-          <p style={{ color: 'var(--color-text-secondary)', marginTop: '0.5rem', fontSize: '0.9375rem' }}>{otpSent ? 'Enter the verification code sent to your phone.' : 'Verify a phone number to continue. This confirms access to the number only.'}</p>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>One more step</h1>
+          <p style={{ color: 'var(--color-text-secondary)', marginTop: '0.5rem', fontSize: '0.9375rem', lineHeight: 1.5 }}>{otpSent ? 'Enter the verification code sent to your phone.' : 'Verify a phone number to continue. This confirms access to your phone number only, separately from school email and student identifiers.'}</p>
         </div>
 
         {error && (
-          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1.5rem', textAlign: 'center' }}>
+          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1.5rem', textAlign: 'center', border: '1px solid var(--color-danger)' }}>
             {error}
           </div>
         )}
@@ -164,56 +181,66 @@ export default function PhoneOnboardingModal({ userId, initialPhoneNumber, terms
                 onChange={(value) => setPhoneNumber(value || '')}
                 style={{ 
                   '--PhoneInputCountryFlag-height': '16px',
-                  '--PhoneInput-color--focus': 'var(--color-primary)'
+                  '--PhoneInput-color--focus': 'var(--color-primary)',
+                  minHeight: '44px',
+                  fontSize: '1rem'
                 } as any}
               />
             </div>
 
-            {!termsAlreadyAccepted && <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', padding: '1rem', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+            {!termsAlreadyAccepted && <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', minHeight: '44px', padding: '1rem', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
               <input
                 type="checkbox" 
                 required
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
-                style={{ marginTop: '0.25rem', width: '1.1rem', height: '1.1rem', accentColor: 'var(--color-primary)' }}
+                style={{ marginTop: '0.2rem', width: '20px', height: '20px', accentColor: 'var(--color-primary)', flexShrink: 0 }}
               />
               <span style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
                 I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'underline' }}>terms and conditions</a> regarding data usage for academic coordination on this platform.
               </span>
             </label>}
 
-            <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem' }} disabled={loading}>
+            <button type="submit" className="btn-primary" style={{ width: '100%', minHeight: '44px', marginTop: '0.5rem', padding: '0.75rem', fontSize: '1rem' }} disabled={loading}>
               {loading ? 'Sending code…' : phoneConfirmed ? 'Continue with verified phone' : 'Send verification code'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Save it without another SMS code.</p> : <div>
-              <label htmlFor="phone-onboarding-code" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Verification code</label>
+              <label htmlFor="phone-onboarding-code" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.35rem', color: 'var(--color-text-secondary)', fontWeight: 500 }}>Verification code</label>
+              <p id="phone-onboarding-hint" style={{ margin: '0 0 0.5rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                Enter the 6-digit SMS code sent to {phoneNumber}.
+              </p>
               <input
                 id="phone-onboarding-code"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                pattern="\d{6}"
                 maxLength={6}
+                aria-describedby="phone-onboarding-hint"
                 className="input"
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="123456"
                 required
-                style={{ width: '100%', fontFamily: 'var(--font-mono)', letterSpacing: '0.1em', textAlign: 'center', fontSize: '1.125rem' }}
+                style={{ width: '100%', minHeight: '48px', fontFamily: 'var(--font-mono)', letterSpacing: '0.35em', textAlign: 'center', fontSize: '1.25rem' }}
               />
               <div style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', padding: 0, color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer' }}>
+                <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', minHeight: '44px', padding: '0.25rem 0', color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer', fontWeight: 500 }}>
                   {loading ? 'Sending…' : 'Resend phone code'}
                 </button>
                 {resendSeconds > 0 && <span aria-live="polite"> Available in {resendSeconds}s.</span>}
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
+                  If SMS delivery keeps failing, wait for the timer to retry or contact your institution administrator.
+                </p>
               </div>
             </div>}
-            <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem' }} disabled={loading}>
+            <button type="submit" className="btn-primary" style={{ width: '100%', minHeight: '44px', marginTop: '0.5rem', padding: '0.75rem', fontSize: '1rem' }} disabled={loading}>
               {loading ? 'Working…' : phoneConfirmed ? 'Retry saving number' : 'Verify and save'}
             </button>
-            <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%' }} disabled={loading}>
+            <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%', minHeight: '44px' }} disabled={loading}>
               Back
             </button>
           </form>

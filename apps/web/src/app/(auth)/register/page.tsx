@@ -9,6 +9,7 @@ import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
+import { useWebOtp } from '@/lib/use-web-otp';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -104,8 +105,11 @@ export default function RegisterPage() {
     await requestPhoneCode();
   };
 
+  const { abort: abortWebOtp } = useWebOtp(otpSent && !phoneConfirmed, code => setOtpCode(code.replace(/\D/g, '').slice(0, 6)));
+
   const handleResendOtp = async () => {
     if (loading || phoneConfirmed || secondsUntilPhoneResend(resendAvailableAt) > 0) return;
+    abortWebOtp();
     await requestPhoneCode();
   };
 
@@ -113,6 +117,7 @@ export default function RegisterPage() {
     e.preventDefault();
     if ((!otpCode || !confirmationResult) && !phoneConfirmed) return;
 
+    abortWebOtp();
     setLoading(true);
     setError('');
     let confirmed = phoneConfirmed;
@@ -172,12 +177,13 @@ export default function RegisterPage() {
 
   const lineInput: React.CSSProperties = {
     width: '100%',
+    minHeight: '44px',
     background: 'transparent',
     border: 'none',
     borderBottom: '1.5px solid var(--border-strong)',
     color: 'var(--color-text-primary)',
     padding: '0.5rem 0',
-    fontSize: '0.9375rem',
+    fontSize: '1rem',
     fontFamily: 'var(--font-sans)',
     transition: 'border-color 0.2s',
   };
@@ -236,18 +242,22 @@ export default function RegisterPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '2.5rem 2rem',
+        padding: 'clamp(1.25rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2rem)',
         overflowY: 'auto',
       }}>
-        <div style={{ width: '100%', maxWidth: '380px' }}>
+        <div style={{ width: '100%', maxWidth: '400px' }}>
 
-          <div style={{ marginBottom: '2.5rem' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-primary)', marginBottom: '0.75rem' }}>
-              {phoneConfirmed ? 'Phone verified' : otpSent ? 'Verify your number' : 'Create account'}
-            </div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.625rem', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.1, margin: 0 }}>
-              {phoneConfirmed ? 'Finish your account.' : otpSent ? 'Check your phone.' : 'Join the register.'}
+          <div style={{ marginBottom: '2rem' }}>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.625rem', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.15, margin: 0 }}>
+              {phoneConfirmed ? 'Finish your account.' : otpSent ? 'Verify your phone number.' : 'Join the register.'}
             </h1>
+            <p style={{ margin: '0.5rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+              {phoneConfirmed
+                ? 'Your phone proof is active. Submit to finish saving your account.'
+                : otpSent
+                  ? 'Confirm the 6-digit SMS code sent to your phone, then verify your email address.'
+                  : 'Create your account with your student identifiers, phone verification, and email.'}
+            </p>
           </div>
 
           {error && (
@@ -273,12 +283,12 @@ export default function RegisterPage() {
                   Verify your school mailbox to access private class, group, and assignment information. If unavailable, you can still enroll with your sign-in email. Email verification confirms mailbox access, not your student or registration numbers.
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: '1.25rem' }}>
-                <div style={{ flex: 1 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 10rem), 1fr))', gap: '1.25rem' }}>
+                <div>
                   <label htmlFor="registration-student-number" style={mono6}>Student number</label>
                   <input id="registration-student-number" name="studentNumber" type="text" style={lineInput} placeholder="21007…" value={formData.studentNumber} onChange={e => setFormData({...formData, studentNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div>
                   <label htmlFor="registration-number" style={mono6}>Reg. number</label>
                   <input id="registration-number" name="registrationNumber" type="text" style={lineInput} placeholder="21/U/…" value={formData.registrationNumber} onChange={e => setFormData({...formData, registrationNumber: e.target.value})} onFocus={e => (e.target.style.borderBottomColor = 'var(--color-primary)')} onBlur={e => (e.target.style.borderBottomColor = 'var(--border-strong)')} required />
                 </div>
@@ -308,8 +318,12 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <label htmlFor="accept-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', padding: '0.875rem', borderRadius: '8px', background: acceptedTerms ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.02)', border: `1.5px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-subtle)'}`, transition: 'all 0.2s ease' }}>
-                <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ flexShrink: 0, width: '18px', height: '18px', accentColor: 'var(--color-primary)', marginTop: '1px' }} />
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', lineHeight: 1.5, padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--color-bg-surface)' }}>
+                Phone verification proves number ownership, and email checks prove mailbox access separately — neither verifies your student or registration numbers. Personal-email accounts can enroll in offerings, but private class, group, and assignment data stays restricted until school webmail is verified.
+              </div>
+
+              <label htmlFor="accept-terms" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', cursor: 'pointer', minHeight: '44px', padding: '0.875rem', borderRadius: '8px', background: acceptedTerms ? 'var(--color-primary-transparent)' : 'rgba(255,255,255,0.02)', border: `1.5px solid ${acceptedTerms ? 'var(--color-primary)' : 'var(--border-subtle)'}`, transition: 'all 0.2s ease' }}>
+                <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ flexShrink: 0, width: '20px', height: '20px', accentColor: 'var(--color-primary)', marginTop: '1px' }} />
                 <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.5, userSelect: 'none' }}>
                   I agree to the{' '}
                   <Link href="/terms" target="_blank" style={{ color: 'var(--color-primary)', fontWeight: 500 }}>Terms and Conditions</Link>
@@ -317,30 +331,36 @@ export default function RegisterPage() {
                 </span>
               </label>
 
-              <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.875rem', fontSize: '0.9375rem', opacity: (!acceptedTerms || loading) ? 0.5 : 1, cursor: (!acceptedTerms || loading) ? 'not-allowed' : 'pointer' }} disabled={loading || !acceptedTerms}>
+              <button type="submit" className="btn-primary" style={{ width: '100%', minHeight: '44px', padding: '0.875rem', fontSize: '1rem', opacity: (!acceptedTerms || loading) ? 0.5 : 1, cursor: (!acceptedTerms || loading) ? 'not-allowed' : 'pointer' }} disabled={loading || !acceptedTerms}>
                 {loading ? 'Sending code…' : phoneConfirmed ? 'Continue with verified phone →' : 'Continue →'}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+            <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               {phoneConfirmed ? <p style={{ margin: 0, color: 'var(--color-text-secondary)' }}>Your phone number is verified. Finish creating your account without another SMS code.</p> : <div>
-                <label htmlFor="registration-phone-code" style={{ ...mono6, marginBottom: '0.75rem' }}>
-                  6-digit code sent to {formData.phoneNumber}
+                <label htmlFor="registration-phone-code" style={{ ...mono6, marginBottom: '0.35rem' }}>
+                  SMS verification code
                 </label>
+                <p id="reg-phone-code-hint" style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
+                  Enter the 6-digit code sent to <strong>{formData.phoneNumber}</strong>.
+                </p>
                 <input
                   id="registration-phone-code"
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  pattern="\d{6}"
                   maxLength={6}
+                  aria-describedby="reg-phone-code-hint"
                   value={otpCode}
-                  onChange={e => setOtpCode(e.target.value)}
-                  placeholder="· · · · · ·"
+                  onChange={e => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
                   required
                   style={{
                     ...lineInput,
+                    minHeight: '48px',
                     textAlign: 'center',
-                    fontSize: '1.5rem',
+                    fontSize: '1.25rem',
                     letterSpacing: '0.35em',
                     fontFamily: 'var(--font-mono)',
                   }}
@@ -348,16 +368,19 @@ export default function RegisterPage() {
                   onBlur={e  => (e.target.style.borderBottomColor = 'var(--border-strong)')}
                 />
                 <div style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                  <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', padding: 0, color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer' }}>
+                  <button type="button" onClick={handleResendOtp} disabled={loading || resendSeconds > 0} style={{ border: 0, background: 'none', minHeight: '44px', padding: '0.25rem 0', color: 'var(--color-primary)', cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer', fontWeight: 500 }}>
                     {loading ? 'Sending…' : 'Resend phone code'}
                   </button>
                   {resendSeconds > 0 && <span aria-live="polite"> Available in {resendSeconds}s.</span>}
+                  <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)', lineHeight: 1.4 }}>
+                    If SMS delivery keeps failing, wait for the cooldown timer to retry or contact your institution administrator.
+                  </p>
                 </div>
               </div>}
-              <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.875rem', fontSize: '0.9375rem' }} disabled={loading}>
+              <button type="submit" className="btn-primary" style={{ width: '100%', minHeight: '44px', padding: '0.875rem', fontSize: '1rem' }} disabled={loading}>
                 {loading ? 'Working…' : phoneConfirmed ? 'Retry creating account' : 'Verify & create account →'}
               </button>
-              <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%', padding: '0.75rem' }} disabled={loading}>
+              <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); }} className="btn-secondary" style={{ width: '100%', minHeight: '44px', padding: '0.75rem' }} disabled={loading}>
                 ← Back
               </button>
             </form>

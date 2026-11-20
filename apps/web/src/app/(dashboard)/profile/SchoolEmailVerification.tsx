@@ -7,7 +7,6 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
   const router = useRouter();
   const [address, setAddress] = useState(schoolEmail ?? '');
   const [otp, setOtp] = useState('');
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -24,10 +23,10 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(schoolEmail ? {} : { schoolEmail: address }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Could not send verification code');
-      setSent(true);
       setMessage('Check your school webmail for a 6-digit code.');
+      if (!schoolEmail) router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not send verification code');
     } finally {
@@ -43,9 +42,9 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
       const response = await fetch('/api/v1/auth/verify-school-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ otp }),
+        body: JSON.stringify({ otp: otp.trim() }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Verification failed');
       router.refresh();
     } catch (cause) {
@@ -55,26 +54,81 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
     }
   }
 
-  return <section className="ledger-panel" style={{ padding: '1.5rem' }}>
-    <div className="eyebrow" style={{ marginBottom: '0.75rem' }}>School webmail access</div>
-    {verified ? <p style={{ margin: 0, color: 'var(--color-success)' }}>Verified: {schoolEmail}</p> : <>
-      <p style={{ margin: '0 0 1rem', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-        Verify access to your school mailbox to open private class, group, and assignment information. This does not verify your student or registration numbers.
-      </p>
-      {!schoolEmail && <form onSubmit={requestCode} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <input className="input" type="email" value={address} onChange={event => setAddress(event.target.value)} placeholder="name@students.mak.ac.ug" required aria-label="School webmail address" />
-        <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send code'}</button>
-      </form>}
-      {schoolEmail && !sent && <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <span>{schoolEmail}</span>
-        <button className="btn-secondary" type="button" onClick={() => requestCode()} disabled={busy}>{busy ? 'Sending…' : 'Resend code'}</button>
-      </div>}
-      {sent && <form onSubmit={verify} style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>
-        <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={event => setOtp(event.target.value)} placeholder="6-digit code" required aria-label="School webmail verification code" />
-        <button className="btn-primary" type="submit" disabled={busy || otp.length !== 6}>{busy ? 'Verifying…' : 'Verify mailbox'}</button>
-      </form>}
-      {message && <p role="status" style={{ color: 'var(--color-success)', fontSize: '0.875rem' }}>{message}</p>}
-      {error && <p role="alert" style={{ color: 'var(--color-danger)', fontSize: '0.875rem' }}>{error}</p>}
-    </>}
-  </section>;
+  return (
+    <section className="ledger-panel" style={{ padding: '1.5rem' }}>
+      <h2 style={{ fontSize: '1.125rem', fontWeight: 600, margin: '0 0 0.75rem', color: 'var(--color-text-primary)' }}>
+        School webmail access
+      </h2>
+      {verified ? (
+        <p style={{ margin: 0, color: 'var(--color-success)' }}>Verified: {schoolEmail}</p>
+      ) : (
+        <>
+          <p style={{ margin: '0 0 1rem', color: 'var(--color-text-secondary)', fontSize: '0.875rem', lineHeight: 1.5 }}>
+            Verify access to your school mailbox to open private class, group, and assignment information. This proves mailbox ownership only; it does not verify your student or registration numbers.
+          </p>
+          {!schoolEmail ? (
+            <form onSubmit={requestCode} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <input
+                className="input"
+                type="email"
+                value={address}
+                onChange={event => setAddress(event.target.value)}
+                placeholder="name@students.mak.ac.ug"
+                required
+                aria-label="School webmail address"
+                style={{ flex: '1 1 14rem', minHeight: '44px', fontSize: '1rem' }}
+              />
+              <button className="btn-primary" type="submit" disabled={busy} style={{ minHeight: '44px' }}>
+                {busy ? 'Sending…' : 'Send code'}
+              </button>
+            </form>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                <span style={{ fontWeight: 500, color: 'var(--color-text-primary)', overflowWrap: 'anywhere' }}>{schoolEmail}</span>
+                <button className="btn-secondary" type="button" onClick={() => void requestCode()} disabled={busy} style={{ minHeight: '44px' }}>
+                  {busy ? 'Sending…' : 'Resend code'}
+                </button>
+              </div>
+              <form onSubmit={verify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <p id="profile-school-otp-hint" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                  Enter the 6-digit verification code sent to {schoolEmail}.
+                </p>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <input
+                    className="input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    aria-describedby="profile-school-otp-hint"
+                    value={otp}
+                    onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    required
+                    aria-label="School webmail verification code"
+                    style={{ flex: '1 1 10rem', minHeight: '44px', fontSize: '1rem', fontFamily: 'var(--font-mono)', letterSpacing: '0.2em' }}
+                  />
+                  <button className="btn-primary" type="submit" disabled={busy || otp.trim().length !== 6} style={{ minHeight: '44px' }}>
+                    {busy ? 'Verifying…' : 'Verify mailbox'}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+          {message && (
+            <p role="status" aria-live="polite" style={{ color: 'var(--color-success)', fontSize: '0.875rem', marginTop: '0.75rem' }}>
+              {message}
+            </p>
+          )}
+          {error && (
+            <p role="alert" style={{ color: 'var(--color-danger)', fontSize: '0.875rem', marginTop: '0.75rem' }}>
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

@@ -118,7 +118,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (userNeedsOnboarding) {
     return (
-      <div className="flex h-screen bg-bg-base overflow-hidden w-full items-center justify-center">
+      <div className="flex min-h-[100dvh] w-full items-center justify-center overflow-y-auto bg-bg-base p-4">
         <PhoneOnboardingModal userId={currentUserId} initialPhoneNumber={currentPhoneNumber} termsAlreadyAccepted={acceptedTerms} />
       </div>
     );

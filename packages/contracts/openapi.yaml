@@ -202,7 +202,39 @@ paths:
     get:
       summary: Get the current user and independent phone, sign-in email, school mailbox, and student-provided identifier states
       responses:
-        '200': { description: Safe user profile }
+        '200':
+          description: Safe user profile and server-owned activation state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      email: { type: string }
+                      fullName: { type: string }
+                      studentNumber: { type: string, nullable: true }
+                      registrationNumber: { type: string, nullable: true }
+                      phoneNumber: { type: string, nullable: true }
+                      phoneVerified: { type: boolean }
+                      schoolEmail: { type: string, nullable: true }
+                      schoolEmailVerified: { type: boolean }
+                      verification:
+                        type: object
+                        required: [phone, signInEmail, schoolEmail, identifiers]
+                        properties:
+                          phone: { type: string, enum: [verified, pending] }
+                          signInEmail: { type: string, enum: [verified, pending] }
+                          schoolEmail: { type: string, enum: [not_provided, pending, verified] }
+                          identifiers:
+                            type: object
+                            properties:
+                              studentNumberProvided: { type: boolean }
+                              registrationNumberProvided: { type: boolean }
+                              source: { type: string, enum: [student_provided] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /users/{userId}:
     parameters:
       - name: userId
