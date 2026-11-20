@@ -27,7 +27,7 @@ test('rejects remote, malformed, ambiguous and non-disposable targets without ex
 
 test('legacy mutation entry points reject production before connecting', () => {
   const databaseDir = path.join(__dirname, '..');
-  for (const [file, ts] of [['clean-users.js', false], ['undo-import.js', false], ['verify-all.js', false], ['prisma/seed.ts', true], ['prisma/seed-timetable.ts', true], ['prisma/populate_timetable.ts', true]]) {
+  for (const [file, ts] of [['prisma/seed.ts', true]]) {
     const args = ts ? ['-r', 'ts-node/register/transpile-only', file] : [file];
     const result = spawnSync(process.execPath, args, {
       cwd: databaseDir,

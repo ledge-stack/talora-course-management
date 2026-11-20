@@ -15,6 +15,9 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export const dynamic = 'force-dynamic';
 
+const MAX_AI_IMPORT_ROWS = 250;
+const MAX_AI_PAYLOAD_BYTES = 50_000;
+
 class ImportGroupRuleError extends Error {}
 
 type SimulatedGroup = { id: string; name: string; status: string; isLocked: boolean; leaderId: string; members: number; placeholders: number };
@@ -122,11 +125,9 @@ export async function POST(request: Request) {
       });
 
     } else {
-      // SECTION_BASED AI Reparsing (full file this time)
+      // SECTION_BASED AI Reparsing (bounded & explicit opt-in only)
       if (formData.get('allowExternalAI') !== 'true') return NextResponse.json({ error: 'External AI processing requires explicit permission' }, { status: 400 });
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
-      
+
       const workbook = new ExcelJS.Workbook();
       if (file.name.endsWith('.csv')) {
         // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -142,19 +143,33 @@ export async function POST(request: Request) {
         const values = Array.isArray(row.values) ? row.values.slice(1).map(v => v ? String(v).trim() : '') : [];
         if (values.some(v => v !== '')) allRows.push(values);
       });
-      if (allRows.length > 2000) return NextResponse.json({ error: 'Maximum 2,000 rows per import' }, { status: 413 });
+      if (allRows.length > MAX_AI_IMPORT_ROWS) {
+        return NextResponse.json(
+          { error: 'Optional AI section parsing is limited to 250 rows. Reformat larger rosters as a standard flat table to import without external AI.' },
+          { status: 413 },
+        );
+      }
+      const serializedRows = JSON.stringify(allRows);
+      if (Buffer.byteLength(serializedRows, 'utf8') > MAX_AI_PAYLOAD_BYTES) {
+        return NextResponse.json(
+          { error: 'Optional AI section parsing payload exceeds 50 KB. Reformat larger rosters as a standard flat table to import without external AI.' },
+          { status: 413 },
+        );
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
 
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-      
-      // For large files, we should ideally chunk this, but for this prototype we'll send it all
+
       const prompt = `
         Analyze this university class list data extracted from a spreadsheet.
         It appears to be section-based (e.g. group names appearing as rows separating blocks of students).
-        Extract ALL students and their assigned groups from this entire dataset.
+        Extract ALL students and their assigned groups from this bounded dataset.
         Return ONLY a JSON object with this exact structure:
         {"extractedRows": [{"fullName": "...", "studentNumber": "...", "email": "...", "groupName": "..."}]}
-        Data: ${JSON.stringify(allRows)}
+        Data: ${serializedRows}
       `;
 
       try {
@@ -162,8 +177,8 @@ export async function POST(request: Request) {
         const text = result.response.text().replace(/```json/gi, '').replace(/```/gi, '').trim();
         const aiParsed = JSON.parse(text);
         extractedData = aiParsed.extractedRows;
-      } catch (e) {
-        return NextResponse.json({ error: 'AI parsing failed on full dataset' }, { status: 500 });
+      } catch {
+        return NextResponse.json({ error: 'AI parsing failed on dataset' }, { status: 500 });
       }
     }
 

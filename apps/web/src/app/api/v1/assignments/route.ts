@@ -151,11 +151,25 @@ export async function POST(request: Request) {
     });
 
     if (bccList.length > 0) {
-      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://talora-course-management.vercel.app').replace(/\/$/, '');
+      let safeAppOrigin: string | null = null;
+      const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+      if (rawAppUrl) {
+        try {
+          const parsedUrl = new URL(rawAppUrl);
+          if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') {
+            safeAppOrigin = parsedUrl.origin;
+          }
+        } catch {
+          safeAppOrigin = null;
+        }
+      }
       const escapedTitle = escapeHtml(parsed.data.title);
       const escapedType = escapeHtml(parsed.data.type.toLowerCase());
       const escapedDescription = escapeHtml(parsed.data.description);
       const formattedDue = escapeHtml(parsed.data.dueDate.toISOString());
+      const ctaMarkup = safeAppOrigin
+        ? `<a href="${escapeHtml(safeAppOrigin)}/assignments" style="background-color: #d95d24; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View on Talora</a>`
+        : '<p>Sign in to Talora to view the full assignment details.</p>';
 
       void Promise.resolve(
         sendEmail({
@@ -168,7 +182,7 @@ export async function POST(request: Request) {
               <p><strong>Due Date (UTC):</strong> ${formattedDue}</p>
               <p><strong>Description:</strong> ${escapedDescription}</p>
               <br/>
-              <a href="${escapeHtml(appUrl)}/assignments" style="background-color: #d95d24; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">View on Talora</a>
+              ${ctaMarkup}
             </div>
           `,
         }),

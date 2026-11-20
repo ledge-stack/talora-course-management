@@ -106,7 +106,7 @@ export async function middleware(request: NextRequest) {
 
   // Protect dashboard routes if not logged in
   const isPublicRoute =
-    ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/terms', '/manifest.json', '/sw.js'].includes(
+    ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/terms', '/privacy', '/manifest.json', '/sw.js'].includes(
       pathname,
     ) || pathname.startsWith('/icons/');
   const isDashboardRoute = !isPublicRoute && !pathname.startsWith('/api/');

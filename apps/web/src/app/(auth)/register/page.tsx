@@ -9,6 +9,7 @@ import 'react-phone-number-input/style.css';
 import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
+import { POLICY_VERSION } from '@/lib/policy';
 import { useWebOtp } from '@/lib/use-web-otp';
 
 export default function RegisterPage() {
@@ -326,8 +327,10 @@ export default function RegisterPage() {
                 <input id="accept-terms" type="checkbox" checked={acceptedTerms} onChange={e => setAcceptedTerms(e.target.checked)} style={{ flexShrink: 0, width: '20px', height: '20px', accentColor: 'var(--color-primary)', marginTop: '1px' }} />
                 <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.5, userSelect: 'none' }}>
                   I agree to the{' '}
-                  <Link href="/terms" target="_blank" style={{ color: 'var(--color-primary)', fontWeight: 500 }}>Terms and Conditions</Link>
-                  {' '}for data usage on this platform.
+                  <Link href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'underline' }}>Terms and Conditions</Link>
+                  {' '}and acknowledge the{' '}
+                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'underline' }}>Privacy Notice</Link>
+                  {' '}for academic coordination (<span className="font-mono">{POLICY_VERSION}</span>).
                 </span>
               </label>
 

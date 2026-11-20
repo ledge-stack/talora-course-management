@@ -5,7 +5,7 @@
 Talora supports two file workflows in the web application:
 
 1. **Course Materials (`/api/v1/materials`, `/api/v1/materials/[id]`)**
-   - Supports external HTTPS `LINK` resources and direct-to-private-R2 `PDF` uploads (`R2` source) via Cloudflare R2.
+   - Supports external HTTPS `LINK` resources and direct-to-private-R2 document uploads (`R2` source: `pdf`, `md`, `doc`, `docx`, `ppt`, `pptx`) via Cloudflare R2.
    - **No public bucket access**: R2 bucket remains private; clients receive short-lived S3-compatible presigned URLs only after server-side session, institution, and offering authorization checks pass.
 2. **Roster & Group Exports (`/api/v1/offerings/[id]/export`, `/api/v1/offerings/[id]/groups/export`)**
    - Generated synchronously on demand and streamed directly over authenticated HTTPS responses with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (not persisted to R2 or disk).
@@ -23,12 +23,12 @@ Talora supports two file workflows in the web application:
 
 | Control | Value |
 | --- | --- |
-| Allowed uploaded MIME / signature | `application/pdf` + `%PDF-` magic header check on `HeadObject`/`GetObject` |
-| PDF size bounds | `5` bytes to `10 MB` (`MAX_MATERIAL_SIZE`) |
+| Allowed uploaded MIME / signature | `PDF` (`application/pdf` + `%PDF-`), `MD`, `DOC`/`PPT` (OLE header), `DOCX`/`PPTX` (ZIP container) validated on upload & download |
+| Uploaded file size bounds | `1` byte (`MD`) / `5` bytes (`PDF`) / `8` bytes (`DOC`/`DOCX`/`PPT`/`PPTX`) to `10 MB` (`MAX_MATERIAL_SIZE`) |
 | R2 metadata soft budget | `8 GiB` (`MATERIAL_STORAGE_BUDGET`) |
 | Presigned upload URL TTL | `120` seconds (`PUT`) |
 | Presigned download URL TTL | `60` seconds (`GET`) |
-| Upload rate limit | `10` PDF upload requests / hour / user (`429` + `Retry-After`) |
+| Upload rate limit | `10` file upload requests / hour / user (`429` + `Retry-After`) |
 | API response headers (download/sign) | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 
 ## R2 Bucket CORS Profile
@@ -39,4 +39,4 @@ Restrict bucket CORS strictly to deployed web origins and local development, all
 
 - Rejecting or deleting a material removes the R2 object (`DeleteObjectCommand`, treating 404/`NoSuchKey` idempotently) and cleans linked notifications.
 - Failed/abandoned client uploads where the browser fails before PUT cleanup are bounded by short `120s` upload TTLs; periodic R2 lifecycle expiration on unreferenced/temporary prefixes should be reviewed alongside Cloudflare bucket lifecycle rules (suggested 24–72 hour incomplete-multipart cleanup rule in bucket configuration).
-- Sub-processor documentation and privacy notices (#63) should list Cloudflare R2 for admin/representative/student-uploaded PDF course materials (never student rosters or credentials, which are never written to R2).
+- Sub-processor documentation and privacy notices (#63 — see [Privacy Operations & Retention](PRIVACY_AND_RETENTION.md)) list Cloudflare R2 exclusively for authorized course materials; student rosters and credentials are never written to R2.

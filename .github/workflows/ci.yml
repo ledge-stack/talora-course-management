@@ -137,8 +137,10 @@ jobs:
       - name: Run Unit Tests (all workspaces)
         run: npm test --workspaces --if-present
 
-      - name: Test destructive seed guard
-        run: node --test packages/database/prisma/seed-safety.test.cjs
+      - name: Test destructive seed & ops guards
+        run: |
+          node --test packages/database/prisma/seed-safety.test.cjs
+          node --test scripts/ops/ops-safety.test.cjs
 
       - name: Run Web API Tests
         run: npm run test -w apps/web
@@ -227,6 +229,8 @@ jobs:
           DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma
           DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npm run prisma:seed -w packages/database
           DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" npm run prisma:seed -w packages/database
+          DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" node scripts/ops/retention-cleanup.cjs
+          DATABASE_URL="$SEED_DATABASE_URL" DIRECT_URL="$SEED_DATABASE_URL" node scripts/ops/retention-cleanup.cjs --apply --confirm=CONFIRM:talora_seed_disposable
 
   # Test upgrading an existing installation as well as creating a fresh one.
   # This database is disposable and contains synthetic data only.

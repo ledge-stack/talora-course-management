@@ -99,6 +99,8 @@ export function redactSensitiveString(input: string): string {
     .replace(/(?:postgres(?:ql)?|rediss?):\/\/[^\s"'`<>]+/gi, '[REDACTED_URL]')
     .replace(/([?&]X-Amz-(?:Signature|Credential|Security-Token|Algorithm|Date|SignedHeaders)=)[^&\s"'`]+/gi, '$1[REDACTED]')
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]')
+    .replace(/\b\d{2}\/[A-Z]{1,4}\/\d{3,6}(?:\/[A-Z0-9]+)?\b/gi, '[REDACTED_REG_NO]')
+    .replace(/\b(student[_ -]?number|reg(?:istration)?[_ -]?number)\s*[:=]\s*[^\s,;'"`]+/gi, '$1=[REDACTED]')
     .replace(/(^|[^0-9A-Za-z])\+[1-9]\d{7,14}\b/g, '$1[REDACTED_PHONE]');
 }
 

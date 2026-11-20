@@ -161,6 +161,19 @@ function scanFile(relPath) {
     if (ENV_LOG_RE.test(line)) {
       findings.push({ file: relPath, line: lineNum, reason: 'Direct console logging of sensitive env variable' });
     }
+
+    if (!relPath.startsWith('docs/')) {
+      if (/[a-z0-9._%+-]+@smtp-brevo\.com/i.test(line)) {
+        findings.push({ file: relPath, line: lineNum, reason: 'Hardcoded SMTP relay account identifier detected' });
+      }
+      if (
+        relPath !== 'README.md' &&
+        relPath !== '.env.example' &&
+        /talora-course-management\.vercel\.app/i.test(line)
+      ) {
+        findings.push({ file: relPath, line: lineNum, reason: 'Hardcoded production Vercel host URL detected' });
+      }
+    }
   });
 
   return findings;

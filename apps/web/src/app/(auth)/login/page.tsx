@@ -289,11 +289,21 @@ export default function LoginPage() {
 
           {/* Footer */}
           <div style={{ marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-rule)', fontSize: '0.8125rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.7 }}>
-            No account?{' '}
-            <Link href="/register" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
-              Sign up
-            </Link>
-            {' '}or contact your administrator.
+            <div>
+              No account?{' '}
+              <Link href="/register" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
+                Sign up
+              </Link>
+              {' '}or contact your administrator.
+            </div>
+            <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+              <Link href="/privacy" style={{ color: 'var(--color-text-secondary)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
+                Privacy Notice
+              </Link>
+              <Link href="/terms" style={{ color: 'var(--color-text-secondary)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', minHeight: '44px' }}>
+                Terms and Conditions
+              </Link>
+            </div>
           </div>
         </div>
       </div>
