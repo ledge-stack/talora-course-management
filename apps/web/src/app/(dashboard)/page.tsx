@@ -221,7 +221,7 @@ export default async function Dashboard() {
         </div>
       </div>
 
-      {managedOfferingId && <RepresentativeWorkQueue offeringId={managedOfferingId} />}
+      {managedOfferingId && <RepresentativeWorkQueue offeringId={managedOfferingId} offeringLabel={offeringName} />}
 
       {/* ── Three dispatch cards ──────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
