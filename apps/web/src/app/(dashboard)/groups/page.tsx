@@ -19,6 +19,7 @@ export default async function GroupsPage() {
     maxGroupSize: 6,
   };
   let offeringId = '';
+  let nextGroupSequence: number | undefined;
   let canCreateGroup = false;
   let isRep = false;
   let currentUserId = '';
@@ -37,6 +38,7 @@ export default async function GroupsPage() {
 
       if (offering) {
         offeringId = offering.id;
+        nextGroupSequence = typeof offering.nextGroupSequence === 'number' ? offering.nextGroupSequence : undefined;
         isRep = await canManageOffering(scope, offering.id);
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         stats.minGroupSize = offering.minGroupSize;
@@ -120,7 +122,12 @@ export default async function GroupsPage() {
         </div>
         <div className="flex items-center gap-3">
           {offeringId && (
-            <CreateGroupButton offeringId={offeringId} disabled={!canCreateGroup} />
+            <CreateGroupButton
+              offeringId={offeringId}
+              disabled={!canCreateGroup}
+              nextGroupSequence={nextGroupSequence}
+              offeringLabel={offeringName}
+            />
           )}
         </div>
       </header>

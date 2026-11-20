@@ -461,8 +461,21 @@ paths:
         '200': { description: Groups }
     post:
       summary: Create a group in an accessible offering
+      description: Allocates the next non-reused sequential Group N number for the offering, with optional displayName and isOpen visibility.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string, maxLength: 60 }
+                isOpen: { type: boolean }
       responses:
         '201': { description: Group created }
+        '400': { description: Invalid group payload }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Caller already belongs to an active group or state conflict }
   /groups/{groupId}:
     parameters:
       - name: groupId
