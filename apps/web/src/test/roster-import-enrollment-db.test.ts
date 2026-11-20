@@ -30,6 +30,8 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     const actor = await db.user.create({ data: { institutionId, email: `actor-${id}@example.test`, fullName: 'Synthetic representative', passwordHash: 'synthetic-hash' } }); actorId = actor.id; auth.actorId = actor.id;
   }, 30000);
   afterAll(async () => {
+    await db.rateLimitBucket.deleteMany();
+    if (actorId) await db.auditLog.deleteMany({ where: { userId: actorId } });
     if (offeringId) {
       await db.enrollment.deleteMany({ where: { offeringId } });
       await db.userRole.deleteMany({ where: { classId } });
@@ -161,6 +163,7 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     const form = new FormData(); form.append('file', new File([csv], 'sample.csv', { type: 'text/csv' }));
     form.append('offeringId', offeringId); form.append('importType', 'COURSE_ENROLLMENT'); form.append('structureType', 'FLAT'); form.append('dryRun', 'false');
     form.append('mapping', JSON.stringify({ 0: 'fullName', 1: 'studentNumber', 2: 'email' }));
+    await db.rateLimitBucket.deleteMany();
     const response = await executeImport(new Request('http://localhost', { method: 'POST', headers: { 'x-user-scope': 'synthetic' }, body: form }));
     const body = await response.json();
     expect(body.data.errors).toBe(2); expect(body.data.enrolled).toBe(1);
@@ -183,6 +186,7 @@ describe.skipIf(!enabled)('roster import against disposable PostgreSQL', () => {
     const preview = await (await executeImport(importRequest(true))).json();
     expect(preview.data.errors).toBe(2); expect(preview.data.enrolled).toBe(1);
     expect(await db.enrollment.count({ where: { offeringId, studentId: valid.id } })).toBe(0);
+    await db.rateLimitBucket.deleteMany();
     const committed = await (await executeImport(importRequest(false))).json();
     expect(committed.data.errors).toBe(2); expect(committed.data.enrolled).toBe(1);
     expect(await db.enrollment.count({ where: { offeringId, studentId: valid.id } })).toBe(1);

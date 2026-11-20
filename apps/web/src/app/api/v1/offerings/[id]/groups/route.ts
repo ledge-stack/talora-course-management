@@ -1,4 +1,5 @@
 import { loadCurrentScope, canViewOffering, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -68,7 +69,7 @@ export async function GET(
     return NextResponse.json({ data: mapped });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching groups:', error);
+    logApiError('Error fetching groups', error, { request, module: 'Groups', action: 'LIST' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -122,7 +123,7 @@ export async function POST(
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     if (error instanceof GroupCreationStateConflict) return NextResponse.json({ error: 'Enrollment or group capacity changed. Refresh and try again.' }, { status: 409 });
-    console.error('Error creating group:', error);
+    logApiError('Error creating group', error, { request, module: 'Groups', action: 'CREATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

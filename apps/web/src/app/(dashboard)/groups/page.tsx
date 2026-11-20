@@ -2,6 +2,7 @@ import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError } from '@talora/observability';
 import { db } from '@talora/database';
 import CreateGroupButton from './CreateGroupButton';
 import GroupsClient from './GroupsClient';
@@ -90,7 +91,7 @@ export default async function GroupsPage() {
         }
       }
     } catch (e) {
-      console.error('Failed to load group board');
+      logError('Failed to load group board', e, { module: 'Groups', action: 'SSR_LOAD' });
       throw e;
     }
   }

@@ -1,4 +1,5 @@
 import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -67,9 +68,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data: newGroup, message: 'Created a new group for you' });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error auto-assigning group:', error);
-    return NextResponse.json({ code: 'INTERNAL_ERROR', message: error.message }, { status: 500 });
+    logApiError('Group auto-assign failed', error, { request, module: 'Groups', action: 'AUTO_ASSIGN' });
+    return NextResponse.json({ code: 'INTERNAL_ERROR', message: 'Unable to auto-assign group' }, { status: 500 });
   }
 }

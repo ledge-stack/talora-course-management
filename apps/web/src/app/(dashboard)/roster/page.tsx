@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { db } from '@talora/database';
 import { canManageOffering } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError } from '@talora/observability';
 
 
 import RosterClient from './RosterClient';
@@ -84,7 +85,7 @@ export default async function RosterPage() {
         }
       }
     } catch (e) {
-      console.error('Failed to load roster');
+      logError('Failed to load roster page', e, { module: 'Roster', action: 'SSR_LOAD' });
       throw e;
     }
   }

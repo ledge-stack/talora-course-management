@@ -2,6 +2,7 @@ import { GroupRequestConflict, savePendingGroupRequest } from '@/lib/group-reque
 import { UnauthorizedError } from '@/lib/authorization';
 import { loadCurrentScope, canManageOffering, canViewOffering } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
@@ -69,7 +70,10 @@ export async function GET(request: Request) {
   } catch (error) {
     if (error instanceof GroupRequestConflict) return NextResponse.json({ code: 'CONFLICT', message: error.message }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching group change requests:', error);
+    logApiError('Failed to fetch group change requests', error, {
+      route: '/api/v1/group-change-requests',
+      action: 'LIST',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
@@ -131,7 +135,10 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof GroupRequestConflict) return NextResponse.json({ code: 'CONFLICT', message: error.message }, { status: 409 });
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error creating group change request:', error);
+    logApiError('Failed to create group change request', error, {
+      route: '/api/v1/group-change-requests',
+      action: 'CREATE',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

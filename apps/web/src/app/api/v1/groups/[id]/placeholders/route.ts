@@ -1,4 +1,5 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 
@@ -48,9 +49,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     
     return NextResponse.json({ message: 'Placeholder added', data: placeholder });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    return NextResponse.json({ message: err.message }, { status: 500 });
+    logApiError('Failed to add group placeholder', err, { request, module: 'Groups', action: 'ADD_PLACEHOLDER' });
+    return NextResponse.json({ message: 'Unable to update reserved seat' }, { status: 500 });
   }
 }
 
@@ -76,8 +78,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     await db.groupPlaceholder.deleteMany({ where: { id: placeholderId, groupId } });
     
     return NextResponse.json({ message: 'Placeholder removed' });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    return NextResponse.json({ message: err.message }, { status: 500 });
+    logApiError('Failed to delete group placeholder', err, { request, module: 'Groups', action: 'DELETE_PLACEHOLDER' });
+    return NextResponse.json({ message: 'Unable to update reserved seat' }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
-import { canManageOffering, canViewOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
@@ -80,6 +80,18 @@ export async function POST(
         where: { studentId, status: 'PENDING', group: { offeringId: group.offeringId } },
         data: { status: 'REJECTED' },
       });
+      await tx.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: 'GROUP_MEMBER_ADDED',
+          details: JSON.stringify({
+            groupId: group.id,
+            offeringId: group.offeringId,
+            memberId: studentId,
+            addedByOverride: isRep || studentId !== scope.userId,
+          }),
+        },
+      });
     });
 
     return NextResponse.json({ data: membership }, { status: 201 });
@@ -88,7 +100,7 @@ export async function POST(
     if (error.code === 'P2002') {
       return NextResponse.json({ code: 'CONFLICT', message: 'Already a member of a group in this offering' }, { status: 409 });
     }
-    console.error('Error joining group:', error);
+    logApiError('Error joining group', error, { request, module: 'Groups', action: 'ADD_MEMBER' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

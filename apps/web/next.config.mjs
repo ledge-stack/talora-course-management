@@ -1,4 +1,5 @@
 import withSerwistInit from '@serwist/next';
+import { buildSecurityHeaders } from './src/lib/security-headers.mjs';
 
 const withSerwist = withSerwistInit({
   swSrc: 'src/app/sw.ts',
@@ -17,6 +18,14 @@ const nextConfig = {
   ],
   eslint: {
     ignoreDuringBuilds: true,
+  },
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: buildSecurityHeaders(process.env.NODE_ENV === 'production'),
+      },
+    ];
   },
 };
 

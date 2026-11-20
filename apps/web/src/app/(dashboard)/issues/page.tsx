@@ -1,6 +1,7 @@
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError } from '@talora/observability';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { db } from '@talora/database';
@@ -50,7 +51,7 @@ export default async function IssuesPage() {
         }));
       }
     } catch (e) {
-      console.error(e);
+      logError('Failed to load issues page', e, { module: 'Issues', action: 'SSR_LOAD' });
     }
   }
 

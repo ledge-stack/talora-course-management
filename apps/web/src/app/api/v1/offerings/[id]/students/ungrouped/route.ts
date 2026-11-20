@@ -1,6 +1,7 @@
 import { canManageOffering } from '@/lib/authorization';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 
@@ -110,7 +111,10 @@ export async function GET(
     return NextResponse.json({ data: result });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error fetching ungrouped students:', error);
+    logApiError('Failed to fetch ungrouped students', error, {
+      route: '/api/v1/offerings/[id]/students/ungrouped',
+      action: 'LIST',
+    });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

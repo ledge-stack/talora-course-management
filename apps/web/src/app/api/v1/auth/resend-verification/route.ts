@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { sendEmail, escapeHtml } from '@/lib/email';
 import { rateLimit } from '@/lib/rateLimit';
+import { logApiError } from '@/lib/api-logging';
 import { createOtp, hashOtp } from '@/lib/otp';
 
 export const dynamic = 'force-dynamic';
@@ -75,8 +76,8 @@ export async function POST(req: NextRequest) {
     }
 
     return publicResponse();
-  } catch {
-    console.error('Verification resend failed');
+  } catch (error) {
+    logApiError('Verification resend failed', error, { request: req, module: 'Auth', action: 'RESEND_VERIFICATION' });
     return NextResponse.json({ error: 'Internal server error.' }, { status: 500 });
   }
 }

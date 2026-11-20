@@ -1,5 +1,6 @@
-import { canManageOffering } from '@/lib/authorization';
-import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
+import { rateLimit } from '@/lib/rateLimit';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { addGroupMember, createOrJoinImportedGroup, ImportedGroupConflict, transferGroupMember } from '@/lib/group-membership';
@@ -45,6 +46,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
     if (file.size > 2 * 1024 * 1024) return NextResponse.json({ error: 'Maximum spreadsheet size is 2 MB' }, { status: 413 });
+
+    if (!dryRun) {
+      const rl = await rateLimit(`roster-import:${scope.userId}`, 5, 60 * 60 * 1000);
+      if (!rl.success) {
+        return NextResponse.json(
+          { error: 'Too many import commits. Please try again later.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(Math.max(1, Math.ceil((rl.reset - Date.now()) / 1000))) },
+          },
+        );
+      }
+    }
 
     // Verify offering and get the cohort year
     const offering = await db.courseOffering.findUnique({
@@ -332,7 +346,13 @@ export async function POST(request: Request) {
 
       } catch (err: unknown) {
         if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        console.error('Error importing row');
+        logApiError('Error importing row', err instanceof Error ? err.name : 'IMPORT_ROW_ERROR', {
+          request,
+          userId: scope.userId,
+          module: 'RosterImport',
+          action: 'IMPORT_ROW',
+          rowNumber,
+        });
         const baseError = err instanceof ImportGroupRuleError || err instanceof ImportEnrollmentConflict || err instanceof ImportedGroupConflict
           ? err.message
           : 'Could not process this row. Check the supplied details before trying again.';
@@ -346,11 +366,34 @@ export async function POST(request: Request) {
       }
     }
 
+    if (!dryRun) {
+      await db.auditLog.create({
+        data: {
+          userId: scope.userId,
+          action: 'ROSTER_IMPORT_COMMITTED',
+          details: JSON.stringify({
+            offeringId: offering.id,
+            importType,
+            structureType,
+            totalRows: extractedData.length,
+            enrolled: results.enrolled,
+            updated: results.updated,
+            unchanged: results.unchanged,
+            errors: results.errors,
+          }),
+        },
+      });
+    }
+
     return NextResponse.json({ data: results });
 
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error executing import');
+    logApiError('Error executing import', error instanceof Error ? error.name : 'IMPORT_EXECUTE_ERROR', {
+      request,
+      module: 'RosterImport',
+      action: 'EXECUTE',
+    });
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

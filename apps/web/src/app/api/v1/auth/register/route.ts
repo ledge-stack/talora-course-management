@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import { hashPassword } from '@talora/auth';
 import { sendEmail, escapeHtml } from '@/lib/email';
@@ -152,7 +153,7 @@ export async function POST(req: NextRequest) {
       schoolEmailVerificationSent,
     }, { status: 201 });
   } catch (err: any) {
-    console.error('Registration Error:', err);
+    logApiError('Registration error', err, { request: req, module: 'Auth', action: 'REGISTER' });
     if (err.code === 'P2002') {
       return NextResponse.json({ error: 'This Student Number or Registration Number is already registered.' }, { status: 400 });
     }

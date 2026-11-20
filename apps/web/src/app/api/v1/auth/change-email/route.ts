@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { rateLimit } from '@/lib/rateLimit';
+import { logApiError } from '@/lib/api-logging';
 import { createOtp, hashOtp } from '@/lib/otp';
 import { escapeHtml, sendEmail } from '@/lib/email';
 
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
     if (prismaCode === 'P2002') {
       return NextResponse.json({ code: 'EMAIL_UNAVAILABLE', message: 'This email address cannot be used.' }, { status: 409 });
     }
-    console.error('Email change request failed:', prismaCode ?? 'UNKNOWN_ERROR');
+    logApiError('Email change request failed', prismaCode ?? 'UNKNOWN_ERROR', { request, module: 'Auth', action: 'CHANGE_EMAIL' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

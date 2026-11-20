@@ -1,4 +1,5 @@
 import { canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { cookies } from 'next/headers';
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error setting active offering:', error);
+    logApiError('Error setting active offering', error, { request, module: 'Offerings', action: 'SET_ACTIVE' });
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

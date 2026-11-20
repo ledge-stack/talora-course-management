@@ -9,7 +9,11 @@
     "format": "prettier --write .",
     "test": "npm run test --workspaces --if-present",
     "postinstall": "npm run prisma:generate -w packages/database",
-    "security:audit": "node scripts/check-production-audit.cjs"
+    "security:audit": "node scripts/check-production-audit.cjs",
+    "security:secrets": "node scripts/check-secret-hygiene.cjs",
+    "contracts:validate": "node scripts/validate-openapi-contracts.cjs",
+    "db:deploy": "npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma",
+    "ci:local": "bash scripts/ci-local.sh"
   },
   "workspaces": [
     "apps/*",

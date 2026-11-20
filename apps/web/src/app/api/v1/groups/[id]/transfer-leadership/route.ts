@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { transferGroupLeadership } from '@/lib/group-membership';
 import { db } from '@talora/database';
 
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
-    console.error('Error transferring group leadership:', error);
+    logApiError('Error transferring group leadership', error, { request, module: 'Groups', action: 'TRANSFER_LEADERSHIP' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }

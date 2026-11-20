@@ -1,5 +1,6 @@
 import { canManageOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import { validateUpdateAnnouncement } from '@/lib/communication-validation';
+import { logApiError } from '@/lib/api-logging';
 import { db } from '@talora/database';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -39,7 +40,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ data: announcement });
   } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error updating announcement:', err instanceof Error ? err.message : 'Unknown error');
+    logApiError('Error updating announcement', err, { request: req, module: 'Announcements', action: 'UPDATE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR', error: 'Unable to process announcement request' }, { status: 500 });
   }
 }
@@ -73,7 +74,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    console.error('Error deleting announcement:', err instanceof Error ? err.message : 'Unknown error');
+    logApiError('Error deleting announcement', err, { request: req, module: 'Announcements', action: 'DELETE' });
     return NextResponse.json({ code: 'INTERNAL_ERROR', error: 'Unable to process announcement request' }, { status: 500 });
   }
 }

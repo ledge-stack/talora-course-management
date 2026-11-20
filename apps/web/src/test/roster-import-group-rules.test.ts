@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockRateLimit = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/rateLimit', () => ({ rateLimit: mockRateLimit }));
 import { POST } from '../app/api/v1/roster-import/execute/route';
 import { db } from '@talora/database';
 import { commitImportEnrollment } from '../lib/roster-import-enrollment';
@@ -10,6 +13,7 @@ vi.mock('@talora/database', () => ({ db: {
   courseOffering: { findUnique: vi.fn() }, institution: { findUnique: vi.fn() }, user: { findFirst: vi.fn() },
   enrollment: { findUnique: vi.fn(), create: vi.fn() }, group: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   groupMembership: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
+  auditLog: { create: vi.fn() },
 } }));
 function request(dryRun: boolean, rows = 'Sample,24/U/123,Group A\n') {
   const form = new FormData();
@@ -20,6 +24,7 @@ function request(dryRun: boolean, rows = 'Sample,24/U/123,Group A\n') {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  mockRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 3600_000 });
   vi.mocked(commitImportEnrollment).mockResolvedValue({ userId: 'student', created: false });
   vi.mocked(createOrJoinImportedGroup).mockResolvedValue({ joined: true });
   vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'offering', classId: 'class', class: { year: 2024 }, term: { institutionId: 'institution' }, enrollmentRequiresApproval: null, maxGroupSize: 2, minGroupSize: 1 } as never);

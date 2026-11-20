@@ -2,6 +2,12 @@ import ExcelJS from 'exceljs';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const mockRateLimit = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/rateLimit', () => ({
+  rateLimit: mockRateLimit,
+}));
+
 vi.mock('@talora/database', () => ({
   db: {
     courseOffering: { findUnique: vi.fn() },
@@ -52,6 +58,7 @@ describe('spreadsheet-safety', () => {
 
 describe('offering export endpoints', () => {
   beforeEach(() => {
+    mockRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 3600_000 });
     vi.clearAllMocks();
     vi.mocked(loadCurrentScope).mockResolvedValue(repScope as never);
     vi.mocked(canManageOffering).mockResolvedValue(true);

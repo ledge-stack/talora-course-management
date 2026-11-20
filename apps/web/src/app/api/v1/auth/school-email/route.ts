@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@talora/database';
 import { loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
+import { logApiError } from '@/lib/api-logging';
 import { rateLimit } from '@/lib/rateLimit';
 import { createOtp, hashOtp } from '@/lib/otp';
 import { sendEmail, escapeHtml } from '@/lib/email';
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     if ((error as { code?: string }).code === 'P2002') return NextResponse.json({ code: 'SCHOOL_EMAIL_IN_USE' }, { status: 409 });
-    console.error('School email setup failed:', error);
+    logApiError('School email setup failed', error, { request, module: 'Auth', action: 'SET_SCHOOL_EMAIL' });
     return NextResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
   }
 }
