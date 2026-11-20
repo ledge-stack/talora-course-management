@@ -1,5 +1,6 @@
 import { canManageOffering, canViewOffering, loadCurrentScope, UnauthorizedError } from '@/lib/authorization';
 import {
+  getMaterialExtensionFromKey,
   isMaterialStorageReady,
   isValidMaterialStorageKey,
   MATERIAL_STORAGE_BUDGET,
@@ -8,7 +9,7 @@ import {
   signMaterialUpload,
   UPLOAD_URL_TTL_SECONDS,
 } from '@/lib/material-storage';
-import { validMaterialLink, validMaterialMetadata } from '@/lib/material-validation';
+import { resolveMaterialFileType, validMaterialLink, validMaterialMetadata } from '@/lib/material-validation';
 import { rateLimit } from '@/lib/rateLimit';
 import { db } from '@talora/database';
 import { logError } from '@talora/observability';
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
         paperYear: true,
         sizeBytes: true,
         source: true,
+        storageKey: true,
         status: true,
         uploaderId: true,
         createdAt: true,
@@ -66,8 +68,12 @@ export async function GET(request: Request) {
       orderBy: [{ status: 'desc' }, { createdAt: 'desc' }],
       take: 200,
     });
+    const safeMaterials = materials.map(({ storageKey, ...rest }) => ({
+      ...rest,
+      fileExtension: rest.source === 'R2' ? getMaterialExtensionFromKey(storageKey) : null,
+    }));
     return NextResponse.json(
-      { data: materials, canManage, storageReady: isMaterialStorageReady() },
+      { data: safeMaterials, canManage, storageReady: isMaterialStorageReady() },
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {
@@ -123,10 +129,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ data: material }, { status: 201 });
     }
 
-    if (input.source !== 'R2') return NextResponse.json({ error: 'Choose a link or PDF' }, { status: 400 });
+    if (input.source !== 'R2') return NextResponse.json({ error: 'Choose a link or supported file' }, { status: 400 });
     if (!isMaterialStorageReady()) {
       return NextResponse.json(
-        { error: 'PDF uploads are not configured yet. Suggest a link instead.' },
+        { error: 'File uploads are not configured yet. Suggest a link instead.' },
         { status: 503 },
       );
     }
@@ -144,23 +150,31 @@ export async function POST(request: Request) {
       );
     }
 
-    const size = Number(input.sizeBytes);
-    if (!Number.isInteger(size) || size < 5 || size > MAX_MATERIAL_SIZE) {
-      return NextResponse.json({ error: 'PDFs must be between 5 bytes and 10 MB' }, { status: 400 });
+    const fileSpec = resolveMaterialFileType({ fileName: input.fileName, mimeType: input.mimeType });
+    if (!fileSpec) {
+      return NextResponse.json(
+        { error: 'Supported file types are PDF, Word (.doc/.docx), PowerPoint (.ppt/.pptx), and Markdown (.md).' },
+        { status: 400 },
+      );
     }
-    if (input.mimeType !== 'application/pdf') {
-      return NextResponse.json({ error: 'Only PDFs are supported' }, { status: 400 });
+
+    const size = Number(input.sizeBytes);
+    if (!Number.isInteger(size) || size < fileSpec.minSizeBytes || size > MAX_MATERIAL_SIZE) {
+      return NextResponse.json(
+        { error: `${fileSpec.label} files must be between ${fileSpec.minSizeBytes} bytes and 10 MB` },
+        { status: 400 },
+      );
     }
     const usage = await db.courseMaterial.aggregate({ where: { source: 'R2' }, _sum: { sizeBytes: true } });
     if ((usage._sum.sizeBytes ?? 0) + size > MATERIAL_STORAGE_BUDGET) {
       return NextResponse.json({ error: 'The materials storage budget is full' }, { status: 413 });
     }
 
-    const storageKey = `materials/${input.offeringId}/${randomUUID()}.pdf`;
+    const storageKey = `materials/${input.offeringId}/${randomUUID()}.${fileSpec.extension}`;
     if (!isValidMaterialStorageKey(storageKey, input.offeringId)) {
       return NextResponse.json({ error: 'Invalid offering identifier for storage upload' }, { status: 400 });
     }
-    const uploadUrl = await signMaterialUpload(storageKey);
+    const uploadUrl = await signMaterialUpload(storageKey, fileSpec.contentType);
 
     const material = await db.$transaction(async tx => {
       const created = await tx.courseMaterial.create({
@@ -181,6 +195,7 @@ export async function POST(request: Request) {
             materialId: created.id,
             offeringId: input.offeringId,
             category: meta.category,
+            fileExtension: fileSpec.extension,
             sizeBytes: size,
           }),
         },
@@ -189,7 +204,13 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { data: material, uploadUrl, expiresInSeconds: UPLOAD_URL_TTL_SECONDS },
+      {
+        data: material,
+        uploadUrl,
+        contentType: fileSpec.contentType,
+        fileExtension: fileSpec.extension,
+        expiresInSeconds: UPLOAD_URL_TTL_SECONDS,
+      },
       {
         status: 201,
         headers: {

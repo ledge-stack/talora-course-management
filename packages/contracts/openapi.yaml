@@ -1126,11 +1126,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Offering not found }
     post:
-      summary: Publish an external link or request a presigned R2 upload URL for a course material
+      summary: Publish an external link or request a presigned R2 upload URL for PDF, Word, PowerPoint, or Markdown course materials
+      description: Accepts HTTPS links or R2 upload requests for PDF (.pdf), Word (.doc/.docx), PowerPoint (.ppt/.pptx), and Markdown (.md) files up to 10 MB, returning uploadUrl, contentType, fileExtension, and expiresInSeconds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [offeringId, title, category, source]
+              properties:
+                offeringId: { type: string }
+                title: { type: string, minLength: 1, maxLength: 140 }
+                description: { type: string, maxLength: 1000 }
+                category: { type: string, enum: [NOTE, PAST_PAPER, SLIDES, BOOK_LINK] }
+                paperYear: { type: integer, nullable: true }
+                source: { type: string, enum: [LINK, R2] }
+                url: { type: string, format: uri }
+                fileName: { type: string }
+                mimeType: { type: string }
+                sizeBytes: { type: integer, minimum: 1, maximum: 10485760 }
       responses:
-        '201': { description: Material created or presigned upload metadata issued }
-        '400': { description: Invalid material metadata or link }
+        '201': { description: Material created or presigned upload metadata issued (contentType, fileExtension) }
+        '400': { description: Invalid material metadata, link, or unsupported file type }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: Materials storage budget reached }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /materials/{id}:
@@ -1140,9 +1160,9 @@ paths:
         required: true
         schema: { type: string }
     get:
-      summary: Obtain a short-lived presigned download URL or external link for an accessible material
+      summary: Obtain a short-lived presigned download URL (plus fileExtension) or external link for an accessible material
       responses:
-        '200': { description: Presigned URL or verified HTTPS link }
+        '200': { description: Presigned URL with inline/attachment disposition, fileExtension, and expiry, or verified HTTPS link }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Material unavailable }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }

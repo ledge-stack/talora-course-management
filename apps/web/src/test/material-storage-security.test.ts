@@ -64,12 +64,15 @@ import { canManageOffering, canViewOffering, loadCurrentScope } from '@/lib/auth
 import { canReadPublishedMaterial } from '@/lib/material-access';
 import {
   DOWNLOAD_URL_TTL_SECONDS,
+  getMaterialExtensionFromKey,
   isValidMaterialStorageKey,
   MaterialStorageUnavailableError,
   MAX_MATERIAL_SIZE,
+  signMaterialDownload,
   UPLOAD_URL_TTL_SECONDS,
   verifyMaterialUpload,
 } from '@/lib/material-storage';
+import { resolveMaterialFileType } from '@/lib/material-validation';
 import { rateLimit } from '@/lib/rateLimit';
 import { db } from '@talora/database';
 import { DELETE as deleteMaterial, GET as downloadMaterial, PATCH as reviewMaterial } from '../app/api/v1/materials/[id]/route';
@@ -103,13 +106,104 @@ describe('storage access security and R2 resilience (#26)', () => {
     s3State.getSignedUrl.mockResolvedValue('https://signed.example.test/presigned');
   });
 
-  it('validates scoped R2 storage keys strictly per offering', () => {
-    expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.pdf`, 'off-1')).toBe(true);
+  it('validates scoped R2 storage keys strictly per offering and allowed extension', () => {
+    for (const ext of ['pdf', 'md', 'doc', 'docx', 'ppt', 'pptx'] as const) {
+      expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.${ext}`, 'off-1')).toBe(true);
+      expect(getMaterialExtensionFromKey(`materials/off-1/${VALID_UUID}.${ext}`)).toBe(ext);
+    }
     expect(isValidMaterialStorageKey(`materials/off-2/${VALID_UUID}.pdf`, 'off-1')).toBe(false);
     expect(isValidMaterialStorageKey(`materials/off-1/../off-2/${VALID_UUID}.pdf`, 'off-1')).toBe(false);
     expect(isValidMaterialStorageKey(`materials/off-1/not-a-uuid.exe`, 'off-1')).toBe(false);
+    expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.html`, 'off-1')).toBe(false);
+    expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.svg`, 'off-1')).toBe(false);
+    expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.js`, 'off-1')).toBe(false);
     expect(isValidMaterialStorageKey(null, 'off-1')).toBe(false);
     expect(isValidMaterialStorageKey(`materials/off-1/${VALID_UUID}.pdf`, '../escape')).toBe(false);
+  });
+
+  it('resolves supported material extensions safely while rejecting mismatched or unsafe types', () => {
+    expect(resolveMaterialFileType({ fileName: 'notes.md', mimeType: '' })?.extension).toBe('md');
+    expect(resolveMaterialFileType({ fileName: 'notes.markdown', mimeType: 'text/plain' })?.contentType).toBe(
+      'text/markdown',
+    );
+    expect(
+      resolveMaterialFileType({
+        fileName: 'syllabus.docx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })?.extension,
+    ).toBe('docx');
+    expect(resolveMaterialFileType({ fileName: 'handout.doc', mimeType: 'application/msword' })?.extension).toBe('doc');
+    expect(resolveMaterialFileType({ fileName: 'deck.ppt', mimeType: 'application/vnd.ms-powerpoint' })?.extension).toBe(
+      'ppt',
+    );
+    expect(
+      resolveMaterialFileType({
+        fileName: 'deck.pptx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      })?.extension,
+    ).toBe('pptx');
+    expect(resolveMaterialFileType({ mimeType: 'application/pdf' })?.extension).toBe('pdf');
+
+    // Reject unsafe or spoofed combinations
+    expect(resolveMaterialFileType({ fileName: 'payload.html', mimeType: 'text/markdown' })).toBeNull();
+    expect(resolveMaterialFileType({ fileName: 'binary.exe', mimeType: 'application/octet-stream' })).toBeNull();
+    expect(resolveMaterialFileType({ fileName: 'notes.pdf', mimeType: 'text/html' })).toBeNull();
+    expect(resolveMaterialFileType({ mimeType: 'application/octet-stream' })).toBeNull();
+    expect(resolveMaterialFileType({ mimeType: 'text/plain' })).toBeNull();
+  });
+
+  it('verifies file magic headers and UTF-8 Markdown content across all supported upload formats', async () => {
+    s3State.send
+      .mockResolvedValueOnce({ ContentLength: 128, ContentType: 'text/markdown' })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from('# Lecture 1\n\nSummary notes.', 'utf8') },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.md`, 128)).resolves.toBe(true);
+
+    // Reject NUL bytes or disguised binaries uploaded as .md
+    s3State.send
+      .mockResolvedValueOnce({ ContentLength: 128, ContentType: 'text/markdown' })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from('%PDF-1.7 disguised') },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.md`, 128)).resolves.toBe(false);
+
+    s3State.send
+      .mockResolvedValueOnce({ ContentLength: 64, ContentType: 'text/markdown' })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from([0x4d, 0x5a, 0x00, 0x90]) },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.md`, 64)).resolves.toBe(false);
+
+    // Valid OOXML (.docx / .pptx) ZIP header
+    s3State.send
+      .mockResolvedValueOnce({
+        ContentLength: 2048,
+        ContentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from([0x50, 0x4b, 0x03, 0x04]) },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.pptx`, 2048)).resolves.toBe(true);
+
+    // Reject wrong magic bytes for .docx
+    s3State.send
+      .mockResolvedValueOnce({
+        ContentLength: 2048,
+        ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from('not-zip') },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.docx`, 2048)).resolves.toBe(false);
+
+    // Valid legacy OLE2 (.doc / .ppt)
+    s3State.send
+      .mockResolvedValueOnce({ ContentLength: 4096, ContentType: 'application/msword' })
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: async () => Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) },
+      });
+    await expect(verifyMaterialUpload(`materials/off-1/${VALID_UUID}.doc`, 4096)).resolves.toBe(true);
   });
 
   it('distinguishes missing/malformed R2 objects from storage outages in verifyMaterialUpload', async () => {
@@ -301,7 +395,81 @@ describe('storage access security and R2 resilience (#26)', () => {
     expect(await okDownload.json()).toEqual({
       url: 'https://signed.example.test/presigned',
       expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
+      fileExtension: 'pdf',
     });
+
+    const lastGetCmd = s3State.getSignedUrl.mock.calls.at(-1)?.[1] as { input?: Record<string, unknown> };
+    expect(lastGetCmd?.input?.ResponseContentDisposition).toMatch(/^inline; filename=".*\.pdf"$/);
+
+    await signMaterialDownload(`materials/off-1/${VALID_UUID}.pptx`, 'Week 2 Slides: Concurrency');
+    const pptxCmd = s3State.getSignedUrl.mock.calls.at(-1)?.[1] as { input?: Record<string, unknown> };
+    expect(pptxCmd?.input?.ResponseContentType).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
+    expect(pptxCmd?.input?.ResponseContentDisposition).toBe(
+      'attachment; filename="Week-2-Slides-Concurrency.pptx"',
+    );
+
+    vi.mocked(db.courseMaterial.create)
+      .mockResolvedValueOnce({ id: 'mat-md', offeringId: 'off-1' } as never)
+      .mockResolvedValueOnce({ id: 'mat-pptx', offeringId: 'off-1' } as never)
+      .mockResolvedValueOnce({ id: 'mat-docx', offeringId: 'off-1' } as never);
+
+    const mdRes = await createMaterial(
+      new Request('https://talora.test/api/v1/materials', {
+        method: 'POST',
+        headers: { 'x-user-scope': 'scope', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          offeringId: 'off-1',
+          title: 'Lecture Notes',
+          category: 'NOTE',
+          source: 'R2',
+          fileName: 'lecture-1.md',
+          sizeBytes: 256,
+          mimeType: '',
+        }),
+      }),
+    );
+    expect(mdRes.status).toBe(201);
+    const mdBody = await mdRes.json();
+    expect(mdBody.fileExtension).toBe('md');
+    expect(mdBody.contentType).toBe('text/markdown');
+
+    const pptxRes = await createMaterial(
+      new Request('https://talora.test/api/v1/materials', {
+        method: 'POST',
+        headers: { 'x-user-scope': 'scope', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          offeringId: 'off-1',
+          title: 'Week 2 Deck',
+          category: 'SLIDES',
+          source: 'R2',
+          fileName: 'week2.pptx',
+          sizeBytes: 4096,
+          mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        }),
+      }),
+    );
+    expect(pptxRes.status).toBe(201);
+    expect((await pptxRes.json()).fileExtension).toBe('pptx');
+
+    const docxRes = await createMaterial(
+      new Request('https://talora.test/api/v1/materials', {
+        method: 'POST',
+        headers: { 'x-user-scope': 'scope', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          offeringId: 'off-1',
+          title: 'Assignment Rubric',
+          category: 'NOTE',
+          source: 'R2',
+          fileName: 'rubric.docx',
+          sizeBytes: 4096,
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        }),
+      }),
+    );
+    expect(docxRes.status).toBe(201);
+    expect((await docxRes.json()).fileExtension).toBe('docx');
 
     vi.mocked(db.courseMaterial.findUnique).mockResolvedValueOnce({
       id: 'mat-pending',

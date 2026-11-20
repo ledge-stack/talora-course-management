@@ -1,5 +1,6 @@
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { logError, resolveRequestId } from '@talora/observability';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import MaterialsClient from './MaterialsClient';
@@ -8,16 +9,56 @@ import './materials.css';
 export const dynamic = 'force-dynamic';
 
 export default async function MaterialsPage() {
-  const header = (await headers()).get('x-user-scope');
-  const scope = header ? await loadCurrentScope(header) : null;
-  const offering = scope ? await resolveAuthorizedOffering(scope) : null;
-  const canManage = scope && offering ? await canManageOffering(scope, offering.id) : false;
-  return <div className="materials-page">
-    <header className="page-header materials-heading"><div className="eyebrow">Course library</div><h1>Materials</h1>
-      <p>{offering ? `${offering.unit.code} · ${offering.unit.title} · ${offering.term.name}` : 'Find notes, slides, and past papers for your courses.'}</p></header>
-    {offering ? <MaterialsClient offeringId={offering.id} canManage={canManage} /> : <section className="ledger-panel materials-empty">
-      <h2>No course selected</h2><p>Enroll in a course, then select it from the course switcher to see its materials.</p>
-      <Link className="btn-primary" href="/enroll">Explore courses</Link>
-    </section>}
-  </div>;
+  const hdrs = await headers();
+  const requestId = resolveRequestId(hdrs);
+  const header = hdrs.get('x-user-scope');
+  let offering: Awaited<ReturnType<typeof resolveAuthorizedOffering>> = null;
+  let canManage = false;
+  let loadFailed = false;
+
+  try {
+    const scope = header ? await loadCurrentScope(header) : null;
+    offering = scope ? await resolveAuthorizedOffering(scope) : null;
+    canManage = scope && offering ? await canManageOffering(scope, offering.id) : false;
+  } catch (error) {
+    loadFailed = true;
+    logError('Failed to load materials page scope', error, {
+      module: 'Materials',
+      action: 'PAGE_LOAD',
+      requestId,
+    });
+  }
+
+  return (
+    <div className="materials-page">
+      <header className="page-header materials-heading">
+        <h1>Materials</h1>
+        <p>
+          {offering
+            ? `${offering.unit.code} · ${offering.unit.title} · ${offering.term.name}`
+            : 'Notes, slides, documents, and past papers for your courses.'}
+        </p>
+      </header>
+
+      {loadFailed ? (
+        <section className="ledger-panel materials-empty" role="alert">
+          <h2>Materials unavailable</h2>
+          <p>We could not load your current course context right now. Try again in a moment.</p>
+          <Link className="btn-primary" href="/materials">
+            Try again
+          </Link>
+        </section>
+      ) : offering ? (
+        <MaterialsClient offeringId={offering.id} canManage={canManage} />
+      ) : (
+        <section className="ledger-panel materials-empty">
+          <h2>No course selected</h2>
+          <p>Enroll in a course, then select it from the course switcher to see its materials.</p>
+          <Link className="btn-primary" href="/enroll">
+            Explore courses
+          </Link>
+        </section>
+      )}
+    </div>
+  );
 }
