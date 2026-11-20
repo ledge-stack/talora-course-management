@@ -26,12 +26,12 @@ docker run -d --name "$PG_CONTAINER" \
   postgres:16-alpine >/dev/null
 
 for _ in $(seq 1 30); do
-  if docker exec "$PG_CONTAINER" pg_isready -U talora -d talora_seed_disposable >/dev/null 2>&1; then
+  if docker exec -e PGPASSWORD=talorapassword "$PG_CONTAINER" psql -h 127.0.0.1 -U talora -d talora_seed_disposable -tAc "SELECT 1" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-docker exec "$PG_CONTAINER" pg_isready -U talora -d talora_seed_disposable >/dev/null
+docker exec -e PGPASSWORD=talorapassword "$PG_CONTAINER" psql -h 127.0.0.1 -U talora -d talora_seed_disposable -tAc "SELECT 1" >/dev/null
 
 docker exec "$PG_CONTAINER" psql -U talora -d talora_seed_disposable -c "CREATE DATABASE talora_restore_verify;" >/dev/null
 

@@ -1,5 +1,6 @@
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
+import Link from 'next/link';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { headers, cookies } from 'next/headers';
 import { db } from '@talora/database';
@@ -38,6 +39,65 @@ export default async function Dashboard() {
       const offering = await resolveAuthorizedOffering(scope);
 
       if (!offering) {
+        const isOperational = scope.roles.some(
+          role => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN',
+        );
+        let requiresSchoolEmail = false;
+        let activeEnrollmentsCount = 0;
+        if (!isOperational && typeof db.user?.findUnique === 'function') {
+          const viewer = await db.user.findUnique({
+            where: { id: scope.userId },
+            select: { schoolEmailVerifiedAt: true },
+          });
+          requiresSchoolEmail = !viewer?.schoolEmailVerifiedAt;
+          if (requiresSchoolEmail && typeof db.enrollment?.count === 'function') {
+            activeEnrollmentsCount = await db.enrollment.count({
+              where: { studentId: scope.userId, status: { in: ['ACTIVE', 'PENDING'] } },
+            });
+          }
+        }
+
+        if (requiresSchoolEmail) {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '65vh', textAlign: 'center', padding: '1.5rem' }}>
+              <section
+                className="ledger-panel"
+                style={{
+                  padding: '2rem',
+                  maxWidth: '540px',
+                  width: '100%',
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '1rem',
+                }}
+              >
+                <h1 className="font-display" style={{ fontSize: 'clamp(1.65rem, 3vw, 2.1rem)', fontWeight: 700, color: 'var(--color-text-primary)', margin: 0 }}>
+                  Verify your school webmail
+                </h1>
+                <div>
+                  <span className="badge badge-warning">
+                    Limited access · School webmail required
+                  </span>
+                </div>
+                <p style={{ margin: 0, color: 'var(--color-text-secondary)', lineHeight: 1.65 }}>
+                  {activeEnrollmentsCount > 0
+                    ? `You currently have ${activeEnrollmentsCount} course ${activeEnrollmentsCount === 1 ? 'enrollment' : 'enrollments'} on file, while private class groups, assignments, and announcements stay withheld until school webmail is verified.`
+                    : 'Personal-email accounts can enroll in course offerings right away, while private class groups, assignments, and announcements stay withheld until school webmail is verified.'}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.5rem' }}>
+                  <Link href="/profile" className="btn-primary" style={{ minHeight: '44px' }}>
+                    Verify school webmail
+                  </Link>
+                  <Link href="/enroll" className="btn-secondary" style={{ minHeight: '44px' }}>
+                    Manage enrollments
+                  </Link>
+                </div>
+              </section>
+            </div>
+          );
+        }
+
         return (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '70vh', textAlign: 'center', padding: '2rem', gap: '0' }}>
             {/* Animated icon */}

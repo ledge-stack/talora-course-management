@@ -1,5 +1,6 @@
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
+import Link from 'next/link';
 import { headers } from 'next/headers';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { logError } from '@talora/observability';
@@ -26,6 +27,7 @@ export default async function GroupsPage() {
   let userGroupId: string | null = null;
 
   let scope: any = null;
+  let requiresSchoolEmail = false;
   let pendingRequests: Awaited<ReturnType<typeof loadVisibleGroupRequests>> = [];
   let ownRequests: Array<{ id: string; groupId: string; targetGroupId: string | null }> = [];
   const scopeHeader = (await headers()).get('x-user-scope');
@@ -35,6 +37,19 @@ export default async function GroupsPage() {
       currentUserId = scope.userId;
 
       const offering = await resolveAuthorizedOffering(scope);
+
+      if (!offering) {
+        const isOperational = scope.roles.some(
+          (role: { role: string }) => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN',
+        );
+        if (!isOperational && typeof db.user?.findUnique === 'function') {
+          const viewer = await db.user.findUnique({
+            where: { id: scope.userId },
+            select: { schoolEmailVerifiedAt: true },
+          });
+          requiresSchoolEmail = !viewer?.schoolEmailVerifiedAt;
+        }
+      }
 
       if (offering) {
         offeringId = offering.id;
@@ -112,6 +127,53 @@ export default async function GroupsPage() {
     { label: 'Ungrouped students', value: Math.max(0, stats.totalStudents - stats.studentsInGroups), isWarning: (stats.totalStudents - stats.studentsInGroups) > 0 },
     { label: 'Group rules', value: `Min ${stats.minGroupSize} · Max ${stats.maxGroupSize}` },
   ];
+
+  if (!offeringId) {
+    return (
+      <div className="flex flex-col gap-6 h-full">
+        <header className="page-header">
+          <div>
+            <h1>
+              {requiresSchoolEmail
+                ? 'Verify school webmail to access course groups'
+                : 'No course selected'}
+            </h1>
+          </div>
+        </header>
+
+        <section
+          className="ledger-panel"
+          style={{
+            padding: '1.75rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1rem',
+            maxWidth: '640px',
+          }}
+        >
+          <p style={{ margin: 0, color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>
+            {requiresSchoolEmail
+              ? 'Personal-email accounts can browse and enroll in course offerings, while private class groups, member rosters, and join requests remain restricted until you verify your school webmail address.'
+              : 'Enroll in an offering or pick an active course from the switcher above to view and join study groups.'}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+            {requiresSchoolEmail && (
+              <Link href="/profile" className="btn-primary" style={{ minHeight: '44px' }}>
+                Verify school webmail
+              </Link>
+            )}
+            <Link
+              href="/enroll"
+              className={requiresSchoolEmail ? 'btn-secondary' : 'btn-primary'}
+              style={{ minHeight: '44px' }}
+            >
+              {requiresSchoolEmail ? 'View enrollments' : 'Explore courses'}
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 h-full">

@@ -152,6 +152,9 @@ npm run lint
 
 # Format code with Prettier
 npm run format
+
+# Run cross-role synthetic E2E checks (automatically included in `npm run ci:local` against disposable seeded Postgres)
+npm run verify:e2e
 ```
 
 ---
@@ -169,6 +172,7 @@ npm run format
 - [Course Materials & R2 Setup](docs/COURSE_MATERIALS.md)
 - [Privacy Operations, Retention & Processors](docs/PRIVACY_AND_RETENTION.md)
 - [Operations & Backup/Restore Runbook](docs/OPERATIONS_RUNBOOK.md)
+- [First-Institution Release Readiness Report](docs/FIRST_INSTITUTION_RELEASE_READINESS.md)
 - [Guarded Operations Scripts (`scripts/ops/`)](scripts/ops/README.md)
 
 ---

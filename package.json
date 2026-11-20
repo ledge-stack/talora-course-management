@@ -13,6 +13,7 @@
     "security:secrets": "node scripts/check-secret-hygiene.cjs",
     "contracts:validate": "node scripts/validate-openapi-contracts.cjs",
     "db:deploy": "npx prisma migrate deploy --schema=packages/database/prisma/schema.prisma",
+    "verify:e2e": "node scripts/verify-cross-role-e2e.mjs",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "workspaces": [
