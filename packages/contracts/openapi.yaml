@@ -443,10 +443,10 @@ paths:
         required: true
         schema: { type: string }
     get:
-      summary: Read scoped representative work counts
-      description: Assigned representatives and institution administrators receive counts only. Each category independently reports ready with a count or unavailable with a null count.
+      summary: Read scoped representative work counts and prioritized queue items
+      description: Assigned representatives and institution administrators receive category counts, cohort/term offering context, and prioritized pending items (oldest first, high urgency first) without personal contact details. Each category independently reports ready with a count or unavailable with a null count.
       responses:
-        '200': { description: Enrollment, group request, and unresolved issue counts with individual availability }
+        '200': { description: Enrollment, group request, and unresolved issue counts with individual availability, offering context, prioritized items, and partialFailure flag }
         '401': { description: Active session required }
         '404': { description: Offering unavailable to caller }
   /offerings/{offeringId}/groups:
@@ -615,7 +615,7 @@ paths:
         '403': { description: Institution administrator role required }
   /admin/academic-years:
     get:
-      summary: List academic years, generation status, and cohort counts
+      summary: List academic years, generation status, and cohort counts, or preview a candidate academic year
       parameters:
         - name: previewYear
           in: query
@@ -624,16 +624,20 @@ paths:
           in: query
           description: Repeat for each semester included in the preview.
           schema: { type: array, items: { type: integer, minimum: 1, maximum: 4 } }
+        - name: termName
+          in: query
+          description: Optional display name corresponding to each semester parameter in the preview.
+          schema: { type: array, items: { type: string } }
       responses:
-        '200': { description: Academic year history or curriculum generation preview }
+        '200': { description: Academic year history or detailed curriculum preview including plan version, cohorts, study years, proposed offerings, warnings, conflicts, and summary counts }
         '403': { description: Institution administrator role required }
     post:
       summary: Create an academic year and automatically generate cohort offerings
-      description: Generation uses the curriculum versions effective in that year and is idempotent. The preview must have no curriculum gaps.
+      description: Generation uses the curriculum versions effective in that year, is idempotent, and never overwrites existing offerings. The preview must have no curriculum gaps or conflicts.
       responses:
-        '201': { description: Academic year and generation result, or a retryable failed generation }
+        '201': { description: Academic year and generation summary (created, alreadyExisting, conflicts), or a retryable failed/running generation }
         '400': { description: Invalid dates, terms, or curriculum preview warnings }
-        '409': { description: Academic year already exists or dates overlap an existing year }
+        '409': { description: Academic year already exists, dates overlap an existing year, or duplicate/cross-tenant conflicts block generation }
   /admin/academic-years/{academicYearId}/generate:
     parameters:
       - name: academicYearId
@@ -641,9 +645,10 @@ paths:
         required: true
         schema: { type: string }
     post:
-      summary: Retry or idempotently re-run cohort offering generation
+      summary: Retry or idempotently verify cohort offering generation
+      description: Re-runs generation without rewriting existing offerings and returns exact created, alreadyExisting, and conflicts counts.
       responses:
-        '200': { description: Generation result }
+        '200': { description: Idempotent generation result with created, alreadyExisting, and conflicts summary }
         '403': { description: Institution administrator role required }
         '404': { description: Academic year not found in this institution }
         '409': { description: Generation already running }
