@@ -11,3 +11,5 @@ The approved reference is the merged prototype with the timetable. Production sc
 | 5 | Complete native student flows and release | Cover enrollment and verification, course navigation, groups, notifications, and accessible platform behavior. Test on Android and iOS devices. Publish a signed Android build or Play Store listing, configure the web URL, and check installation on Android. |
 
 Use synthetic data for previews and verification. Each PR should link its tracking issue and pass the required GitHub checks.
+
+The web shell groups accessible offerings by semester. The date range labels describe the institution’s schedule. The selector does not establish publication, archive locking, or enrollment policy. A fresh visit prefers an accessible current enrollment when there is one. An explicitly chosen course remains selected across reloads.

@@ -191,12 +191,13 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
         topbarContent={
           <CourseSwitcher
             activeOfferingId="off-1"
+            asOf="2026-12-08T12:00:00Z"
             availableOfferings={[
               {
                 id: 'off-1',
                 unit: { code: 'CSC2100', title: 'Systems' },
                 class: { name: 'BSCS Year 2' },
-                term: { name: 'Semester 1 2026/2027' },
+                term: { id: 'term-1', name: 'Semester 1 2026/2027', startDate: '2026-08-01T00:00:00Z', endDate: '2026-12-31T00:00:00Z' },
               },
             ]}
           />
@@ -215,6 +216,11 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(shellHtml).toContain('aria-controls="primary-sidebar"');
     expect(shellHtml).toContain('CSC2100 · Semester 1 2026/2027');
     expect(shellHtml).toContain('aria-label="Current course offering"');
+    expect(shellHtml).toContain('aria-label="Semester"');
+    expect(shellHtml).toContain('Semester 1 2026/2027 · Current');
+    expect(shellHtml).toContain('aria-label="Hide context bar"');
+    expect(shellHtml).toContain('aria-controls="workspace-context-panel"');
+    expect(shellHtml).toContain('aria-label="Quick navigation"');
     expect(shellHtml).toContain('CSC2100 · Systems · BSCS Year 2 · Semester 1 2026/2027');
   });
 

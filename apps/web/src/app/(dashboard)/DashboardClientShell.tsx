@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import CommandPalette from '../../components/CommandPalette';
+import './workspace-shell.css';
 import { getRouteBreadcrumb, type ActiveOfferingSummary } from '@/lib/navigation';
 
 export default function DashboardClientShell({
@@ -23,6 +25,8 @@ export default function DashboardClientShell({
   children: React.ReactNode;
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [contextVisible, setContextVisible] = useState(true);
+  const barRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() || '/';
@@ -31,6 +35,7 @@ export default function DashboardClientShell({
 
   useEffect(() => {
     setIsSidebarOpen(false);
+    barRef.current?.querySelector('details[open]')?.removeAttribute('open');
   }, [pathname]);
 
   useEffect(() => {
@@ -61,7 +66,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className="workspace-shell" style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -116,25 +121,16 @@ export default function DashboardClientShell({
         className="with-sidebar"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: '100dvh' }}
       >
-        <header className="ledger-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
-            <button
-              ref={toggleRef}
-              type="button"
-              className="btn-ghost"
-              style={{ minWidth: '44px', minHeight: '44px', padding: '0.375rem', display: 'none' }}
-              id="sidebar-toggle"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="Open navigation"
-              aria-expanded={isSidebarOpen}
-              aria-controls="primary-sidebar"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="3" y1="8" x2="21" y2="8" />
-                <line x1="3" y1="16" x2="21" y2="16" />
-              </svg>
-            </button>
-
+        <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
+          <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!contextVisible}
+            onKeyDown={event => {
+              const details = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
+              if (event.key === 'Escape' && details) {
+                details.open = false;
+                details.querySelector('summary')?.focus();
+              }
+            }}>
+            <div className="workspace-context-label">
             <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <span
                 className="mobile-hidden"
@@ -174,21 +170,41 @@ export default function DashboardClientShell({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {topbarContent}
-          </div>
-        </header>
+            <div className="workspace-context-actions">{topbarContent}</div>
+          </header>
+          <button type="button" className="workspace-context-toggle"
+            aria-expanded={contextVisible} aria-controls="workspace-context-panel"
+            aria-label={contextVisible ? 'Hide context bar' : 'Show context bar'}
+            onClick={() => setContextVisible(visible => !visible)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
+            </svg>
+          </button>
+        </div>
 
         <div className="content-wrapper" style={{ flex: 1, padding: '1.5rem 2rem' }}>
           {children}
         </div>
       </main>
 
-      <style>{`
-        @media (max-width: 1024px) {
-          #sidebar-toggle { display: flex !important; }
-        }
-      `}</style>
+      <nav className="workspace-mobile-nav" aria-label="Quick navigation" aria-hidden={isSidebarOpen || undefined} inert={isSidebarOpen || undefined}>
+        {[
+          { href: '/', label: 'Home', icon: 'M3 10l9-7 9 7v10H3z M9 20v-6h6v6' },
+          { href: '/enroll', label: 'Courses', icon: 'M4 4h16v16H4z M8 8h8m-8 4h8m-8 4h4' },
+          { href: '/timetable', label: 'Schedule', icon: 'M4 6h16v14H4z M8 3v6m8-6v6M4 11h16' },
+          { href: '/notifications', label: 'Inbox', icon: 'M4 5h16v14H4z M4 13h5l1 2h4l1-2h5' },
+        ].map(({ href, label, icon }) => (
+          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={icon}/></svg>
+            {label}
+          </Link>
+        ))}
+        <button ref={toggleRef} type="button" onClick={() => setIsSidebarOpen(true)}
+          aria-label="Open navigation" aria-expanded={isSidebarOpen} aria-controls="primary-sidebar">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          More
+        </button>
+      </nav>
     </div>
   );
 }
