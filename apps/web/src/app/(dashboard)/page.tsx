@@ -11,6 +11,7 @@ import { logError } from '@talora/observability';
 import DashboardLoadError from './DashboardLoadError';
 import RepresentativeWorkQueue from './RepresentativeWorkQueue';
 import { redirect } from 'next/navigation';
+import { nextTimetableEvent, timetableDays } from '@/lib/timetable-clock';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default async function Dashboard() {
   let recentActivity: any[] = [];
   let dbDeadlines: any[] = [];
   let myGroup: any = null;
+  let nextClass: { id: string; title: string; location: string | null; dayOfWeek: number; startTime: string; endTime: string } | undefined;
   let latestAssignment: any = null;
 
   if (scopeHeader) {
@@ -168,6 +170,22 @@ export default async function Dashboard() {
         deadlines: kpiData.deadlines,
       };
       recentActivity = activityData;
+      // Home shows personal classes, including for students who also represent a class.
+      const timetableViewer = await db.user.findUnique({
+        where: { id: scope.userId },
+        select: { institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true },
+      });
+      if (timetableViewer?.schoolEmailVerifiedAt && timetableViewer.phoneVerifiedAt && timetableViewer.institutionId) {
+        const classEvents = await db.timetableEvent.findMany({
+          where: { offering: {
+            termId: offering.termId,
+            term: { institutionId: timetableViewer.institutionId },
+            enrollments: { some: { studentId: scope.userId, status: 'ACTIVE' } },
+          } },
+          select: { id: true, title: true, location: true, dayOfWeek: true, startTime: true, endTime: true },
+        });
+        nextClass = nextTimetableEvent(classEvents, new Date());
+      }
       dbDeadlines = kpiData.dbDeadlines;
       latestAssignment = kpiData.latestAssignment;
       myGroup = myGroupData?.group ?? null;
@@ -282,6 +300,18 @@ export default async function Dashboard() {
       </div>
 
       {managedOfferingId && <RepresentativeWorkQueue offeringId={managedOfferingId} offeringLabel={offeringName} />}
+
+      {nextClass && (
+        <section className="ledger-panel" style={{ padding: '1rem 1.25rem' }}>
+          <h2 style={{ fontSize: '1rem', margin: '0 0 .375rem' }}>Next class</h2>
+          <p style={{ marginBlock: '.25rem' }}>{nextClass.title}</p>
+          <p style={{ color: 'var(--color-text-secondary)', marginBlock: '.25rem' }}>
+            {timetableDays[nextClass.dayOfWeek - 1]} · {nextClass.startTime}–{nextClass.endTime} EAT
+            {nextClass.location ? ` · ${nextClass.location}` : ''}
+          </p>
+          <Link href={`/timetable?event=${encodeURIComponent(nextClass.id)}`} className="btn-inline">Open timetable</Link>
+        </section>
+      )}
 
       {/* ── Three dispatch cards ──────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>

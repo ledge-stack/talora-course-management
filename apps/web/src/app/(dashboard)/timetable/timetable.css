@@ -1,0 +1,38 @@
+.talora-timetable {
+  container: timetable / inline-size;
+  --schedule-surface: #262324;
+  --schedule-base: #191718;
+  --schedule-line: #433b3d;
+  --schedule-ink: #f8f3e6;
+  --schedule-muted: #c4b7b4;
+  --schedule-accent: #f28a9b;
+}
+
+[data-theme='light'] .talora-timetable {
+  --schedule-surface: #fffdfa;
+  --schedule-base: #f8f3e6;
+  --schedule-line: #ded1c4;
+  --schedule-ink: #2c2627;
+  --schedule-muted: #665956;
+  --schedule-accent: #bc2c3d;
+}
+
+.timetable-week { display: none; }
+.timetable-agenda { display: grid; gap: 1rem; }
+.timetable-day-picker { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+.timetable-day-picker select { min-block-size: 44px; max-inline-size: 100%; padding-inline: .625rem; }
+.timetable-agenda article { scroll-margin-block-start: 6rem; }
+
+@container timetable (min-width: 44rem) {
+  .timetable-week { display: block; }
+  .timetable-agenda { display: none; }
+}
+
+@media print {
+  .timetable-day-picker, .timetable-week { display: none !important; }
+  .timetable-agenda { display: grid !important; }
+}
+
+@media screen {
+  .timetable-agenda .timetable-print-day { display: none !important; }
+}

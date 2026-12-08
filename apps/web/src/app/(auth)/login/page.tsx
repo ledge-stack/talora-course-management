@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import AndroidDownload from '@/components/AndroidDownload';
+import { resolveAndroidDownloadUrl } from '@/lib/android-download';
 
 export default function LoginPage() {
   const [email, setEmail]               = useState('');
@@ -286,6 +288,7 @@ export default function LoginPage() {
               ) : 'Sign In →'}
             </button>
           </form>
+          <AndroidDownload url={resolveAndroidDownloadUrl(process.env.NEXT_PUBLIC_TALORA_ANDROID_DOWNLOAD_URL)} />
 
           {/* Footer */}
           <div style={{ marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-rule)', fontSize: '0.8125rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.7 }}>

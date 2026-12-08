@@ -7,15 +7,20 @@ import TimetableGrid from './TimetableGrid';
 import CourseContactsClient from './CourseContactsClient';
 import PrintButton from './PrintButton';
 import type { UserScope } from '@talora/auth';
+import Link from 'next/link';
+import { logError } from '@talora/observability';
 
 export const dynamic = 'force-dynamic';
 
-export default async function TimetablePage() {
+export default async function TimetablePage({ searchParams }: { searchParams: Promise<{ event?: string; view?: string }> }) {
+  const { event: focusEvent, view } = await searchParams;
   const scopeHeader = (await headers()).get('x-user-scope');
   let events: any[] = [];
   let courseUnits: any[] = [];
   let offeringName = 'No Offering Selected';
   let canEdit = false;
+  let canManage = false;
+  let loadFailed = false;
 
   if (scopeHeader) {
     try {
@@ -23,18 +28,18 @@ export default async function TimetablePage() {
       const offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
-        canEdit = await canManageOffering(scope, offering.id);
-        offeringName = `${offering.term.name} · ${offering.class.name} Timetable`;
-        const isRepresentative = scope.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
+        canManage = await canManageOffering(scope, offering.id);
+        canEdit = view === 'class' && canManage;
+        offeringName = canEdit ? `${offering.term.name} · ${offering.class.name} Timetable` : `My timetable · ${offering.term.name}`;
         const isPlatformAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
         const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);
-        const offeringFilter: Prisma.CourseOfferingWhereInput = isRepresentative
+        const offeringFilter: Prisma.CourseOfferingWhereInput = canEdit
           ? {
               ...(!isPlatformAdmin ? { classId: { in: repClassIds } } : {}),
               termId: offering.termId,
               term: { institutionId: offering.term.institutionId },
             }
-          : { termId: offering.termId, enrollments: { some: { studentId: scope.userId, status: 'ACTIVE' } } };
+          : { termId: offering.termId, term: { institutionId: offering.term.institutionId }, enrollments: { some: { studentId: scope.userId, status: 'ACTIVE', student: { schoolEmailVerifiedAt: { not: null }, phoneVerifiedAt: { not: null } } } } };
         const authorizedOfferings = await db.courseOffering.findMany({
           where: offeringFilter,
           include: { unit: true },
@@ -50,10 +55,23 @@ export default async function TimetablePage() {
         });
         events = dbEvents;
       }
-    } catch (e: any) {
-      offeringName = 'Error: ' + e.message;
-      console.error(e);
+    } catch (error) {
+      loadFailed = true;
+      logError('Could not load timetable', error, { module: 'timetable', action: 'PAGE_LOAD' });
     }
+  }
+
+  if (loadFailed) {
+    const query = new URLSearchParams();
+    if (view === 'class') query.set('view', view);
+    if (typeof focusEvent === 'string') query.set('event', focusEvent);
+    return (
+      <section className="ledger-panel" style={{ padding: '1.5rem' }}>
+        <h1>Timetable unavailable</h1>
+        <p>We couldn’t load your timetable. Try again in a moment.</p>
+        <Link className="btn-secondary" href={`/timetable?${query}`}>Try again</Link>
+      </section>
+    );
   }
 
   return (
@@ -70,7 +88,8 @@ export default async function TimetablePage() {
           </h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
-          <PrintButton />
+           {canManage && <Link className="btn-secondary" href={canEdit ? '/timetable' : '/timetable?view=class'}>{canEdit ? 'My timetable' : 'Class timetable'}</Link>}
+          {!!events.length && <PrintButton />}
         </div>
       </div>
 
@@ -79,7 +98,8 @@ export default async function TimetablePage() {
         <TimetableGrid 
           events={events} 
           canEdit={canEdit} 
-          courseUnits={courseUnits} 
+          courseUnits={courseUnits}
+          focusEvent={typeof focusEvent === 'string' ? focusEvent : undefined}
         />
       </div>
 
