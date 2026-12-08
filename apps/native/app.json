@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Talora",
+    "slug": "talora",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.talora.student"
+    },
+    "ios": {
+      "bundleIdentifier": "app.talora.student"
+    }
+  }
+}

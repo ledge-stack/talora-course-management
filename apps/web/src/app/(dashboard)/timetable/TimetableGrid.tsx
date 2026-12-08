@@ -1,12 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/Modals';
+import { campusTime, timetableDays } from '@/lib/timetable-clock';
+import './timetable.css';
 
-export default function TimetableGrid({ events, canEdit = false, courseUnits = [] }: any) {
+type ScheduleEvent = { id: string; title: string; location: string | null; offeringId: string; dayOfWeek: number; startTime: string; endTime: string };
+type ScheduleUnit = { id: string; offeringId: string; code: string; title: string };
+export default function TimetableGrid({ events, canEdit = false, courseUnits = [], focusEvent }: {
+  events: ScheduleEvent[];
+  canEdit?: boolean;
+  courseUnits?: ScheduleUnit[];
+  focusEvent?: string;
+}) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -22,14 +31,25 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
     endTime: '10:00'
   });
 
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const hours = Array.from({ length: 10 }, (_, i) => i + 8);
+  const days = timetableDays.slice(0, events.some(event => event.dayOfWeek >= 6) ? 7 : 5);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [clock, setClock] = useState<Date | null>(null);
+  useEffect(() => {
+    const updateClock = () => setClock(new Date());
+    updateClock();
+    const timer = window.setInterval(updateClock, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Parse time "HH:MM"
   const parseTime = (timeStr: string) => {
     const [h, m] = timeStr.split(':').map(Number);
     return h + (m / 60);
   };
+
+  const firstHour = Math.min(8, ...events.map((event: { startTime: string }) => Math.floor(parseTime(event.startTime))));
+  const lastHour = Math.max(18, ...events.map((event: { endTime: string }) => Math.ceil(parseTime(event.endTime))));
+  const hours = Array.from({ length: lastHour - firstHour }, (_, i) => i + firstHour);
 
   const courseColors = [
     { bg: 'var(--color-primary-transparent)', border: 'var(--color-primary)' },
@@ -48,11 +68,11 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
     return courseColors[Math.abs(hash) % courseColors.length];
   };
 
-  const getEventStyle = (event: any) => {
+  const getEventStyle = (event: ScheduleEvent) => {
     const startHour = parseTime(event.startTime);
     const endHour = parseTime(event.endTime);
     const duration = endHour - startHour;
-    const topOffset = (startHour - 8) * 80;
+    const topOffset = (startHour - firstHour) * 80;
     const height = duration * 80;
     
     return {
@@ -94,27 +114,37 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
       }
       setShowModal(false);
       router.refresh();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create event');
     } finally {
       setLoading(false);
     }
   };
 
-  // Get current time line position
-  const now = new Date();
-  const currentDayIndex = now.getDay() - 1; // 0 = Monday
-  const currentHourFloat = now.getHours() + now.getMinutes() / 60;
-  const showCurrentTime = currentDayIndex >= 0 && currentDayIndex < 5 && currentHourFloat >= 8 && currentHourFloat <= 18;
-  const currentTimeTop = (currentHourFloat - 8) * 80;
+  const campus = clock ? campusTime(clock) : null;
+  const currentDayIndex = campus ? campus.day - 1 : -1;
+  const currentHourFloat = campus ? campus.minute / 60 : -1;
+  const showCurrentTime = currentDayIndex >= 0 && currentHourFloat >= firstHour && currentHourFloat < lastHour;
+  const currentTimeTop = (currentHourFloat - firstHour) * 80;
+  const agendaDays = days.map((day, i) => ({
+    day,
+    events: events.filter((event: { dayOfWeek: number }) => event.dayOfWeek === i + 1)
+      .sort((a: { startTime: string }, b: { startTime: string }) => parseTime(a.startTime) - parseTime(b.startTime)),
+    isToday: currentDayIndex === i,
+  }));
+  const focused = events.find(event => event.id === focusEvent);
+  const agendaDay = selectedDay ?? (focused ? focused.dayOfWeek - 1 : currentDayIndex >= 0 && currentDayIndex < days.length ? currentDayIndex : Math.max(0, agendaDays.findIndex(day => day.events.length)));
 
-  const agendaDays = days.map((day, i) => {
-    const dayEvents = events.filter((e: any) => e.dayOfWeek === i + 1).sort((a: any, b: any) => parseTime(a.startTime) - parseTime(b.startTime));
-    return { day, events: dayEvents, isToday: currentDayIndex === i };
-  }).filter(d => d.events.length > 0 || d.isToday);
+  useEffect(() => {
+    if (!focusEvent) return;
+    const visible = Array.from(document.querySelectorAll<HTMLElement>('[data-timetable-focus]'))
+      .find(element => element.dataset.timetableFocus === focusEvent && element.getClientRects().length > 0);
+    visible?.focus({ preventScroll: true });
+    visible?.scrollIntoView({ block: 'nearest' });
+  }, [focusEvent]);
 
   return (
-    <div className="relative">
+    <div className="relative talora-timetable">
       {canEdit && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.25rem' }}>
           <button className="btn-primary" onClick={() => setShowModal(true)}>
@@ -125,16 +155,25 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
       )}
 
       {/* --- MOBILE VIEW (LIST) --- */}
-      <div className="mobile-timetable-list" style={{ flexDirection: 'column', gap: '1.5rem' }}>
-        {agendaDays.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem', border: '1px solid var(--border-rule)', borderRadius: 'var(--radius-md)' }}>
+      <div className="timetable-agenda">
+        <div className="timetable-day-picker">
+          <label htmlFor="timetable-day">Day</label>
+          <select id="timetable-day" value={agendaDay} onChange={event => setSelectedDay(Number(event.target.value))}>
+            {agendaDays.map(({ day, isToday }, index) => (
+              <option key={day} value={index}>{day}{isToday ? ' · Today' : ''}</option>
+            ))}
+          </select>
+          {currentDayIndex >= 0 && currentDayIndex < days.length && <button type="button" className="btn-secondary" onClick={() => setSelectedDay(currentDayIndex)}>Today</button>}
+        </div>
+        {!events.length ? (
+          <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--schedule-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem', border: '1px solid var(--border-rule)', borderRadius: 'var(--radius-md)' }}>
             No events scheduled.
           </div>
         ) : (
           agendaDays.map(({ day, events: dayEvents, isToday }) => (
-            <div key={day} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className={day === agendaDays[agendaDay].day ? undefined : "timetable-print-day"} key={day} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.375rem', fontWeight: 700, color: isToday ? 'var(--color-primary)' : 'var(--color-text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.375rem', fontWeight: 700, color: isToday ? 'var(--color-primary)' : 'var(--schedule-ink)', margin: 0, letterSpacing: '-0.02em' }}>
                   {day}
                 </h3>
                 {isToday && <span className="stamp stamp-danger" style={{ padding: '0.125rem 0.375rem' }}>Today</span>}
@@ -142,22 +181,22 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
               </div>
               
               {dayEvents.length === 0 ? (
-                <div style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', fontStyle: 'italic', paddingLeft: '0.5rem' }}>No events</div>
+                <div style={{ fontSize: '0.875rem', color: 'var(--schedule-muted)', fontStyle: 'italic', paddingLeft: '0.5rem' }}>No events</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {dayEvents.map((event: any) => {
+                  {dayEvents.map((event: ScheduleEvent) => {
                     const colors = getEventColors(event.offeringId);
                     return (
-                      <div key={event.id} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: 'var(--color-bg-surface)', border: `1px solid ${colors.border}` }}>
+                      <div key={event.id} data-timetable-focus={event.id === focusEvent ? event.id : undefined} tabIndex={event.id === focusEvent ? -1 : undefined} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: 'var(--schedule-surface)', border: `1px solid ${colors.border}` }}>
                         <div style={{ position: 'absolute', inset: 0, opacity: 0.05, background: colors.border }} />
                         <div style={{ position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           <div>
-                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.125rem', fontWeight: 600, color: 'var(--schedule-ink)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                               {event.startTime} - {event.endTime}
                             </div>
-                            <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <div style={{ fontSize: '0.8125rem', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                               {event.location}
                             </div>
@@ -184,26 +223,26 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
       </div>
 
       {/* --- DESKTOP VIEW (GRID) --- */}
-      <div className="desktop-timetable-grid table-responsive-wrapper">
-        <div style={{ display: 'grid', gridTemplateColumns: '60px repeat(5, 1fr)', gap: '1px', background: 'var(--border-rule)', border: '1px solid var(--border-rule)', overflow: 'hidden', minWidth: '700px' }}>
-          <div style={{ background: 'var(--color-bg-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Time</div>
+      <div className="timetable-week">
+        <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`, gap: '1px', background: 'var(--schedule-line)', border: '1px solid var(--schedule-line)', borderRadius: '16px', overflow: 'hidden' }}>
+          <div style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Time</div>
           {days.map((day, i) => (
-            <div key={day} style={{ background: 'var(--color-bg-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--color-primary)' : 'var(--color-text-primary)' }}>
+            <div key={day} style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--schedule-accent)' : 'var(--schedule-ink)' }}>
               {day}
             </div>
           ))}
 
           <div style={{ display: 'contents' }}>
-            <div style={{ background: 'var(--color-bg-base)' }}>
+            <div style={{ background: 'var(--schedule-base)' }}>
               {hours.map(hour => (
-                <div key={hour} style={{ height: '80px', borderTop: '1px solid var(--border-rule)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-muted)' }}>
+                <div key={hour} style={{ height: '80px', borderTop: '1px solid var(--border-rule)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--schedule-muted)' }}>
                   {hour.toString().padStart(2, '0')}:00
                 </div>
               ))}
             </div>
 
             {days.map((_, dayIndex) => (
-              <div key={dayIndex} style={{ background: 'var(--color-bg-surface)', position: 'relative' }}>
+              <div key={dayIndex} style={{ background: 'var(--schedule-surface)', position: 'relative' }}>
                 {hours.map(hour => (
                   <div key={hour} style={{ height: '80px', borderTop: '1px solid var(--border-rule)' }} />
                 ))}
@@ -215,11 +254,13 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                   </div>
                 )}
 
-                {events.filter((e: any) => e.dayOfWeek === dayIndex + 1).map((event: any) => {
+                {events.filter((e: ScheduleEvent) => e.dayOfWeek === dayIndex + 1).map((event: ScheduleEvent) => {
                   const colors = getEventColors(event.offeringId);
                   return (
                     <div 
-                      key={event.id} 
+                      key={event.id}
+                      data-timetable-focus={event.id === focusEvent ? event.id : undefined}
+                      tabIndex={event.id === focusEvent ? -1 : undefined}
                       style={{
                         ...getEventStyle(event),
                         background: colors.bg,
@@ -233,14 +274,14 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1rem', fontWeight: 600, color: 'var(--color-text-primary)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>
+                        <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1rem', fontWeight: 600, color: 'var(--schedule-ink)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>
                           {event.title}
                         </div>
                         {canEdit && (
                           <button
                             type="button"
                             onClick={() => setPendingDeleteId(event.id)}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--schedule-muted)', padding: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                             title="Delete event"
                             aria-label={`Delete ${event.title}`}
                           >
@@ -248,9 +289,9 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                           </button>
                         )}
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                        {event.location}
+                        {event.startTime}–{event.endTime} · {event.location}
                       </div>
                     </div>
                   );

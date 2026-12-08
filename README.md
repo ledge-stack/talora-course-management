@@ -32,7 +32,7 @@ talora/
 ## 🚀 Technology Stack
 
 - **Web UI & API (BFF):** Next.js (App Router), React, TypeScript
-- **Mobile Client:** Flutter (Dart) — Cross-platform Android & iOS app
+- **Mobile Client:** [Expo and React Native](apps/native/README.md) for Android and iOS. The legacy Flutter source is in `apps/mobile`.
 - **System of Record:** PostgreSQL (relational constraints, transactional group memberships)
 - **Email (SMTP):** Configured SMTP relay for password-reset codes; Firebase phone verification for registration
 - **Contracts:** OpenAPI 3.0
@@ -61,7 +61,7 @@ talora/
 ### 1. Prerequisites
 - Node.js `>=20.0.0` and npm `>=10.0.0`
 - Docker and Docker Compose for local services
-- Flutter development is paused; its SDK is not needed for web development.
+- New native work uses Expo and React Native. Flutter development remains paused.
 
 ### 2. Install dependencies
 

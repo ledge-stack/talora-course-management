@@ -44,7 +44,7 @@ Talora is a class-representative-led class and course coordination system. Insti
 - A group leader's verified phone number is shown only in the group join/request context to students enrolled in the same offering. Other students' phone numbers are private by default.
 - Course, roster, group, and assignment access is scoped to a student's institution and relevant offering. Personal-email accounts remain limited until school webmail verification.
 - The system supports roster and identifier maintenance, course enrollment, group formation and management, timetables, announcements, assignments/submissions, notifications, and issue coordination. These are class/course coordination functions, not lecture content delivery.
-- The current repository includes a web app and native Flutter clients for iOS and Android. Use `adaptive` as the Impeccable platform: web follows web conventions, while each native client follows its operating system conventions, with consistent product rules across them.
+- The repository includes a web app, an Expo React Native client for new mobile development, and legacy Flutter source. Use `adaptive` as the Impeccable platform: web follows web conventions, while each native client follows its operating system conventions, with consistent product rules across them.
 
 ## Brand Commitments
 
