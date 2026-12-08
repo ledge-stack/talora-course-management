@@ -3,19 +3,25 @@
 import React, { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
+const campusDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 type Offering = {
   id: string;
   unit?: { code?: string; title?: string };
   class?: { name?: string };
-  term?: { name?: string };
+  term?: { id?: string; name?: string; startDate?: string; endDate?: string };
 };
 
 export default function CourseSwitcher({
   availableOfferings,
   activeOfferingId,
+  asOf,
 }: {
   availableOfferings: Offering[];
   activeOfferingId: string | null;
+  asOf?: string;
 }) {
   const router = useRouter();
   const [isUpdating, setIsUpdating] = useState(false);
@@ -28,6 +34,20 @@ export default function CourseSwitcher({
       .filter(Boolean)
       .join(' · ') || offering.id;
   const selected = availableOfferings.find(offering => offering.id === activeOfferingId);
+  const terms = Array.from(new Map(availableOfferings.flatMap(({ term }) => term?.id ? [[term.id, term] as const] : [])).values())
+    .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
+  const semesterLabel = (term: NonNullable<Offering['term']>) => {
+    if (!asOf || !term.startDate || !term.endDate) return term.name;
+    const today = campusDate.format(new Date(asOf));
+    const start = campusDate.format(new Date(term.startDate));
+    const end = campusDate.format(new Date(term.endDate));
+    const status = start && start > today ? 'Upcoming' : end && end < today ? 'Past' : 'Current';
+    return `${term.name} · ${status}`;
+  };
+  const semesterId = selected?.term?.id;
+  const visibleOfferings = semesterId
+    ? availableOfferings.filter(offering => offering.term?.id === semesterId)
+    : availableOfferings;
 
   const handleChange = async (newOfferingId: string) => {
     if (!newOfferingId || newOfferingId === activeOfferingId || busy.current) return;
@@ -56,7 +76,22 @@ export default function CourseSwitcher({
   if (!availableOfferings || availableOfferings.length === 0) return null;
 
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+    <div className="workspace-switchers" style={{ position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+      {!!terms.length && (
+        <select
+          className="workspace-semester"
+          aria-label="Semester"
+          value={semesterId ?? ''}
+          disabled={isUpdating || isRefreshing}
+          onChange={event => {
+            const offering = availableOfferings.find(item => item.term?.id === event.target.value);
+            if (offering) void handleChange(offering.id);
+          }}
+        >
+          {!semesterId && <option value="">Select a semester</option>}
+          {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
+        </select>
+      )}
       <div
         style={{
           display: 'flex',
@@ -89,15 +124,16 @@ export default function CourseSwitcher({
             minHeight: '44px',
             cursor: 'pointer',
             appearance: 'none',
+            minWidth: 0,
             paddingRight: '1.25rem',
-            maxWidth: 'min(52vw, 22rem)',
+            maxWidth: 'min(100%, 19rem)',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
           }}
         >
           {!selected && <option value="">Select a course offering</option>}
-          {availableOfferings.map(o => (
+          {visibleOfferings.map(o => (
             <option key={o.id} value={o.id} style={{ color: 'var(--color-text-primary)', background: 'var(--color-bg-surface)' }}>
               {label(o)}
             </option>
@@ -114,7 +150,7 @@ export default function CourseSwitcher({
       </div>
       {(isUpdating || isRefreshing) && (
         <span role="status" aria-live="polite" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-          Switching course…
+          Switching workspace…
         </span>
       )}
       {error && (

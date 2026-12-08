@@ -15,7 +15,7 @@ export async function getActiveOfferingId(): Promise<string | null> {
  *
  * Resolution order:
  *  1. The `active_offering_id` cookie — validated against the user's access
- *  2. The student's most recent active-group membership or enrollment, including representatives
+ *  2. A current enrolled offering, then the student's most recent group or enrollment
  *  3. The first offering belonging to the user's assigned class (for reps)
  *  4. null — if none of the above match
  *
@@ -43,6 +43,24 @@ export async function resolveAuthorizedOffering(scope: UserScope): Promise<any |
 
   // Step 2: For students — try to find an offering where they have an active group membership first
   if (scope.roles.some(r => r.role === 'STUDENT')) {
+    const viewer = await db.user.findUnique({
+      where: { id: scope.userId },
+      select: { institutionId: true, phoneVerifiedAt: true, schoolEmailVerifiedAt: true },
+    });
+    if (viewer?.institutionId && viewer.phoneVerifiedAt && viewer.schoolEmailVerifiedAt) {
+      const now = new Date();
+      const currentEnrollment = await db.enrollment.findFirst({
+        where: {
+          studentId: scope.userId,
+          status: 'ACTIVE',
+          offering: { term: { institutionId: viewer.institutionId, startDate: { lte: now }, endDate: { gte: now } } },
+        },
+        orderBy: [{ offering: { term: { startDate: 'desc' } } }, { createdAt: 'desc' }, { id: 'asc' }],
+        include: { offering: { include: includeRelations } },
+      });
+      if (currentEnrollment && await canViewOffering(scope, currentEnrollment.offering.id)) return currentEnrollment.offering;
+    }
+
     const latestMembership = await db.groupMembership.findFirst({
       where: { studentId: scope.userId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
       orderBy: { joinedAt: 'desc' },

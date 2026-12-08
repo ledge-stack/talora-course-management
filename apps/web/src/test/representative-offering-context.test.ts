@@ -27,6 +27,21 @@ describe('representative student offering context', () => {
     expect(db.courseOffering.findFirst).not.toHaveBeenCalled();
     expect(db.groupMembership.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'rep', archivedAt: null, group: { status: { not: 'ARCHIVED' } } } }));
   });
+  it('prefers a currently scheduled enrollment on a fresh visit', async () => {
+    vi.mocked(db.user.findUnique).mockResolvedValue({
+      institutionId: 'institution', phoneVerifiedAt: new Date(), schoolEmailVerifiedAt: new Date(),
+    } as never);
+    vi.mocked(db.enrollment.findFirst).mockResolvedValue({ offering: studentOffering } as never);
+    vi.mocked(canViewOffering).mockResolvedValue(true);
+    await expect(resolveAuthorizedOffering(representative)).resolves.toEqual(studentOffering);
+    expect(db.enrollment.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        studentId: 'rep', status: 'ACTIVE',
+        offering: { term: { institutionId: 'institution', startDate: { lte: expect.any(Date) }, endDate: { gte: expect.any(Date) } } },
+      },
+    }));
+    expect(db.groupMembership.findFirst).not.toHaveBeenCalled();
+  });
   it('honors an authorized explicit offering first', async () => {
     state.cookie = 'chosen';
     vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'chosen' } as never);
