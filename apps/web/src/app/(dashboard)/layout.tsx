@@ -189,6 +189,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <DashboardClientShell
       sidebarContent={sidebarContent}
       topbarContent={topbarContent}
+      userInitials={userInitials}
       canAccessRoster={canAccessRoster}
       isAdmin={isAdmin}
       isRep={isRep}

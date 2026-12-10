@@ -14,6 +14,10 @@ const tools = [
   { badge: 'suggestions', href: '/curriculum-suggestions', title: 'Curriculum suggestions', description: 'Review suggestions submitted by class representatives.' },
 ] as const;
 
+function summaryCount(result: PromiseSettledResult<number>) {
+  return result.status === 'fulfilled' ? result.value : 'Unavailable';
+}
+
 function labelCount(count: number, noun: string) {
   return { text: `${count} ${noun}${count === 1 ? '' : 's'}`, urgent: false };
 }
@@ -56,25 +60,47 @@ export default async function AdminWorkspace() {
     suggestions: pendingLabel(suggestions),
   };
 
+  const summary = [
+    { label: 'Active accounts', value: summaryCount(people) },
+    { label: 'Academic years', value: summaryCount(years) },
+    { label: 'Webmail domains', value: institution.schoolEmailDomains.length },
+    { label: 'Pending reviews', value: claims.status === 'fulfilled' && suggestions.status === 'fulfilled'
+      ? claims.value + suggestions.value : 'Unavailable' },
+  ];
+
   return (
     <div className="study-workspace">
       <header className="study-heading">
         <div><h1>Admin tools</h1><p>{institution.name}</p></div>
         <Link href="/" className="btn-secondary">Back to Home</Link>
       </header>
-      <nav aria-label="Institution management">
-        <ul className="study-cards study-admin-tools">
-          {tools.map(tool => (
-            <li key={tool.href}>
-              <Link href={tool.href} className="study-card">
-                <strong>{tool.title}</strong>
-                <p>{tool.description}</p>
-                <span className={badges[tool.badge].urgent ? "badge badge-warning" : "badge badge-subtle"}>{badges[tool.badge].text}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <dl className="study-admin-summary" aria-label="Institution summary">
+        {summary.map(item => (
+          <div key={item.label} className="study-panel">
+            <dt>{item.label}</dt><dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="study-split study-admin-split">
+        <nav aria-label="Institution management">
+          <ul className="study-cards study-admin-tools">
+            {tools.map(tool => (
+              <li key={tool.href}>
+                <Link href={tool.href} className="study-card">
+                  <strong>{tool.title}</strong>
+                  <p>{tool.description}</p>
+                  <span className={badges[tool.badge].urgent ? "badge badge-warning" : "badge badge-subtle"}>{badges[tool.badge].text}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <section className="study-panel study-admin-review" aria-labelledby="pending-review-title">
+          <h2 id="pending-review-title">Pending approvals</h2>
+          <Link href="/admin/identifier-claims"><span>Identifier review</span><strong>{badges.claims.text}</strong></Link>
+          <Link href="/curriculum-suggestions"><span>Curriculum suggestions</span><strong>{badges.suggestions.text}</strong></Link>
+        </section>
+      </div>
     </div>
   );
 }
