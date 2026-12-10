@@ -101,3 +101,6 @@
   .timetable-week-controls > span { font-size: .8125rem; }
   .timetable-week-controls .timetable-today { grid-column: 2; }
 }
+
+.timetable-page .ledger-panel { background: var(--workspace-surface); border-color: var(--workspace-line); }
+.talora-timetable .btn-primary { background: var(--workspace-selected); color: var(--workspace-ink); border: 1px solid var(--workspace-line); }

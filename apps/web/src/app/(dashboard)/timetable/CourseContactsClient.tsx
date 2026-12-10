@@ -25,7 +25,7 @@ export default function CourseContactsClient({ courseUnits, canEdit }: { courseU
                   <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>
                     {unit.code}
                   </div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', lineHeight: 1.2 }}>
+                  <div style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', lineHeight: 1.2 }}>
                     {unit.title}
                   </div>
                 </div>

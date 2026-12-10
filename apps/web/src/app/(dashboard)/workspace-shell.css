@@ -194,7 +194,7 @@
   z-index: 2;
   box-shadow: none;
 }
-.workspace-shell.workspace-schedule .ledger-topbar { padding-inline-end: 3.65rem; z-index: 1; }
+.workspace-shell.workspace-schedule .ledger-topbar { padding-inline-end: 3.65rem !important; z-index: 1; background: var(--workspace-surface) !important; }
 .workspace-schedule .workspace-context-label .badge,
 .workspace-schedule .workspace-context-label nav > span:last-child { display: none; }
 .workspace-schedule .workspace-context-label nav > span:nth-last-child(2) { display: none; }
@@ -217,7 +217,6 @@
   .workspace-schedule .workspace-account summary { width: fit-content; }
   .workspace-schedule .content-wrapper { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important; }
 }
-.workspace-shell.workspace-schedule .ledger-topbar { background: var(--workspace-surface); }
 .workspace-schedule .workspace-context-actions { min-inline-size: 0; }
 
 @media (max-width: 760px) {
