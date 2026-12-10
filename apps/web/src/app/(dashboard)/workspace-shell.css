@@ -186,15 +186,7 @@
   background: #0f172a !important;
 }
 [data-theme='light'] .workspace-schedule { background: var(--color-bg-base) !important; }
-.workspace-schedule .workspace-context:not(.collapsed) { width: calc(100% - 1.75rem); }
 .workspace-schedule .workspace-context { grid-template-columns: minmax(0, 1fr); }
-.workspace-schedule .workspace-context:not(.collapsed) > .workspace-context-toggle {
-  position: absolute;
-  inset: .5rem .5rem auto auto;
-  z-index: 2;
-  box-shadow: none;
-}
-.workspace-shell.workspace-schedule .ledger-topbar { padding-inline-end: 3.65rem !important; z-index: 1; background: var(--workspace-surface) !important; }
 .workspace-schedule .workspace-context-label .badge,
 .workspace-schedule .workspace-context-label nav > span:last-child { display: none; }
 .workspace-schedule .workspace-context-label nav > span:nth-last-child(2) { display: none; }
@@ -222,4 +214,26 @@
 @media (max-width: 760px) {
   .workspace-schedule .workspace-account summary > span:first-child { display: none; }
   .workspace-schedule .workspace-semester { inline-size: 100%; }
+  .workspace-schedule .workspace-switchers { min-width: 0; }
 }
+
+.workspace-schedule .workspace-context:not(.collapsed) {
+  width: calc(100% - 1.75rem);
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: .375rem;
+  padding: .375rem;
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-line);
+  border-radius: var(--workspace-radius);
+  box-shadow: var(--workspace-shadow);
+}
+.workspace-shell.workspace-schedule .ledger-topbar {
+  padding: 0 .25rem !important;
+  background: var(--workspace-surface) !important;
+  z-index: 1;
+  border: 0;
+  box-shadow: none;
+}
+.workspace-schedule .workspace-context:not(.collapsed) > .workspace-context-toggle { box-shadow: none; }
+.workspace-schedule .workspace-context-actions { width: 100%; margin: 0; }
