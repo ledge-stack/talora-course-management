@@ -44,7 +44,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     try {
       const payload = await loadCurrentScope(scopeHeader);
       isAdmin = payload.roles.some(role => role.role === 'PLATFORM_ADMIN');
-      isRep = payload.roles.some(role => role.role === 'CLASS_REPRESENTATIVE');
+      isRep = payload.roles.some(role => role.role === 'STUDENT') &&
+        payload.roles.some(role => role.role === 'CLASS_REPRESENTATIVE' && role.classId);
       canAccessRoster = isAdmin || isRep;
 
       const { db } = await import('@talora/database');
@@ -165,6 +166,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="workspace-account-panel">
           <div className="workspace-account-name">{userName}</div>
           <Link className="btn-secondary" href="/profile">Profile and settings</Link>
+          {isRep && <Link className="btn-secondary" href="/class-rep">Class rep tools</Link>}
+          {isAdmin && <Link className="btn-secondary" href="/admin">Admin tools</Link>}
           <ThemeToggle />
           <form action="/api/v1/auth/logout" method="POST">
             <button type="submit" className="btn-secondary">Log out</button>

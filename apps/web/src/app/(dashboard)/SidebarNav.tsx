@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import {
   FOOTER_NAV_ITEMS,
-  getNavigationSections,
+  getWorkspaceNavigation,
   isNavItemActive,
   type ActiveOfferingSummary,
   type NavIconKey,
@@ -248,7 +248,7 @@ export default function SidebarNav({
   const resolvedRep = isRep ?? userRole.toLowerCase().includes('representative');
 
   const roleLabel = resolvedAdmin ? 'Admin' : resolvedRep ? 'Rep' : 'Student';
-  const sections = getNavigationSections({ isAdmin: resolvedAdmin, isRep: resolvedRep });
+  const sections = getWorkspaceNavigation(usePathname() || '/', { isAdmin: resolvedAdmin, isRep: resolvedRep });
   const allHrefs = [
     ...sections.flatMap(section => section.items.map(item => item.href)),
     ...FOOTER_NAV_ITEMS.map(item => item.href),

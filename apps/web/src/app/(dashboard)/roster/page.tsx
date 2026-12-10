@@ -1,5 +1,8 @@
+import { classWorkspaceHref } from '@/lib/workspace-links';
+import Link from 'next/link';
 import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
+import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { db } from '@talora/database';
 import { canManageOffering } from '@/lib/authorization';
@@ -19,7 +22,13 @@ const extractYY = (identifier: string | null) => {
   return match ? parseInt(match[1]) : null;
 };
 
-export default async function RosterPage() {
+type PageProps = { searchParams?: Promise<{ offering?: string | string[]; from?: string; focusEnrollment?: string }> };
+
+export default async function RosterPage(): Promise<React.JSX.Element>;
+export default async function RosterPage(props: PageProps): Promise<React.JSX.Element>;
+export default async function RosterPage({ searchParams }: PageProps = {}) {
+  const params = await searchParams;
+  const requested = params?.offering;
   const scopeHeader = (await headers()).get('x-user-scope');
   let students: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -31,7 +40,7 @@ export default async function RosterPage() {
     try {
       const scope = await loadCurrentScope(scopeHeader);
       
-      offering = await resolveAuthorizedOffering(scope);
+      offering = await resolveAuthorizedOffering(scope, requested);
 
       if (offering) {
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
@@ -91,11 +100,16 @@ export default async function RosterPage() {
   }
 
 
+  if (requested !== undefined && !canEdit) notFound();
+
   const retakerCount = students.filter(s => s.isRetaker).length;
   const unassignedCount = students.filter(s => s.group === 'Unassigned').length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
+      {params?.from === 'class-rep' && canEdit && offering?.id && (
+        <Link href={classWorkspaceHref(offering.id)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
+      )}
 
       {/* ── Masthead ─────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-rule)' }}>
@@ -141,7 +155,13 @@ export default async function RosterPage() {
             override={offering.enrollmentRequiresApproval}
             institutionDefault={institutionEnrollmentRequiresApproval}
           />
-          <EnrollmentRequestsPanel offeringId={offering.id} offeringLabel={offeringName} />
+          <EnrollmentRequestsPanel
+            key={offering.id}
+            offeringId={offering.id}
+            offeringLabel={offeringName}
+            fromQueue={params?.from === 'queue'}
+            focusEnrollmentId={typeof params?.focusEnrollment === 'string' ? params.focusEnrollment : undefined}
+          />
         </>
       )}
 

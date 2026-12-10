@@ -3,7 +3,8 @@ import { logError } from '@talora/observability';
 import React from 'react';
 import { db } from '@talora/database';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { classWorkspaceHref, withOffering } from '@/lib/workspace-links';
 import RequestActionButtons from './RequestActionButtons';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 
@@ -19,10 +20,10 @@ export default async function GroupRequestsPage(props: PageProps = {}): Promise<
 
   const scope = await loadCurrentScope(scopeHeader);
   if (!scope.roles.some(role => role.role === 'CLASS_REPRESENTATIVE' || role.role === 'PLATFORM_ADMIN')) redirect('/');
-  const offering = await resolveAuthorizedOffering(scope);
-  if (offering && !(await canManageOffering(scope, offering.id))) redirect('/');
-
   const sp = props.searchParams ? await props.searchParams : {};
+  const offering = await resolveAuthorizedOffering(scope, sp.offering);
+  if (sp.offering !== undefined && (!offering || !(await canManageOffering(scope, offering.id)))) notFound();
+  if (offering && sp.offering === undefined && !(await canManageOffering(scope, offering.id))) redirect('/');
   const fromQueue = sp.from === 'queue';
   const focusRequest = typeof sp.focusRequest === 'string' ? sp.focusRequest : '';
 
@@ -103,7 +104,7 @@ export default async function GroupRequestsPage(props: PageProps = {}): Promise<
         </div>
         {fromQueue && (
           <a
-            href="/#work-queue-title"
+            href={offering ? classWorkspaceHref(offering.id) : '/class-rep'}
             className="btn-secondary"
             style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
           >
@@ -119,11 +120,11 @@ export default async function GroupRequestsPage(props: PageProps = {}): Promise<
             We could not load group change requests right now. Refresh the page or return to the work queue and try again.
           </p>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <a href="/groups/requests" className="btn-secondary" style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+            <a href={offering ? withOffering('/groups/requests', offering.id) : '/groups/requests'} className="btn-secondary" style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
               Try again
             </a>
             {fromQueue && (
-              <a href="/#work-queue-title" className="btn-secondary" style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+              <a href={offering ? classWorkspaceHref(offering.id) : '/class-rep'} className="btn-secondary" style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
                 Back to work queue
               </a>
             )}

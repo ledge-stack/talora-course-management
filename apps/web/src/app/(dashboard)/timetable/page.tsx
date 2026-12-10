@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+import { classWorkspaceHref, withOffering } from '@/lib/workspace-links';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
@@ -11,8 +13,8 @@ import { logError } from '@talora/observability';
 
 export const dynamic = 'force-dynamic';
 
-export default async function TimetablePage({ searchParams }: { searchParams: Promise<{ event?: string; view?: string }> }) {
-  const { event: focusEvent, view } = await searchParams;
+export default async function TimetablePage({ searchParams }: { searchParams: Promise<{ event?: string; view?: string; offering?: string | string[] }> }) {
+  const { event: focusEvent, view, offering: requested } = await searchParams;
   const scopeHeader = (await headers()).get('x-user-scope');
   let events: any[] = [];
   let courseUnits: any[] = [];
@@ -25,7 +27,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   if (scopeHeader) {
     try {
       const scope = await loadCurrentScope(scopeHeader) as UserScope;
-      const offering = await resolveAuthorizedOffering(scope);
+      const offering = await resolveAuthorizedOffering(scope, requested, view === 'class' ? undefined : 'student');
 
       if (offering) {
         termDates = { start: offering.term.startDate.toISOString(), end: offering.term.endDate.toISOString() };
@@ -63,6 +65,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   if (loadFailed) {
     const query = new URLSearchParams();
     if (view === 'class') query.set('view', view);
+    if (typeof requested === 'string') query.set('offering', requested);
     if (typeof focusEvent === 'string') query.set('event', focusEvent);
     return (
       <section className="ledger-panel" style={{ padding: '1.5rem' }}>
@@ -73,15 +76,18 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
     );
   }
 
+  if (requested !== undefined && view === 'class' && !canEdit) notFound();
+
   return (
     <div className="timetable-page">
+      {canEdit && typeof requested === 'string' && <Link href={classWorkspaceHref(requested)} className="btn-secondary">Back to class rep tools</Link>}
       <TimetableGrid
         key={`${termDates?.start ?? ''}:${canEdit ? offeringName : 'personal'}`}
         heading={offeringName}
         viewLinks={canManage && (
           <nav className="timetable-views" aria-label="Timetable view">
             <Link href="/timetable" aria-current={!canEdit ? 'page' : undefined}>My classes</Link>
-            <Link href="/timetable?view=class" aria-current={canEdit ? 'page' : undefined}>Full cohort</Link>
+            <Link href={typeof requested === 'string' ? withOffering('/timetable?view=class', requested) : '/timetable?view=class'} aria-current={canEdit ? 'page' : undefined}>Full cohort</Link>
           </nav>
         )}
         events={events}

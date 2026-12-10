@@ -32,6 +32,7 @@ export default function DashboardClientShell({
   const pathname = usePathname() || '/';
   const breadcrumb = getRouteBreadcrumb(pathname);
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
+  const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
   const resolvedRep = isRep ?? canAccessRoster;
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea ? " workspace-courses" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding ? " workspace-courses" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -160,7 +161,7 @@ export default function DashboardClientShell({
               </span>
             </nav>
 
-            {activeOfferingSummary && !isCoursesArea && (
+            {activeOfferingSummary && !isCoursesArea && !isManagementLanding && (
               <span
                 className="badge badge-subtle"
                 title={`${activeOfferingSummary.unitCode} — ${activeOfferingSummary.unitTitle} · ${activeOfferingSummary.className} · ${activeOfferingSummary.termName}`}

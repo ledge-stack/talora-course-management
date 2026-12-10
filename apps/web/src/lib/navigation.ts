@@ -60,7 +60,8 @@ export function getNavigationSections({
         id: 'overview',
         label: 'Overview',
         items: [
-          { href: '/', label: 'Dashboard & queue', iconKey: 'dashboard' },
+          { href: '/admin', label: 'Admin tools', iconKey: 'dashboard' },
+          { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
         ],
       },
       {
@@ -108,7 +109,8 @@ export function getNavigationSections({
         id: 'overview',
         label: 'Overview',
         items: [
-          { href: '/', label: 'Dashboard & queue', iconKey: 'dashboard' },
+          { href: '/class-rep', label: 'Class rep tools', iconKey: 'dashboard' },
+          { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
         ],
       },
       {
@@ -233,10 +235,33 @@ const ROUTE_BREADCRUMBS: ReadonlyArray<{ prefix: string; section?: string; title
   { prefix: '/admin/enrollment', section: 'Institution', title: 'Enrollment policy' },
 ];
 
+export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boolean; isRep: boolean }): NavSection[] {
+  const admin = roles.isAdmin && (pathname === '/admin' || pathname.startsWith('/admin/'));
+  const rep = roles.isRep && (pathname === '/class-rep' || pathname.startsWith('/class-rep/'));
+  if (admin) return getNavigationSections({ isAdmin: true, isRep: false });
+  if (rep) {
+    return [
+      { id: 'class-workspace', label: 'Class management', items: [
+        { href: '/class-rep', label: 'Class rep tools', iconKey: 'roster' },
+        { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
+      ] },
+      ...getNavigationSections({ isAdmin: false, isRep: true }).filter(section => section.id === 'setup'),
+    ];
+  }
+
+  const sections = getNavigationSections({ isAdmin: false, isRep: false });
+  const items: NavLinkItem[] = [];
+  if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'roster' });
+  if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'institution' });
+  return items.length ? [...sections, { id: 'workspaces', label: 'Management', items }] : sections;
+}
+
 export function getRouteBreadcrumb(pathname: string): { section?: string; title: string } {
   if (!pathname || pathname === '/') {
     return { title: 'Home' };
   }
+  if (pathname === '/admin') return { title: 'Admin tools' };
+  if (pathname === '/class-rep') return { title: 'Class rep tools' };
   const matched = ROUTE_BREADCRUMBS.find(
     route => pathname === route.prefix || pathname.startsWith(`${route.prefix}/`),
   );

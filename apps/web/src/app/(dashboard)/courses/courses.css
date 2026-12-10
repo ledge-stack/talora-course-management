@@ -20,3 +20,6 @@
 .study-course-nav a { display: inline-flex; min-height: 44px; align-items: center; padding-inline: .75rem; border: 1px solid var(--border-subtle); border-radius: 10px; }
 .study-panel h3 { font-size: 1rem; font-weight: 700; margin: 0; }
 .study-placeholder { min-block-size: 7rem; background: var(--color-bg-surface-hover); }
+
+.study-management-select { flex: 1 1 20rem; min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; }
+.study-heading button { min-block-size: 44px; }

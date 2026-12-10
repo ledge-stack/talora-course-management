@@ -1,3 +1,4 @@
+import { classWorkspaceHref } from '@/lib/workspace-links';
 import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
@@ -10,8 +11,9 @@ import CreateGroupButton from './CreateGroupButton';
 import GroupsClient from './GroupsClient';
 import { loadVisibleGroupRequests } from '@/lib/visible-group-requests';
 
-export default async function GroupsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
-  const requested = (await searchParams)?.offering;
+export default async function GroupsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[]; from?: string }> }) {
+  const params = await searchParams;
+  const requested = params?.offering;
   let groups: any[] = [];
   let offeringName = 'No Offering Selected';
   const stats = {
@@ -181,6 +183,9 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
 
   return (
     <div className="flex flex-col gap-6 h-full">
+      {params?.from === 'class-rep' && isRep && offeringId && (
+        <Link href={classWorkspaceHref(offeringId)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
+      )}
       {/* Header */}
       <header className="page-header">
         <div>

@@ -1,3 +1,5 @@
+import { classWorkspaceHref } from '@/lib/workspace-links';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
@@ -7,8 +9,9 @@ import CreateAnnouncementButton from './CreateAnnouncementButton';
 import AnnouncementListClient from './AnnouncementListClient';
 import { getCachedAnnouncements } from '@/lib/cached-queries';
 
-export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
-  const requested = (await searchParams)?.offering;
+export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[]; from?: string }> }) {
+  const params = await searchParams;
+  const requested = params?.offering;
   const scopeHeader = (await headers()).get('x-user-scope');
   let announcements: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -46,6 +49,9 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
+      {params?.from === 'class-rep' && canCreate && offeringId && (
+        <Link href={classWorkspaceHref(offeringId)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
+      )}
       {/* Header */}
       <header className="page-header" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>

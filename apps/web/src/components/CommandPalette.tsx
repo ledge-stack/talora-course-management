@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Search, Compass, Users, LayoutDashboard, Settings, LogOut, X } from 'lucide-react';
-import { FOOTER_NAV_ITEMS, getNavigationSections, type NavIconKey } from '@/lib/navigation';
+import { FOOTER_NAV_ITEMS, getWorkspaceNavigation, type NavIconKey } from '@/lib/navigation';
 import './CommandPalette.css';
 
 function renderPaletteIcon(iconKey: NavIconKey) {
@@ -41,7 +41,7 @@ export default function CommandPalette({
   const previousFocus = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const resolvedRep = isRep ?? canAccessRoster;
-  const sections = getNavigationSections({ isAdmin, isRep: resolvedRep });
+  const sections = getWorkspaceNavigation(usePathname() || '/', { isAdmin, isRep: resolvedRep });
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

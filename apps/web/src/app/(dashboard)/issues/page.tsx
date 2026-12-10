@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+import { classWorkspaceHref, withOffering } from '@/lib/workspace-links';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
@@ -40,7 +42,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
-      const offering = await resolveAuthorizedOffering(payload);
+      const offering = await resolveAuthorizedOffering(payload, sp.offering);
 
       if (offering) {
         isRep = await canManageOffering(payload, offering.id);
@@ -73,6 +75,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
         }));
       }
     } catch (e) {
+      if (sp.offering !== undefined) throw e;
       loadError = true;
       logError('Failed to load issues page', e, { module: 'Issues', action: 'SSR_LOAD' });
     }
@@ -95,6 +98,8 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
   const formatStatusLabel = (status: string) =>
     status === 'IN_PROGRESS' ? 'In progress' : status.charAt(0) + status.slice(1).toLowerCase();
 
+  if (sp.offering !== undefined && !offeringId && !loadError) notFound();
+
   return (
     <div className="flex flex-col gap-6 h-full">
       <header className="page-header flex flex-wrap items-center justify-between gap-3">
@@ -105,7 +110,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
         <div className="flex flex-wrap items-center gap-3">
           {fromQueue && (
             <a
-              href="/#work-queue-title"
+              href={offeringId ? classWorkspaceHref(offeringId) : '/class-rep'}
               className="btn-secondary"
               style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
             >
@@ -124,7 +129,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
           </p>
           <div className="flex flex-wrap gap-3">
             <a
-              href="/issues"
+              href={offeringId ? withOffering('/issues', offeringId) : '/issues'}
               className="btn-secondary"
               style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
             >
@@ -132,7 +137,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
             </a>
             {fromQueue && (
               <a
-                href="/#work-queue-title"
+                href={offeringId ? classWorkspaceHref(offeringId) : '/class-rep'}
                 className="btn-secondary"
                 style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
               >

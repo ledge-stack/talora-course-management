@@ -22,12 +22,48 @@ export async function getActiveOfferingId(): Promise<string | null> {
  * A Class Representative is only ever shown an offering for their specific
  * classId, preventing cross-class data leakage.
  */
-export async function resolveAuthorizedOffering(scope: UserScope, requested?: string | string[]): Promise<any | null> {
+export async function resolveAuthorizedOffering(scope: UserScope, requested?: string | string[], context?: 'student'): Promise<any | null> {
   const includeRelations = { unit: true, term: true, class: true };
 
-  if (requested !== undefined) {
+  if (requested !== undefined && context !== 'student') {
     if (typeof requested !== 'string' || !requested || !(await canViewOffering(scope, requested))) return null;
     return db.courseOffering.findUnique({ where: { id: requested }, include: includeRelations });
+  }
+
+  if (context === 'student') {
+    const viewer = await db.user.findUnique({
+      where: { id: scope.userId },
+      select: { institutionId: true, phoneVerifiedAt: true, schoolEmailVerifiedAt: true },
+    });
+    if (!viewer?.institutionId || !viewer.phoneVerifiedAt || !viewer.schoolEmailVerifiedAt) return null;
+
+    const selection = {
+      studentId: scope.userId,
+      status: 'ACTIVE' as const,
+      offering: { term: { institutionId: viewer.institutionId } },
+    };
+    const include = { offering: { include: includeRelations } };
+    if (requested !== undefined) {
+      if (typeof requested !== 'string' || !requested) return null;
+      const enrollment = await db.enrollment.findFirst({ where: { ...selection, offeringId: requested }, include });
+      return enrollment?.offering ?? null;
+    }
+
+    const cookieId = await getActiveOfferingId();
+    if (cookieId) {
+      const enrollment = await db.enrollment.findFirst({ where: { ...selection, offeringId: cookieId }, include });
+      if (enrollment) return enrollment.offering;
+    }
+    const now = new Date();
+    const current = await db.enrollment.findFirst({
+      where: { ...selection, offering: { term: { ...selection.offering.term, startDate: { lte: now }, endDate: { gte: now } } } },
+      orderBy: [{ offering: { term: { startDate: 'desc' } } }, { createdAt: 'desc' }],
+      include,
+    });
+    const latest = current ?? await db.enrollment.findFirst({
+      where: selection, orderBy: [{ offering: { term: { startDate: 'desc' } } }, { createdAt: 'desc' }], include,
+    });
+    return latest?.offering ?? null;
   }
 
   // Determine which classIds this user is authorized to access as a rep
@@ -88,6 +124,7 @@ export async function resolveAuthorizedOffering(scope: UserScope, requested?: st
   // Step 3: For reps — use first offering belonging to their class
   if (repClassIds.length > 0) {
     const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
+    if (!user?.institutionId) return null;
     const repOffering = await db.courseOffering.findFirst({
       where: { classId: { in: repClassIds }, term: { institutionId: user?.institutionId } },
       orderBy: { createdAt: 'desc' },
@@ -99,6 +136,7 @@ export async function resolveAuthorizedOffering(scope: UserScope, requested?: st
   // Step 4: Platform admins fall back to the globally most-recent offering
   if (isPlatformAdmin) {
     const user = await db.user.findUnique({ where: { id: scope.userId }, select: { institutionId: true } });
+    if (!user?.institutionId) return null;
     return db.courseOffering.findFirst({
       where: { term: { institutionId: user?.institutionId } },
       orderBy: { createdAt: 'desc' },
