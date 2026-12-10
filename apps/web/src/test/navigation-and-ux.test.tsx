@@ -155,7 +155,7 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     );
 
     expect(repHtml).toContain('Class rep tools');
-    expect(repHtml).toContain('Back to Home');
+    expect(repHtml).toContain('href="/"');
     expect(repHtml).toContain('Active offering');
     expect(repHtml).toContain('CSC2100 — Very Long Distributed Systems Engineering Title');
     expect(repHtml).toContain('BSCS Year 2 Day Stream Cohort A · Semester 1 2026/2027');

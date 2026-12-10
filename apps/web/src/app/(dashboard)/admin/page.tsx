@@ -6,13 +6,27 @@ import { loadCurrentScope } from '@/lib/authorization';
 import '../courses/courses.css';
 
 const tools = [
-  { href: '/admin/institutions', title: 'Institution setup', description: 'Review the institution record and school webmail domains.' },
-  { href: '/admin/academic-planning', title: 'Academic planning', description: 'Set up academic years, programs, and curriculum plans.' },
-  { href: '/admin/users', title: 'People and roles', description: 'Review institution accounts and assign representatives.' },
-  { href: '/admin/identifier-claims', title: 'Identifier review', description: 'Resolve duplicate student or registration number claims.' },
-  { href: '/admin/enrollment', title: 'Enrollment policy', description: 'Set the institution’s default approval policy.' },
-  { href: '/curriculum-suggestions', title: 'Curriculum suggestions', description: 'Review suggestions submitted by class representatives.' },
-];
+  { badge: 'domains', href: '/admin/institutions', title: 'Institution setup', description: 'Review the institution record and school webmail domains.' },
+  { badge: 'years', href: '/admin/academic-planning', title: 'Academic planning', description: 'Set up academic years, programs, and curriculum plans.' },
+  { badge: 'people', href: '/admin/users', title: 'People and roles', description: 'Review institution accounts and assign representatives.' },
+  { badge: 'claims', href: '/admin/identifier-claims', title: 'Identifier review', description: 'Resolve duplicate student or registration number claims.' },
+  { badge: 'policy', href: '/admin/enrollment', title: 'Enrollment policy', description: 'Set the institution’s default approval policy.' },
+  { badge: 'suggestions', href: '/curriculum-suggestions', title: 'Curriculum suggestions', description: 'Review suggestions submitted by class representatives.' },
+] as const;
+
+function labelCount(count: number, noun: string) {
+  return { text: `${count} ${noun}${count === 1 ? '' : 's'}`, urgent: false };
+}
+
+function countLabel(result: PromiseSettledResult<number>, noun: string) {
+  return result.status === 'fulfilled' ? labelCount(result.value, noun) : { text: 'Count unavailable', urgent: false };
+}
+
+function pendingLabel(result: PromiseSettledResult<number>) {
+  return result.status === 'fulfilled'
+    ? { text: `${result.value} pending`, urgent: result.value > 0 }
+    : { text: 'Count unavailable', urgent: false };
+}
 
 export default async function AdminWorkspace() {
   const header = (await headers()).get('x-user-scope');
@@ -21,23 +35,41 @@ export default async function AdminWorkspace() {
   if (!scope.roles.some(role => role.role === 'PLATFORM_ADMIN')) notFound();
   const account = await db.user.findUnique({
     where: { id: scope.userId },
-    select: { institution: { select: { name: true } } },
+    select: { institution: { select: { id: true, name: true, schoolEmailDomains: true, enrollmentRequiresApproval: true } } },
   });
   if (!account?.institution) notFound();
+
+  const institution = account.institution;
+  const pending = { institutionId: institution.id, status: 'PENDING' } as const;
+  const [years, people, claims, suggestions] = await Promise.allSettled([
+    db.academicYear.count({ where: { institutionId: institution.id } }),
+    db.user.count({ where: { institutionId: institution.id, isActive: true } }),
+    db.identifierClaim.count({ where: pending }),
+    db.curriculumSuggestion.count({ where: pending }),
+  ]);
+  const badges = {
+    domains: labelCount(institution.schoolEmailDomains.length, 'webmail domain'),
+    years: countLabel(years, 'academic year'),
+    people: countLabel(people, 'active account'),
+    claims: pendingLabel(claims),
+    policy: { text: institution.enrollmentRequiresApproval ? 'Approval required' : 'Automatic by default', urgent: false },
+    suggestions: pendingLabel(suggestions),
+  };
 
   return (
     <div className="study-workspace">
       <header className="study-heading">
-        <div><h1>Admin tools</h1><p>{account.institution.name}</p></div>
+        <div><h1>Admin tools</h1><p>{institution.name}</p></div>
         <Link href="/" className="btn-secondary">Back to Home</Link>
       </header>
       <nav aria-label="Institution management">
-        <ul className="study-cards">
+        <ul className="study-cards study-admin-tools">
           {tools.map(tool => (
             <li key={tool.href}>
               <Link href={tool.href} className="study-card">
                 <strong>{tool.title}</strong>
                 <p>{tool.description}</p>
+                <span className={badges[tool.badge].urgent ? "badge badge-warning" : "badge badge-subtle"}>{badges[tool.badge].text}</span>
               </Link>
             </li>
           ))}

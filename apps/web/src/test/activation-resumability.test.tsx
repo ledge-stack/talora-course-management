@@ -112,7 +112,7 @@ describe('activation resumability and independent verification facts', () => {
 
   it('renders address entry before a school email is saved and confirmed status once verified', () => {
     const emptyMarkup = renderToStaticMarkup(<SchoolEmailVerification schoolEmail={null} verified={false} />);
-    expect(emptyMarkup).toContain('aria-label="School webmail address"');
+    expect(emptyMarkup).toContain('for="profile-school-email">School webmail address');
     expect(emptyMarkup).toContain('Send code');
 
     const verifiedMarkup = renderToStaticMarkup(

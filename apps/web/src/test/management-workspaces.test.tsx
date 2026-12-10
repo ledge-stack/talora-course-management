@@ -12,7 +12,10 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/authorization', () => ({ loadCurrentScope: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), count: vi.fn() },
+  academicYear: { count: vi.fn() },
+  identifierClaim: { count: vi.fn() },
+  curriculumSuggestion: { count: vi.fn() },
   courseOffering: { findMany: vi.fn() },
 } }));
 
@@ -58,9 +61,16 @@ describe('management workspaces', () => {
 
   it('allows the administrator to open institution tools without class representative privileges', async () => {
     vi.mocked(loadCurrentScope).mockResolvedValue({ userId: 'admin', roles: [{ role: 'PLATFORM_ADMIN' }] });
-    vi.mocked(db.user.findUnique).mockResolvedValue({ institution: { name: 'Synthetic institution' } } as never);
+    vi.mocked(db.user.findUnique).mockResolvedValue({ institution: { id: 'institution', name: 'Synthetic institution', schoolEmailDomains: ['school.example.test'], enrollmentRequiresApproval: true } } as never);
     await expect(classPage()).rejects.toThrow('Not found');
+    vi.mocked(db.user.count).mockResolvedValue(8);
+    vi.mocked(db.academicYear.count).mockResolvedValue(1);
+    vi.mocked(db.identifierClaim.count).mockResolvedValue(3);
+    vi.mocked(db.curriculumSuggestion.count).mockRejectedValue(new Error('unavailable'));
     const html = renderToStaticMarkup(await AdminWorkspace());
+    expect(html).toContain('3 pending');
+    expect(html).toContain('Count unavailable');
+    expect(db.identifierClaim.count).toHaveBeenCalledWith({ where: { institutionId: 'institution', status: 'PENDING' } });
     expect(html).toContain('Synthetic institution');
     expect(html).toContain('/admin/academic-planning');
   });
