@@ -71,10 +71,10 @@
   --time-line:         #F97316;
 
   /* Core Backgrounds */
-  --color-bg-base:           var(--canvas);
-  --color-bg-sidebar:        var(--surface-1);
-  --color-bg-surface:        var(--surface-1);
-  --color-bg-surface-hover:  var(--surface-2);
+  --color-bg-base:           #0D0B14;
+  --color-bg-sidebar:        #151221;
+  --color-bg-surface:        #151221;
+  --color-bg-surface-hover:  #1F1B30;
   --color-bg-surface-active: rgba(167, 139, 250, 0.12);
 
   /* Text */
@@ -82,12 +82,12 @@
   --color-text-secondary: #C4BED9;
   --color-text-muted:     #9B93B8;
 
-  /* Brand — Luminous Tangerine */
+  /* Brand — Luminous Tangerine accent, Burnt Tangerine filled button (>= 5.1:1 with #FFFFFF) */
   --color-primary:             #F97316;
   --color-primary-hover:       #FB923C;
-  --color-primary-btn:         #F97316;
-  --color-primary-btn-hover:   #EA650A;
-  --color-primary-btn-fg:      #0D0B14;
+  --color-primary-btn:         #C2410C;
+  --color-primary-btn-hover:   #9A3412;
+  --color-primary-btn-fg:      #FFFFFF;
   --color-primary-transparent: rgba(249, 115, 22, 0.14);
 
   /* Secondary Accent — Sage Emerald */
@@ -185,19 +185,19 @@
   --brand-mark:        #D9531E;
   --time-line:         #D9531E;
 
-  --color-bg-base:           var(--canvas);
-  --color-bg-sidebar:        var(--surface-1);
-  --color-bg-surface:        var(--surface-1);
-  --color-bg-surface-hover:  var(--surface-2);
+  --color-bg-base:           #F7F5FA;
+  --color-bg-sidebar:        #FFFFFF;
+  --color-bg-surface:        #FFFFFF;
+  --color-bg-surface-hover:  #EDE9F6;
   --color-bg-surface-active: rgba(109, 74, 255, 0.08);
 
   --color-text-primary:   #191528;
   --color-text-secondary: #433D58;
   --color-text-muted:     #5E5775;
 
-  /* Brand — Burnt Tangerine (AA >= 5.1:1 for filled button label) */
-  --color-primary:             #D9531E;
-  --color-primary-hover:       #C2410C;
+  /* Brand — Burnt Tangerine (AA >= 4.78:1 on #F7F5FA and >= 5.18:1 with #FFFFFF) */
+  --color-primary:             #C2410C;
+  --color-primary-hover:       #9A3412;
   --color-primary-btn:         #C2410C;
   --color-primary-btn-hover:   #9A3412;
   --color-primary-btn-fg:      #FFFFFF;
@@ -213,7 +213,7 @@
   --color-success-bg: rgba(13, 148, 136, 0.10);
   --color-danger:     #BE123C;
   --color-danger-bg:  rgba(214, 51, 108, 0.10);
-  --color-warning:    #A16207;
+  --color-warning:    #8A5200;
   --color-warning-bg: rgba(200, 130, 18, 0.11);
   --color-info:       #5B38F0;
   --color-info-bg:    rgba(109, 74, 255, 0.10);
