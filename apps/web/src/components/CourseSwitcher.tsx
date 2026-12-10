@@ -18,13 +18,16 @@ export default function CourseSwitcher({
   availableOfferings,
   activeOfferingId,
   asOf,
+  personalOfferingIds,
 }: {
   availableOfferings: Offering[];
   activeOfferingId: string | null;
   asOf?: string;
+  personalOfferingIds?: string[];
 }) {
   const router = useRouter();
-  const isTimetable = usePathname() === '/timetable';
+  const pathname = usePathname();
+  const isTimetable = pathname === '/timetable';
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefreshing, startTransition] = useTransition();
   const busy = useRef(false);
@@ -49,6 +52,15 @@ export default function CourseSwitcher({
     return `${name} · ${status}`;
   };
   const semesterId = selected?.term?.id;
+  const personalOfferings = pathname === '/' && personalOfferingIds
+    ? availableOfferings.filter(offering => personalOfferingIds.includes(offering.id))
+    : [];
+  const personalTerms = terms.filter(term => personalOfferings.some(offering => offering.term?.id === term.id));
+  const today = asOf && campusDate.format(new Date(asOf));
+  const personalTermId = personalOfferings.find(offering => offering.id === activeOfferingId)?.term?.id
+    ?? personalTerms.find(term => today && term.startDate && term.endDate &&
+      campusDate.format(new Date(term.startDate)) <= today && campusDate.format(new Date(term.endDate)) >= today)?.id
+    ?? personalTerms[0]?.id;
   const displayedCourseLabel = (offering: Offering) =>
     offering.term?.id ? [offering.unit?.code, offering.unit?.title, offering.class?.name].filter(Boolean).join(' · ') || label(offering) : label(offering);
   const visibleOfferings = semesterId
@@ -85,7 +97,7 @@ export default function CourseSwitcher({
     <div className="workspace-switchers" style={{ position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
       {!!terms.length && (
         <select
-          className="workspace-semester timetable-select"
+          className="workspace-semester timetable-select workspace-standard-semester"
           aria-label="Semester"
           title={selected?.term ? semesterLabel(selected.term) : undefined}
           value={semesterId ?? ''}
@@ -99,7 +111,17 @@ export default function CourseSwitcher({
           {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
         </select>
       )}
-      {!isTimetable && <div
+      {!!personalTerms.length && (
+        <select className="workspace-semester workspace-home-semester" aria-label="Semester"
+          value={personalTermId ?? ''} disabled={isUpdating || isRefreshing}
+          onChange={event => {
+            const offering = personalOfferings.find(item => item.term?.id === event.target.value);
+            if (offering) void handleChange(offering.id);
+          }}>
+          {personalTerms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
+        </select>
+      )}
+      {!isTimetable && <div className="workspace-offering-picker"
         style={{
           display: 'flex',
           alignItems: 'center',

@@ -36,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let currentPhoneNumber = '';
   let acceptedTerms = false;
 
+  const personalOfferingIds: string[] = [];
   const availableOfferings: SwitcherOffering[] = [];
   let activeOfferingId: string | null = null;
   const scopeHeader = (await headers()).get('x-user-scope');
@@ -84,6 +85,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               })
             : [];
         for (const e of enrollments) {
+          personalOfferingIds.push(e.offering.id);
           availableOfferings.push({
             id: e.offering.id,
             unit: { title: e.offering.unit.title, code: e.offering.unit.code },
@@ -160,7 +162,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const topbarContent = (
     <>
-      <CourseSwitcher availableOfferings={availableOfferings} activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
+      <CourseSwitcher personalOfferingIds={personalOfferingIds} availableOfferings={availableOfferings} activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
       <details className="workspace-account">
         <summary aria-label="Profile and settings"><span aria-hidden="true">{userInitials}</span><span className="workspace-account-label">Profile</span></summary>
         <div className="workspace-account-panel">

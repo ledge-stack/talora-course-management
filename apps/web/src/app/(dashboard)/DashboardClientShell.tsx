@@ -36,6 +36,7 @@ export default function DashboardClientShell({
   const breadcrumb = getRouteBreadcrumb(pathname);
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
   const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
+  const isHome = pathname === '/';
   const isProfile = pathname === '/profile';
   const resolvedRep = isRep ?? canAccessRoster;
 
@@ -77,7 +78,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
