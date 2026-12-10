@@ -101,3 +101,6 @@
 
 .timetable-page .ledger-panel { background: var(--workspace-surface); border-color: var(--workspace-line); }
 .talora-timetable .btn-primary { background: var(--workspace-selected); color: var(--workspace-ink); border: 1px solid var(--workspace-line); }
+@media screen and (max-width: 1024px) {
+  .timetable-page { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+}
