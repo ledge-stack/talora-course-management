@@ -207,7 +207,7 @@
   .workspace-schedule .workspace-switchers { justify-content: stretch; }
   .workspace-schedule .workspace-switchers > * { width: 100%; }
   .workspace-schedule .workspace-account summary { width: fit-content; }
-  .workspace-schedule .content-wrapper { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important; }
+
 }
 .workspace-schedule .workspace-context-actions { min-inline-size: 0; }
 
@@ -237,3 +237,9 @@
 }
 .workspace-schedule .workspace-context:not(.collapsed) > .workspace-context-toggle { box-shadow: none; }
 .workspace-schedule .workspace-context-actions { width: 100%; margin: 0; }
+
+@media (max-width: 1024px) {
+  .workspace-shell.workspace-schedule .with-sidebar > .content-wrapper {
+    padding-block-end: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
