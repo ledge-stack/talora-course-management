@@ -191,7 +191,7 @@
 .workspace-schedule .workspace-context:not(.collapsed) > .workspace-context-toggle {
   position: absolute;
   inset: .5rem .5rem auto auto;
-  z-index: 1;
+  z-index: 31;
   box-shadow: none;
 }
 .workspace-schedule .ledger-topbar { padding-inline-end: 3.65rem; }
