@@ -17,7 +17,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const scopeHeader = (await headers()).get('x-user-scope');
   let events: any[] = [];
   let courseUnits: any[] = [];
-  let offeringName = 'No Offering Selected';
+  let offeringName = 'Timetable';
   let canEdit = false;
   let canManage = false;
   let loadFailed = false;
@@ -32,7 +32,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         termDates = { start: offering.term.startDate.toISOString(), end: offering.term.endDate.toISOString() };
         canManage = await canManageOffering(scope, offering.id);
         canEdit = view === 'class' && canManage;
-        offeringName = canEdit ? `${offering.term.name} · ${offering.class.name} Timetable` : `My timetable · ${offering.term.name}`;
+        offeringName = canEdit ? `${offering.class.name} timetable` : 'My timetable';
         const isPlatformAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
         const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);
         const offeringFilter: Prisma.CourseOfferingWhereInput = canEdit
@@ -79,7 +79,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   return (
     <div className="timetable-page">
       <header className="timetable-heading">
-        <h1>{offeringName === 'No Offering Selected' ? 'Timetable' : offeringName}</h1>
+        <h1>{offeringName}</h1>
         <div className="timetable-heading-actions">
           {canManage && (
             <nav className="timetable-views" aria-label="Timetable view">

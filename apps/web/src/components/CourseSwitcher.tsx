@@ -43,7 +43,10 @@ export default function CourseSwitcher({
     const start = campusDate.format(new Date(term.startDate));
     const end = campusDate.format(new Date(term.endDate));
     const status = start && start > today ? 'Upcoming' : end && end < today ? 'Past' : 'Current';
-    return `${term.name} · ${status}`;
+    const name = isTimetable
+      ? term.name?.replace(/^Semester (\d+) (\d{4})\/(\d{2})(\d{2})$/, 'Sem $1 $2/$4')
+      : term.name;
+    return `${name} · ${status}`;
   };
   const semesterId = selected?.term?.id;
   const displayedCourseLabel = (offering: Offering) =>

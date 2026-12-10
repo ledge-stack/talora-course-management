@@ -196,11 +196,11 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
         </label>
         {week !== null && termDates && (
           <div className="timetable-week-controls">
-            <button type="button" className="btn-secondary" onClick={() => changeWeek(-1)}
-              disabled={start !== null && week <= timetableWeekStart(start)}>Previous week</button>
+            <button type="button" className="btn-secondary" aria-label="Previous week" onClick={() => changeWeek(-1)}
+              disabled={start !== null && week <= timetableWeekStart(start)}><span aria-hidden="true">‹</span></button>
             <span aria-live="polite">{dateLabel(0)} – {dateLabel(6)}</span>
-            <button type="button" className="btn-secondary" onClick={() => changeWeek(1)}
-              disabled={end !== null && week >= timetableWeekStart(end)}>Next week</button>
+            <button type="button" className="btn-secondary" aria-label="Next week" onClick={() => changeWeek(1)}
+              disabled={end !== null && week >= timetableWeekStart(end)}><span aria-hidden="true">›</span></button>
             {showToday && <button type="button" className="btn-secondary timetable-today" data-current-week={isCurrentWeek} onClick={() => {
               setWeekChoice(null);
               setSelectedDay(campus ? campus.day - 1 : null);

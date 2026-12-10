@@ -94,3 +94,10 @@
 .timetable-course-filter { grid-template-columns: minmax(0, 1fr); }
 .timetable-course-filter select { min-inline-size: 0; inline-size: 100%; text-overflow: ellipsis; }
 .timetable-empty > svg { display: block; margin: 0 auto .375rem; color: var(--schedule-accent); }
+.timetable-page :is(h1,h2,h3) { font-family: var(--font-sans); }
+@media (max-width: 600px) {
+  .timetable-week-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; text-align: center; gap: .375rem; }
+  .timetable-week-controls .btn-secondary { padding-inline: .5rem; font-size: .75rem; }
+  .timetable-week-controls > span { font-size: .8125rem; }
+  .timetable-week-controls .timetable-today { grid-column: 2; }
+}

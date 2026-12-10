@@ -217,3 +217,10 @@
   .workspace-schedule .workspace-account summary { width: fit-content; }
   .workspace-schedule .content-wrapper { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important; }
 }
+.workspace-shell.workspace-schedule .ledger-topbar { background: var(--workspace-surface); }
+.workspace-schedule .workspace-context-actions { min-inline-size: 0; }
+
+@media (max-width: 760px) {
+  .workspace-schedule .workspace-account summary > span:first-child { display: none; }
+  .workspace-schedule .workspace-semester { inline-size: 100%; }
+}
