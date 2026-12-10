@@ -877,7 +877,7 @@ export default function GroupsClient({
                           <span className="font-display" style={{ overflowWrap: 'break-word' }}>{group.name}</span>
                           {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span className="text-xs text-text-muted">Group {group.sequenceNumber}</span>}
                           {isOwnGroup && (
-                            <a href="/groups/mine" className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none' }}>
+                            <a href={offeringId ? `/groups/mine?offering=${encodeURIComponent(offeringId)}` : '/groups/mine'} className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none' }}>
                               Your group
                             </a>
                           )}
@@ -1082,7 +1082,7 @@ export default function GroupsClient({
                     <span className="font-display" style={{ fontWeight: 600, fontSize: '0.9375rem', overflowWrap: 'break-word' }}>{group.name}</span>
                     {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Group {group.sequenceNumber}</span>}
                     {isOwnGroup && (
-                      <a href="/groups/mine" className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none', fontSize: '0.6875rem' }}>
+                      <a href={offeringId ? `/groups/mine?offering=${encodeURIComponent(offeringId)}` : '/groups/mine'} className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none', fontSize: '0.6875rem' }}>
                         Your group
                       </a>
                     )}

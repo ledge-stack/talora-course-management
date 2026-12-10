@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import Link from 'next/link';
@@ -9,7 +10,8 @@ import CreateGroupButton from './CreateGroupButton';
 import GroupsClient from './GroupsClient';
 import { loadVisibleGroupRequests } from '@/lib/visible-group-requests';
 
-export default async function GroupsPage() {
+export default async function GroupsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
+  const requested = (await searchParams)?.offering;
   let groups: any[] = [];
   let offeringName = 'No Offering Selected';
   const stats = {
@@ -36,7 +38,7 @@ export default async function GroupsPage() {
       scope = await loadCurrentScope(scopeHeader);
       currentUserId = scope.userId;
 
-      const offering = await resolveAuthorizedOffering(scope);
+      const offering = await resolveAuthorizedOffering(scope, requested);
 
       if (!offering) {
         const isOperational = scope.roles.some(
@@ -127,6 +129,8 @@ export default async function GroupsPage() {
     { label: 'Ungrouped students', value: Math.max(0, stats.totalStudents - stats.studentsInGroups), isWarning: (stats.totalStudents - stats.studentsInGroups) > 0 },
     { label: 'Group rules', value: `Min ${stats.minGroupSize} · Max ${stats.maxGroupSize}` },
   ];
+
+  if (requested !== undefined && !offeringId) notFound();
 
   if (!offeringId) {
     return (

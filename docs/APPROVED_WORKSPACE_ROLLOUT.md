@@ -13,3 +13,5 @@ The approved reference is the merged prototype with the timetable. Production sc
 Use synthetic data for previews and verification. Each PR should link its tracking issue and pass the required GitHub checks.
 
 The web shell groups accessible offerings by semester. The date range labels describe the institution’s schedule. The selector does not establish publication, archive locking, or enrollment policy. A fresh visit prefers an accessible current enrollment when there is one. An explicitly chosen course remains selected across reloads.
+
+Home shows the student’s classes, next coursework deadline, and courses for the selected semester. Courses lists active and pending enrollments by semester, including past semesters. Each course overview links to its own coursework, materials, groups, and updates. Course links keep their scope during reload and retry. School webmail verification returns the student to the course they opened. Pending enrollments show their status and withhold private records.

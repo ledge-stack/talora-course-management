@@ -633,10 +633,10 @@ async function main() {
   // 9. Authenticated SSR page sweep across roles
   // ───────────────────────────────────────────────────────────────────────────
   const ssrChecks = [
-    { client: rep, paths: ['/', '/enroll', '/groups', '/groups/mine', '/groups/requests', '/roster', '/roster/import', '/imports', '/assignments', '/issues', '/materials', '/announcements', '/timetable', '/notifications', '/profile', '/offerings/new', '/curriculum-suggestions'] },
+    { client: rep, paths: ['/', '/courses', `/courses/${primaryOffering.id}`, `/assignments?offering=${primaryOffering.id}`, '/enroll', '/groups', '/groups/mine', '/groups/requests', '/roster', '/roster/import', '/imports', '/assignments', '/issues', '/materials', '/announcements', '/timetable', '/notifications', '/profile', '/offerings/new', '/curriculum-suggestions'] },
     { client: leader, paths: ['/', '/enroll', '/groups', '/groups/mine', '/assignments', '/issues', '/materials', '/timetable', '/notifications', '/profile'] },
     { client: admin, paths: ['/', '/admin/academic-planning', '/admin/enrollment', '/admin/identifier-claims', '/admin/institutions', '/admin/users'] },
-    { client: limited, paths: ['/', '/enroll', '/groups', '/notifications', '/profile'] },
+    { client: limited, paths: ['/', '/courses', `/courses/${primaryOffering.id}`, `/courses/${secondaryOffering.id}`, '/enroll', '/groups', '/notifications', '/profile'] },
   ];
 
   const badMarkers = ['__next_error__', 'Application error', 'Dashboard unavailable', 'Could not load this page'];
@@ -649,8 +649,19 @@ async function main() {
         assert.equal(html.includes(marker), false, `${client.label} SSR ${pagePath} rendered error marker "${marker}"`);
       }
       if (client === limited && pagePath === '/') {
-        assert.equal(html.includes('Verify your school webmail'), true, 'Limited student dashboard must show verification prompt');
-        assert.equal(html.includes('Synthetic Data Structures'), false, 'Limited student dashboard must not leak private offering content');
+        assert.ok(html.includes('Verify your account'), 'Limited student Home must show the verification prompt');
+        assert.ok(html.includes('Synthetic Data Structures'), 'Limited student Home must show their own enrollment');
+      }
+      if (client === limited && pagePath === `/courses/${primaryOffering.id}`) {
+        assert.ok(html.includes('Verify your account to open this course'));
+        assert.ok(html.includes(`/profile?course=${primaryOffering.id}#school-webmail`));
+      }
+      if (client === limited && pagePath === `/courses/${secondaryOffering.id}`) {
+        assert.ok(html.includes('Enrollment pending approval'));
+      }
+      if (client === limited && (pagePath === '/' || pagePath.startsWith('/courses'))) {
+        assert.ok(!html.includes('Synthetic Assignment 1: Complexity Analysis'), 'Limited student must not receive private coursework');
+        assert.ok(!html.includes('aria-label="Course sections"'), 'Limited student must not receive private course sections');
       }
       if (client === limited && pagePath === '/groups') {
         assert.equal(html.includes('Verify school webmail to access course groups'), true, 'Limited student groups view must explain restriction');

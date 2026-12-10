@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { logError, resolveRequestId } from '@talora/observability';
@@ -8,7 +9,8 @@ import './materials.css';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MaterialsPage() {
+export default async function MaterialsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
+  const requested = (await searchParams)?.offering;
   const hdrs = await headers();
   const requestId = resolveRequestId(hdrs);
   const header = hdrs.get('x-user-scope');
@@ -18,9 +20,10 @@ export default async function MaterialsPage() {
 
   try {
     const scope = header ? await loadCurrentScope(header) : null;
-    offering = scope ? await resolveAuthorizedOffering(scope) : null;
+    offering = scope ? await resolveAuthorizedOffering(scope, requested) : null;
     canManage = scope && offering ? await canManageOffering(scope, offering.id) : false;
   } catch (error) {
+    if (requested !== undefined) throw error;
     loadFailed = true;
     logError('Failed to load materials page scope', error, {
       module: 'Materials',
@@ -28,6 +31,8 @@ export default async function MaterialsPage() {
       requestId,
     });
   }
+
+  if (requested !== undefined && !offering) notFound();
 
   return (
     <div className="materials-page">

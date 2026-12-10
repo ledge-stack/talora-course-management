@@ -33,7 +33,7 @@ describe('student membership on the group page', () => {
   ])('keeps membership and management independent: $representative, $groupId', async ({ representative, groupId, canCreate }) => {
     vi.mocked(canManageOffering).mockResolvedValue(representative);
     vi.mocked(db.groupMembership.findUnique).mockResolvedValue(groupId ? { groupId } as never : null);
-    const page = await GroupsPage();
+    const page = await GroupsPage({});
     const [header, , groups] = page.props.children;
     const createButton = header.props.children[1].props.children;
     expect(createButton.props.disabled).toBe(!canCreate);

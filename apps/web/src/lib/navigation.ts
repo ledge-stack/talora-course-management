@@ -84,6 +84,7 @@ export function getNavigationSections({
           { href: '/groups', label: 'Groups', iconKey: 'groups' },
           { href: '/groups/requests', label: 'Group requests', iconKey: 'requests' },
           { href: '/offerings/new', label: 'Create offering', iconKey: 'offering' },
+          { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
           { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
         ],
       },
@@ -116,6 +117,7 @@ export function getNavigationSections({
         items: [
           { href: '/roster', label: 'Class roster', iconKey: 'roster' },
           { href: '/roster/import', label: 'Roster import', iconKey: 'import' },
+          { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
           { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
         ],
       },
@@ -161,6 +163,7 @@ export function getNavigationSections({
       label: 'Home',
       items: [
         { href: '/', label: 'Dashboard', iconKey: 'dashboard' },
+        { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
         { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
       ],
     },
@@ -212,6 +215,7 @@ const ROUTE_BREADCRUMBS: ReadonlyArray<{ prefix: string; section?: string; title
   { prefix: '/groups/requests', section: 'Groups', title: 'Group change requests' },
   { prefix: '/groups/mine', section: 'Groups', title: 'My group' },
   { prefix: '/groups', section: 'Groups', title: 'Groups' },
+  { prefix: '/courses', section: 'Home', title: 'Your courses' },
   { prefix: '/enroll', section: 'Home', title: 'Course enrollment' },
   { prefix: '/assignments', section: 'Coursework', title: 'Assignments' },
   { prefix: '/materials', section: 'Coursework', title: 'Materials' },
