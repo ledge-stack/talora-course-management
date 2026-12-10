@@ -6,17 +6,20 @@ import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/Modals';
 import { campusCalendarDay, campusTime, timetableDays, timetableDayMs, timetableWeekStart } from '@/lib/timetable-clock';
+import PrintButton from './PrintButton';
 import './timetable.css';
 
 type ScheduleEvent = { id: string; title: string; location: string | null; offeringId: string; dayOfWeek: number; startTime: string; endTime: string };
 type ScheduleUnit = { id: string; offeringId: string; code: string; title: string };
-export default function TimetableGrid({ events: allEvents, canEdit = false, courseUnits = [], focusEvent, termDates, asOf }: {
+export default function TimetableGrid({ events: allEvents, canEdit = false, courseUnits = [], focusEvent, termDates, asOf, heading, viewLinks }: {
   events: ScheduleEvent[];
   canEdit?: boolean;
   courseUnits?: ScheduleUnit[];
   focusEvent?: string;
   termDates?: { start: string; end: string };
   asOf: string;
+  heading: string;
+  viewLinks: React.ReactNode;
 }) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
@@ -174,14 +177,26 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
 
   return (
     <div className="relative talora-timetable">
-      {canEdit && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.25rem' }}>
-          <button className="btn-primary" onClick={() => setShowModal(true)}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Add Event
-          </button>
+      <header className="timetable-heading">
+        <h1>{heading}</h1>
+        <div className="timetable-heading-actions">
+          {viewLinks}
+          <div className="timetable-event-actions">
+            {!!events.length && <PrintButton />}
+            {canEdit && courseUnits.length > 0 && (
+              <button type="button" className="btn-primary timetable-add-event" onClick={() => {
+                const unit = selectedCourse ?? courseUnits[0];
+                setFormData({ offeringId: unit.offeringId, title: `${unit.code} - ${unit.title}`, location: '', dayOfWeek: agendaDay + 1, startTime: '08:00', endTime: '10:00' });
+                setError('');
+                setShowModal(true);
+              }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Add event
+              </button>
+            )}
+          </div>
         </div>
-      )}
+      </header>
 
       <div className="timetable-toolbar">
         <label className="timetable-course-filter">
@@ -196,11 +211,11 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
         </label>
         {week !== null && termDates && (
           <div className="timetable-week-controls">
-            <button type="button" className="btn-secondary" aria-label="Previous week" onClick={() => changeWeek(-1)}
-              disabled={start !== null && week <= timetableWeekStart(start)}><span aria-hidden="true">‹</span></button>
+            <button type="button" className="btn-secondary timetable-week-arrow" aria-label="Previous week" onClick={() => changeWeek(-1)}
+              disabled={start !== null && week <= timetableWeekStart(start)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 6-6 6 6 6"/></svg></button>
             <span aria-live="polite">{dateLabel(0)} – {dateLabel(6)}</span>
-            <button type="button" className="btn-secondary" aria-label="Next week" onClick={() => changeWeek(1)}
-              disabled={end !== null && week >= timetableWeekStart(end)}><span aria-hidden="true">›</span></button>
+            <button type="button" className="btn-secondary timetable-week-arrow" aria-label="Next week" onClick={() => changeWeek(1)}
+              disabled={end !== null && week >= timetableWeekStart(end)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg></button>
             {showToday && <button type="button" className="btn-secondary timetable-today" data-current-week={isCurrentWeek} onClick={() => {
               setWeekChoice(null);
               setSelectedDay(campus ? campus.day - 1 : null);
@@ -312,7 +327,7 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
 
                 {/* Current Time Line */}
                 {showCurrentTime && dayIndex === currentDayIndex && (
-                  <div style={{ position: 'absolute', top: `${currentTimeTop}px`, left: 0, right: 0, height: '1px', background: 'var(--schedule-accent)', zIndex: 20, pointerEvents: 'none' }}>
+                  <div className="timetable-now-line" aria-hidden="true" style={{ top: `${currentTimeTop}px` }}>
                     <div style={{ position: 'absolute', left: '-4px', top: '-4px', width: '9px', height: '9px', borderRadius: '50%', background: 'var(--schedule-accent)', boxShadow: '0 0 0 2px var(--color-bg-surface)' }} />
                   </div>
                 )}

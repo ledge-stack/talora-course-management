@@ -104,3 +104,25 @@
 @media screen and (max-width: 1024px) {
   .timetable-page { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+.timetable-heading { margin-block-end: .875rem; }
+.timetable-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.timetable-event-actions button { min-height: 44px; }
+.talora-timetable .timetable-add-event { background: #a82136; color: #fff; border-color: transparent; }
+.talora-timetable .timetable-add-event:hover { background: #8d192d; }
+.timetable-week-arrow { inline-size: 44px; padding: 0; }
+.timetable-now-line {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  height: 1px;
+  background: var(--schedule-accent);
+  z-index: 20;
+  pointer-events: none;
+}
+@media print {
+  .timetable-event-actions { display: none !important; }
+}
+.timetable-event-actions { flex-wrap: nowrap; min-inline-size: 0; }
+.timetable-event-actions button { font-size: .8125rem; padding-inline: .625rem; white-space: nowrap; }
+.timetable-event-actions:empty { display: none; }
