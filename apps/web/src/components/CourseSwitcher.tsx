@@ -44,7 +44,7 @@ export default function CourseSwitcher({
     const end = campusDate.format(new Date(term.endDate));
     const status = start && start > today ? 'Upcoming' : end && end < today ? 'Past' : 'Current';
     const name = isTimetable
-      ? term.name?.replace(/^Semester (\d+) (\d{4})\/(\d{2})(\d{2})$/, 'Sem $1 $2/$4')
+      ? term.name?.replace(/^Semester (\d+) (\d{4})\/(\d{2})(\d{2})$/, 'S$1 $3/$4')
       : term.name;
     return `${name} · ${status}`;
   };
@@ -87,6 +87,7 @@ export default function CourseSwitcher({
         <select
           className="workspace-semester"
           aria-label="Semester"
+          title={selected?.term ? semesterLabel(selected.term) : undefined}
           value={semesterId ?? ''}
           disabled={isUpdating || isRefreshing}
           onChange={event => {
