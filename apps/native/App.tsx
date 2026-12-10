@@ -3,6 +3,7 @@ import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { getCourseTint, getNocturneTheme } from './theme';
 
 type ScheduleEvent = { id: string; title: string; location: string | null; dayOfWeek: number; startTime: string; endTime: string };
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -28,9 +29,7 @@ function isScheduleEvent(value: unknown): value is ScheduleEvent {
 
 function Workspace() {
   const dark = useColorScheme() === 'dark';
-  const palette = dark
-    ? { page: '#191718', surface: '#262324', ink: '#F8F3E6', secondary: '#C4B7B4', accent: '#F28A9B', actionInk: '#2C2627' }
-    : { page: '#F8F3E6', surface: '#FFFDFA', ink: '#2C2627', secondary: '#665956', accent: '#BC2C3D', actionInk: '#FFFFFF' };
+  const palette = getNocturneTheme(dark);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [token, setToken] = useState('');
@@ -98,25 +97,38 @@ function Workspace() {
     setEvents([]);
   }
 
-  const button = (label: string, onPress: () => void, disabled = false) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: busy || disabled }}
-      disabled={busy || disabled}
-      onPress={onPress}
-      style={[styles.button, { backgroundColor: palette.accent, opacity: busy || disabled ? 0.65 : 1 }]}
-    >
-      <Text style={{ color: palette.actionInk, fontWeight: '700' }}>{label}</Text>
-    </Pressable>
-  );
+  const button = (label: string, onPress: () => void, disabled = false, variant: 'primary' | 'secondary' = 'primary') => {
+    const isPrimary = variant === 'primary';
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy || disabled }}
+        disabled={busy || disabled}
+        onPress={onPress}
+        style={[
+          styles.button,
+          isPrimary
+            ? { backgroundColor: palette.accentPrimary, borderColor: palette.accentPrimary }
+            : { backgroundColor: palette.surface2, borderColor: palette.border },
+          { opacity: busy || disabled ? 0.65 : 1 },
+        ]}
+      >
+        <Text style={{ color: isPrimary ? palette.accentPrimaryFg : palette.ink, fontWeight: '700' }}>{label}</Text>
+      </Pressable>
+    );
+  };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: palette.page }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>{token ? 'Schedule' : 'Sign in to Talora'}</Text>
-        {!origin && <Text style={{ color: palette.secondary }}>Talora service is unavailable for this build.</Text>}
-        {error ? <Text accessibilityRole="alert" style={{ color: palette.ink }}>{error}</Text> : null}
-        {busy && <ActivityIndicator accessibilityLabel="Loading" color={palette.accent} />}
+        {!origin && <Text style={{ color: palette.muted }}>Talora service is unavailable for this build.</Text>}
+        {error ? (
+          <View accessibilityRole="alert" style={[styles.alert, { backgroundColor: palette.dangerBg, borderColor: palette.danger }]}>
+            <Text style={{ color: palette.danger, fontWeight: '600' }}>{error}</Text>
+          </View>
+        ) : null}
+        {busy && <ActivityIndicator accessibilityLabel="Loading" color={palette.accentPrimary} />}
         {origin && !token && <>
           <TextInput
             accessibilityLabel="Email"
@@ -124,43 +136,46 @@ function Workspace() {
             autoComplete="email"
             keyboardType="email-address"
             placeholder="Email"
-            placeholderTextColor={palette.secondary}
+            placeholderTextColor={palette.muted}
             value={email}
             onChangeText={setEmail}
-            style={[styles.input, { backgroundColor: palette.surface, color: palette.ink }]}
+            style={[styles.input, { backgroundColor: palette.surface1, borderColor: palette.border, color: palette.ink }]}
           />
           <TextInput
             accessibilityLabel="Password"
             autoComplete="current-password"
             secureTextEntry
             placeholder="Password"
-            placeholderTextColor={palette.secondary}
+            placeholderTextColor={palette.muted}
             value={password}
             onChangeText={setPassword}
-            style={[styles.input, { backgroundColor: palette.surface, color: palette.ink }]}
+            style={[styles.input, { backgroundColor: palette.surface1, borderColor: palette.border, color: palette.ink }]}
           />
           {button('Sign in', () => void run(signIn), !email.trim() || !password)}
         </>}
         {!!token && <>
-          <Text style={{ color: palette.secondary }}>Weekly classes · East Africa Time</Text>
-          {!busy && !error && events.length === 0 && <Text style={{ color: palette.secondary }}>No classes are scheduled for your accessible courses.</Text>}
+          <Text style={{ color: palette.muted }}>Weekly classes · East Africa Time</Text>
+          {!busy && !error && events.length === 0 && <Text style={{ color: palette.muted }}>No classes are scheduled for your accessible courses.</Text>}
           {days.map((day, index) => {
             const classes = events.filter(event => event.dayOfWeek === index + 1);
             if (!classes.length) return null;
             return (
               <View key={day} style={styles.day}>
-                <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{day}</Text>
-                {classes.map(event => (
-                  <View key={event.id} style={[styles.event, { backgroundColor: palette.surface }]}>
-                    <Text style={[styles.heading, { color: palette.ink }]}>{event.title}</Text>
-                    <Text style={{ color: palette.secondary }}>{event.startTime}–{event.endTime}{event.location ? ` · ${event.location}` : ''}</Text>
-                  </View>
-                ))}
+                <Text accessibilityRole="header" style={[styles.heading, { color: palette.accentSecondary }]}>{day}</Text>
+                {classes.map(event => {
+                  const tint = getCourseTint(palette, event.title || event.id);
+                  return (
+                    <View key={event.id} style={[styles.event, { backgroundColor: tint.bg, borderColor: tint.border }]}>
+                      <Text style={[styles.heading, { color: tint.text }]}>{event.title}</Text>
+                      <Text style={{ color: palette.muted }}>{event.startTime}–{event.endTime}{event.location ? ` · ${event.location}` : ''}</Text>
+                    </View>
+                  );
+                })}
               </View>
             );
           })}
           {button(error ? 'Try again' : 'Refresh schedule', () => void run(() => loadSchedule(token)))}
-          {button('Sign out', () => void run(signOut))}
+          {button('Sign out', () => void run(signOut), false, 'secondary')}
         </>}
       </ScrollView>
     </SafeAreaView>
@@ -176,8 +191,9 @@ const styles = StyleSheet.create({
   body: { padding: 22, gap: 14, width: '100%', maxWidth: 600, alignSelf: 'center' },
   title: { fontSize: 31, fontWeight: '700' },
   heading: { fontSize: 17, fontWeight: '700' },
-  input: { padding: 14, borderRadius: 16, minHeight: 48 },
-  button: { padding: 13, borderRadius: 16, alignItems: 'center', minHeight: 48 },
+  alert: { padding: 12, borderRadius: 12, borderWidth: 1 },
+  input: { padding: 14, borderRadius: 12, borderWidth: 1, minHeight: 48 },
+  button: { padding: 13, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   day: { gap: 8 },
-  event: { padding: 14, borderRadius: 16, gap: 5 },
+  event: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 5 },
 });

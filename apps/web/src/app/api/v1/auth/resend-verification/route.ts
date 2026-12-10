@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
           <h2>Talora Verification Code</h2>
           <p>Hi ${escapeHtml(user.fullName)},</p>
           <p>Here is your new 6-digit code to verify your email address:</p>
-          <h1 style="color: #4F46E5; letter-spacing: 2px;">${otp}</h1>
+          <h1 style="color: #D9531E; letter-spacing: 2px;">${otp}</h1>
           <p>This code will expire in 15 minutes.</p>
           <p>If you didn't request this, please ignore this email.</p>
         </div>

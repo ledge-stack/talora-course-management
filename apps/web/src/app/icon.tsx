@@ -27,7 +27,7 @@ export default async function Icon() {
             fontStyle: 'italic',
             fontWeight: 800,
             fontSize: 58,
-            color: '#FF4B33',
+            color: '#F97316',
             lineHeight: 1,
           }}
         >

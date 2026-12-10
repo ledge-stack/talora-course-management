@@ -4,8 +4,8 @@
   "description": "API-first university class coordination platform.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0d10",
-  "theme_color": "#0d0d10",
+  "background_color": "#0D0B14",
+  "theme_color": "#0D0B14",
   "icons": [
     {
       "src": "/icons/icon-192x192.jpg",

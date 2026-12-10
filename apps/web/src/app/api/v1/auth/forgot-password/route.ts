@@ -59,7 +59,7 @@ export async function POST(req: Request) {
           <h2>Password Reset</h2>
           <p>Hi ${escapeHtml(user.fullName)},</p>
           <p>We received a request to reset your password. Here is your 6-digit code:</p>
-          <h1 style="color: #4F46E5; letter-spacing: 2px;">${otp}</h1>
+          <h1 style="color: #D9531E; letter-spacing: 2px;">${otp}</h1>
           <p>This code will expire in 15 minutes.</p>
           <p>If you didn't request this, please ignore this email.</p>
         </div>
