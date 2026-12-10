@@ -32,19 +32,19 @@
   align-items: start;
   gap: .5rem;
   position: sticky;
-  inset-block-start: .75rem;
+  inset-block-start: 1rem;
   margin: .75rem .875rem 0;
   z-index: 30;
 }
 
 .workspace-context.collapsed {
   position: absolute;
-  inset: .75rem .875rem auto auto;
+  inset: 1rem .875rem auto auto;
   margin: 0;
   grid-template-columns: auto;
 }
 
-.workspace-context.collapsed + .content-wrapper { padding-block-start: 3rem !important; }
+.workspace-context.collapsed + .content-wrapper { padding-block-start: 2.75rem !important; }
 
 .workspace-shell .ledger-topbar,
 .workspace-context-toggle,
@@ -289,4 +289,35 @@
   .workspace-shell .with-sidebar {
     scroll-padding-block-end: calc(7rem + env(safe-area-inset-bottom));
   }
+}
+
+
+.workspace-shell .workspace-context.collapsed .workspace-context-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+  inline-size: auto; block-size: 32px; padding-inline: .625rem; font-size: .75rem;
+}
+.workspace-schedule .workspace-context:not(.collapsed) {
+  width: min(calc(100% - 1.75rem), 87.5rem);
+}
+.workspace-shell.workspace-schedule .ledger-topbar,
+.workspace-shell:not(.workspace-schedule) .workspace-context:not(.collapsed) .ledger-topbar {
+  background: transparent !important;
+}
+.workspace-desktop-sidebar-toggle { display: none; }
+@media (min-width: 1280px) {
+  .workspace-shell { --sidebar-width: 56px; --sidebar-width-open: 220px; }
+  .workspace-shell .ledger-sidebar { width: var(--sidebar-width); }
+  .workspace-shell.workspace-sidebar-expanded .ledger-sidebar { width: var(--sidebar-width-open); }
+  .workspace-shell.workspace-sidebar-expanded .with-sidebar { margin-inline-start: calc(var(--sidebar-width-open) + .75rem); }
+  .workspace-shell:not(.workspace-sidebar-expanded) .ledger-sidebar :is(.sidebar-stamp-wordmark, .nav-item-label, .nav-badge, .nav-section-label, .sidebar-context-text, .signoff-text) { opacity: 0; }
+  .workspace-shell.workspace-sidebar-expanded .ledger-sidebar :is(.sidebar-stamp-wordmark, .nav-item-label, .nav-badge, .nav-section-label, .sidebar-context-text, .signoff-text) { opacity: 1; }
+  .workspace-desktop-sidebar-toggle { display: flex; align-items: center; gap: .75rem; flex: none; min-block-size: 44px; padding-inline: 18px; }
+  .workspace-desktop-sidebar-toggle svg { flex: none; }
+  .workspace-desktop-sidebar-toggle span { white-space: nowrap; display: none; }
+  .workspace-sidebar-expanded .workspace-desktop-sidebar-toggle span { display: inline; }
+}
+@media (max-width: 760px) {
+  .workspace-schedule .workspace-context .ledger-topbar { padding: 0 !important; }
+  .workspace-schedule .workspace-account summary,
+  .workspace-schedule .workspace-semester { background-color: transparent; }
 }

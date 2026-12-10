@@ -14,6 +14,7 @@ export default function DashboardClientShell({
   isAdmin = false,
   isRep,
   activeOfferingSummary = null,
+  userInitials = 'U',
   children,
 }: {
   sidebarContent: React.ReactNode;
@@ -22,9 +23,11 @@ export default function DashboardClientShell({
   isAdmin?: boolean;
   isRep?: boolean;
   activeOfferingSummary?: ActiveOfferingSummary | null;
+  userInitials?: string;
   children: React.ReactNode;
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [desktopExpanded, setDesktopExpanded] = useState(false);
   const [contextVisible, setContextVisible] = useState(true);
   const barRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -64,13 +67,17 @@ export default function DashboardClientShell({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [isSidebarOpen]);
 
+  useEffect(() => {
+    setDesktopExpanded(localStorage.getItem('talora-sidebar-expanded') === 'true');
+  }, []);
+
   const closeSidebar = () => {
     setIsSidebarOpen(false);
     requestAnimationFrame(() => toggleRef.current?.focus());
   };
 
   return (
-    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -115,6 +122,18 @@ export default function DashboardClientShell({
             <span style={{ fontSize: '0.8125rem' }}>Close</span>
           </button>
         </div>
+        <button type="button" className="workspace-desktop-sidebar-toggle" aria-controls="primary-sidebar"
+          aria-expanded={desktopExpanded} aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+          onClick={() => {
+            const next = !desktopExpanded;
+            setDesktopExpanded(next);
+            localStorage.setItem('talora-sidebar-expanded', String(next));
+          }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
+          </svg>
+          <span>Collapse sidebar</span>
+        </button>
         {sidebarContent}
       </aside>
 
@@ -180,6 +199,7 @@ export default function DashboardClientShell({
             aria-expanded={contextVisible} aria-controls="workspace-context-panel"
             aria-label={contextVisible ? 'Hide context bar' : 'Show context bar'}
             onClick={() => setContextVisible(visible => !visible)}>
+            {!contextVisible && <span>Talora · {userInitials} Profile</span>}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
             </svg>

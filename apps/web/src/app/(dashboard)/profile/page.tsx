@@ -26,10 +26,6 @@ export default async function ProfilePage({ searchParams }: {
         include: {
           roles: {
             include: { class: true }
-          },
-          enrollments: {
-            where: { status: 'ACTIVE' },
-            include: { offering: { include: { unit: true, class: true, term: true } } }
           }
         }
       });
@@ -46,95 +42,67 @@ export default async function ProfilePage({ searchParams }: {
     );
   }
 
+  const roleLabels: Record<string, string> = {
+    STUDENT: 'Student',
+    CLASS_REPRESENTATIVE: 'Class representative',
+    PLATFORM_ADMIN: 'Institution administrator',
+  };
+  const primaryRole = ['PLATFORM_ADMIN', 'CLASS_REPRESENTATIVE', 'STUDENT']
+    .find(role => user.roles.some((entry: { role: string }) => entry.role === role));
+
   return (
     <div className="profile-page">
-      <header className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ width: '72px', height: '72px', borderRadius: 'var(--radius-lg)', flexShrink: 0, background: 'var(--color-primary-transparent)', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 700, border: '2px solid var(--color-primary)' }}>
-            {user.fullName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
-          </div>
-          <div>
-            <h1>{user.fullName}</h1>
-          </div>
-        </div>
-        <div className="page-header-actions" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <form action="/api/v1/auth/logout" method="POST">
-            <button type="submit" className="btn-secondary" style={{ color: 'var(--color-text-secondary)', borderColor: 'var(--border-subtle)' }}>
-              Log out
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
-        <SchoolEmailVerification returnToCourse={returnToCourse} schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
-        <EmailChangeForm email={user.email} verified={!!user.isEmailVerified} />
-        {/* Personal Details */}
-        <ProfileForm user={{
-          id: user.id,
-          fullName: user.fullName,
-          studentNumber: user.studentNumber,
-          registrationNumber: user.registrationNumber,
-          phoneNumber: user.phoneNumber,
-        }} />
-        
-        {/* Password Change */}
-        <ChangePasswordForm />
-      </div>
-
-      <div className="profile-grid">
-        {/* Roles and Permissions */}
-        <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-          <h2>Active roles</h2>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {user.roles.map((role: any) => (
-              <div key={role.id} className="profile-card" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span className="roster-dot filled" />
-                <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-primary)' }}>
-                    {role.role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase())}
-                  </div>
-                  {role.class && (
-                    <div className="reg-number">{role.class.name}</div>
-                  )}
-                </div>
+      <div className="profile-settings-grid">
+        <div className="profile-settings-column">
+          <header className="ledger-panel profile-identity">
+            <div className="profile-identity-name">
+              <span className="profile-monogram" aria-hidden="true">
+                {user.fullName.trim().split(/\s+/).map((name: string) => name[0]).join('').slice(0, 2).toUpperCase()}
+              </span>
+              <div>
+                <h1>{user.fullName}</h1>
+                {primaryRole && <p>{roleLabels[primaryRole]}</p>}
               </div>
-            ))}
-          </div>
+            </div>
+            <form action="/api/v1/auth/logout" method="POST">
+              <button type="submit" className="btn-secondary">Log out</button>
+            </form>
+          </header>
+          <ProfileForm user={{
+            id: user.id,
+            fullName: user.fullName,
+            studentNumber: user.studentNumber,
+            registrationNumber: user.registrationNumber,
+            phoneNumber: user.phoneNumber,
+          }} />
+          <section className="ledger-panel profile-roles">
+            <h2>Active roles</h2>
+            <ul>
+              {user.roles.map((role: { id: string; role: string; class: { name: string } | null }) => (
+                <li key={role.id}>
+                  <strong>{roleLabels[role.role] ?? role.role}</strong>
+                  {role.class && <span>{role.class.name}</span>}
+                </li>
+              ))}
+            </ul>
+            <div className="profile-inline">
+              <p>{user.schoolEmailVerifiedAt ? 'School webmail verified' : 'Verify your school webmail to view private course details.'}</p>
+              {!user.schoolEmailVerifiedAt && <a href="#school-webmail" className="btn-secondary">Verify school webmail</a>}
+            </div>
+            {user.schoolEmailVerifiedAt && <a className="btn-secondary" href="/courses">View enrolled courses</a>}
+          </section>
         </div>
-
-        {/* Enrolled Courses */}
-        {user.schoolEmailVerifiedAt ? <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-          <h2>Enrolled courses</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {user.enrollments.map((enrollment: any) => (
-              <div key={enrollment.id} className="profile-card" style={{ fontSize: '0.875rem', color: 'var(--color-text-primary)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>
-                    <strong>{enrollment.offering.unit.code}</strong> — {enrollment.offering.unit.title}
-                  </div>
-                  <span className="badge badge-success" style={{ flexShrink: 0, marginLeft: '0.5rem' }}>Active</span>
-                </div>
-                <div className="reg-number" style={{ marginTop: '0.25rem' }}>
-                  {enrollment.offering.term.name} • {enrollment.offering.class.name}
-                </div>
-              </div>
-            ))}
-            {user.enrollments.length === 0 && (
-              <div style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Not enrolled in any courses yet.</div>
-            )}
-          </div>
-        </div> : <aside className="ledger-panel profile-inline">
-          <p>Verify your school webmail to view private course details.</p>
-          <a href="#school-webmail" className="btn-secondary">Verify school webmail</a>
-        </aside>}
+        <div className="profile-settings-column">
+          <SchoolEmailVerification returnToCourse={returnToCourse} schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
+          <EmailChangeForm email={user.email} verified={!!user.isEmailVerified} />
+          <ChangePasswordForm />
+          <section className="ledger-panel profile-danger" aria-labelledby="profile-danger-heading">
+            <h2 id="profile-danger-heading">Danger zone</h2>
+            <p>Delete your Talora account and end this session.</p>
+            <DeleteAccountButton userId={user.id} />
+          </section>
+        </div>
       </div>
-      <section className="ledger-panel profile-danger" aria-labelledby="profile-danger-heading">
-        <h2 id="profile-danger-heading">Danger zone</h2>
-        <p>Delete your Talora account and end this session.</p>
-        <DeleteAccountButton userId={user.id} />
-      </section>
     </div>
   );
 }

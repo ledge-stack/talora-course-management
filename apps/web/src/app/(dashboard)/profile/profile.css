@@ -22,3 +22,25 @@
 .profile-delete-dialog::backdrop { background: rgb(13 11 20 / 65%); }
 
 .profile-input-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-block-start: .375rem; }
+
+
+.profile-page { container: profile-settings / inline-size; }
+.profile-settings-grid, .profile-settings-column { display: grid; gap: 1.25rem; align-content: start; min-inline-size: 0; }
+.profile-identity, .profile-identity-name { display: flex; align-items: center; gap: .875rem; }
+.profile-identity { justify-content: space-between; flex-wrap: wrap; }
+.profile-identity-name { flex: 1 1 13rem; min-inline-size: 0; }
+.profile-identity h1 { font-size: clamp(1.5rem, 3vw, 2.125rem); line-height: 1.1; margin: 0; }
+.profile-identity p { margin: .25rem 0 0; color: var(--color-text-secondary); }
+.profile-monogram {
+  display: grid; place-items: center; flex: 0 0 3.375rem; block-size: 3.375rem;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface-2); color: var(--accent-secondary); font-weight: 700;
+}
+.profile-roles ul { list-style: none; display: grid; gap: .5rem; padding: 0; margin: 0 0 1rem; }
+.profile-roles li { display: grid; padding-block: .5rem; border-block-end: 1px solid var(--border-subtle); }
+.profile-roles li span, .profile-roles .profile-inline { color: var(--color-text-secondary); }
+.profile-roles > a { margin-block-start: .75rem; }
+.profile-page .profile-danger { border-color: color-mix(in srgb, var(--color-danger) 42%, var(--border)); }
+@container profile-settings (min-width: 55rem) {
+  .profile-settings-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
