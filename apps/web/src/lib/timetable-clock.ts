@@ -23,3 +23,18 @@ export function nextTimetableEvent<T extends { dayOfWeek: number; startTime: str
   };
   return [...events].sort((a, b) => distance(a) - distance(b))[0];
 }
+
+// Represent a Kampala calendar day at UTC midnight to make week arithmetic independent of the browser zone.
+const campusCalendar = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+export const timetableDayMs = 86_400_000;
+
+export function campusCalendarDay(date: Date) {
+  const values = Object.fromEntries(campusCalendar.formatToParts(date).map(part => [part.type, part.value]));
+  return Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day));
+}
+
+export function timetableWeekStart(day: number) {
+  return day - ((new Date(day).getUTCDay() + 6) % 7) * timetableDayMs;
+}

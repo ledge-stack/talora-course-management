@@ -172,3 +172,47 @@
   .workspace-switchers > * { max-width: 100%; }
   .workspace-context-label .badge { display: none; }
 }
+
+.workspace-account-label { font-size: .8125rem; }
+.workspace-account summary { display: flex; justify-content: center; gap: .375rem; }
+.workspace-shell .signoff-avatar-inner { margin: 3px; box-shadow: none; }
+
+.workspace-schedule {
+  --workspace-surface: #1e293b;
+  --workspace-line: #334155;
+  --workspace-ink: #f1f5f9;
+  --workspace-accent: #a5c9fd;
+  --workspace-selected: #263b59;
+  background: #0f172a !important;
+}
+[data-theme='light'] .workspace-schedule { background: var(--color-bg-base) !important; }
+.workspace-schedule .workspace-context:not(.collapsed) { width: calc(100% - 1.75rem); }
+.workspace-schedule .workspace-context { grid-template-columns: minmax(0, 1fr); }
+.workspace-schedule .workspace-context:not(.collapsed) > .workspace-context-toggle {
+  position: absolute;
+  inset: .5rem .5rem auto auto;
+  box-shadow: none;
+}
+.workspace-schedule .ledger-topbar { padding-inline-end: 3.65rem; }
+.workspace-schedule .workspace-context-label .badge,
+.workspace-schedule .workspace-context-label nav > span:last-child { display: none; }
+.workspace-schedule .workspace-context-label nav > span:nth-last-child(2) { display: none; }
+.workspace-schedule .workspace-context-actions { flex: 1; justify-content: flex-end; }
+.workspace-schedule .workspace-switchers { flex: 1; justify-content: flex-end; }
+.workspace-schedule .workspace-semester { max-width: 100%; padding-inline-end: 1rem; }
+.workspace-schedule .nav-item.active { color: var(--workspace-accent); }
+.workspace-schedule .nav-item.active::before { background: var(--workspace-accent); }
+
+@media (min-width: 1100px) {
+  .workspace-schedule .ledger-topbar { flex-wrap: nowrap; }
+  .workspace-schedule .workspace-switchers { flex-wrap: nowrap !important; }
+
+}
+@media (max-width: 760px) {
+  .workspace-schedule .workspace-context-label { display: none; }
+  .workspace-schedule .workspace-context-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .workspace-schedule .workspace-switchers { justify-content: stretch; }
+  .workspace-schedule .workspace-switchers > * { width: 100%; }
+  .workspace-schedule .workspace-account summary { width: fit-content; }
+  .workspace-schedule .content-wrapper { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important; }
+}

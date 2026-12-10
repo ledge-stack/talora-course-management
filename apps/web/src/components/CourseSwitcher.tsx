@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 const campusDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -24,6 +24,7 @@ export default function CourseSwitcher({
   asOf?: string;
 }) {
   const router = useRouter();
+  const isTimetable = usePathname() === '/timetable';
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefreshing, startTransition] = useTransition();
   const busy = useRef(false);
@@ -45,6 +46,8 @@ export default function CourseSwitcher({
     return `${term.name} · ${status}`;
   };
   const semesterId = selected?.term?.id;
+  const displayedCourseLabel = (offering: Offering) =>
+    offering.term?.id ? [offering.unit?.code, offering.unit?.title, offering.class?.name].filter(Boolean).join(' · ') || label(offering) : label(offering);
   const visibleOfferings = semesterId
     ? availableOfferings.filter(offering => offering.term?.id === semesterId)
     : availableOfferings;
@@ -92,7 +95,7 @@ export default function CourseSwitcher({
           {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
         </select>
       )}
-      <div
+      {!isTimetable && <div
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -135,7 +138,7 @@ export default function CourseSwitcher({
           {!selected && <option value="">Select a course offering</option>}
           {visibleOfferings.map(o => (
             <option key={o.id} value={o.id} style={{ color: 'var(--color-text-primary)', background: 'var(--color-bg-surface)' }}>
-              {label(o)}
+              {displayedCourseLabel(o)}
             </option>
           ))}
         </select>
@@ -147,7 +150,7 @@ export default function CourseSwitcher({
             <polyline points="6 9 12 15 18 9" />
           </svg>
         </div>
-      </div>
+      </div>}
       {(isUpdating || isRefreshing) && (
         <span role="status" aria-live="polite" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
           Switching workspace…

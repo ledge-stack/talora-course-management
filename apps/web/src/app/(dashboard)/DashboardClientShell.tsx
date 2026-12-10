@@ -66,7 +66,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className="workspace-shell" style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

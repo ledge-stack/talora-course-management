@@ -161,7 +161,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <>
       <CourseSwitcher availableOfferings={availableOfferings} activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
       <details className="workspace-account">
-        <summary aria-label="Profile and settings">{userInitials}</summary>
+        <summary aria-label="Profile and settings"><span aria-hidden="true">{userInitials}</span><span className="workspace-account-label">Profile</span></summary>
         <div className="workspace-account-panel">
           <div className="workspace-account-name">{userName}</div>
           <Link className="btn-secondary" href="/profile">Profile and settings</Link>

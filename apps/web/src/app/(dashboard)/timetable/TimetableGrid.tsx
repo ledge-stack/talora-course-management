@@ -5,16 +5,18 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/Modals';
-import { campusTime, timetableDays } from '@/lib/timetable-clock';
+import { campusCalendarDay, campusTime, timetableDays, timetableDayMs, timetableWeekStart } from '@/lib/timetable-clock';
 import './timetable.css';
 
 type ScheduleEvent = { id: string; title: string; location: string | null; offeringId: string; dayOfWeek: number; startTime: string; endTime: string };
 type ScheduleUnit = { id: string; offeringId: string; code: string; title: string };
-export default function TimetableGrid({ events, canEdit = false, courseUnits = [], focusEvent }: {
+export default function TimetableGrid({ events: allEvents, canEdit = false, courseUnits = [], focusEvent, termDates, asOf }: {
   events: ScheduleEvent[];
   canEdit?: boolean;
   courseUnits?: ScheduleUnit[];
   focusEvent?: string;
+  termDates?: { start: string; end: string };
+  asOf: string;
 }) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
@@ -31,15 +33,36 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
     endTime: '10:00'
   });
 
-  const days = timetableDays.slice(0, events.some(event => event.dayOfWeek >= 6) ? 7 : 5);
+  const [courseFilter, setCourseFilter] = useState('');
+  const [showWeekend, setShowWeekend] = useState(() => allEvents.some(event => event.dayOfWeek >= 6));
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const [clock, setClock] = useState<Date | null>(null);
+  const [weekChoice, setWeekChoice] = useState<number | null>(null);
+  const days = timetableDays.slice(0, showWeekend ? 7 : 5);
+  const [clock, setClock] = useState(() => new Date(asOf));
   useEffect(() => {
     const updateClock = () => setClock(new Date());
     updateClock();
     const timer = window.setInterval(updateClock, 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const today = clock ? campusCalendarDay(clock) : null;
+  const start = termDates ? campusCalendarDay(new Date(termDates.start)) : null;
+  const end = termDates ? campusCalendarDay(new Date(termDates.end)) : null;
+  const referenceDay = today === null ? start : start !== null && today < start ? start : end !== null && today > end ? end : today;
+  const week = weekChoice ?? (referenceDay === null ? null : timetableWeekStart(referenceDay));
+  const isCurrentWeek = today !== null && week === timetableWeekStart(today);
+  const todayInTerm = today !== null && (start === null || today >= start) && (end === null || today <= end);
+  const fullWeekEvents = allEvents.filter(event => {
+    if (week === null) return false;
+    const date = week + (event.dayOfWeek - 1) * timetableDayMs;
+    return (start === null || date >= start) && (end === null || date <= end);
+  });
+  const events = fullWeekEvents.filter(event => !courseFilter || event.offeringId === courseFilter);
+  const selectedCourse = courseUnits.find(course => course.offeringId === courseFilter);
+  const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  const dateLabel = (index: number) => week === null ? '' : dateFormat.format(week + index * timetableDayMs);
+  const emptyMessage = selectedCourse ? `No classes scheduled for ${selectedCourse.code}` : 'No classes scheduled';
 
   // Parse time "HH:MM"
   const parseTime = (timeStr: string) => {
@@ -122,18 +145,24 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
   };
 
   const campus = clock ? campusTime(clock) : null;
-  const currentDayIndex = campus ? campus.day - 1 : -1;
+  const currentDayIndex = campus && isCurrentWeek && todayInTerm ? campus.day - 1 : -1;
   const currentHourFloat = campus ? campus.minute / 60 : -1;
   const showCurrentTime = currentDayIndex >= 0 && currentHourFloat >= firstHour && currentHourFloat < lastHour;
   const currentTimeTop = (currentHourFloat - firstHour) * 80;
-  const agendaDays = days.map((day, i) => ({
+  const agendaDays = timetableDays.map((day, i) => ({
     day,
     events: events.filter((event: { dayOfWeek: number }) => event.dayOfWeek === i + 1)
       .sort((a: { startTime: string }, b: { startTime: string }) => parseTime(a.startTime) - parseTime(b.startTime)),
     isToday: currentDayIndex === i,
   }));
-  const focused = events.find(event => event.id === focusEvent);
-  const agendaDay = selectedDay ?? (focused ? focused.dayOfWeek - 1 : currentDayIndex >= 0 && currentDayIndex < days.length ? currentDayIndex : Math.max(0, agendaDays.findIndex(day => day.events.length)));
+  const focused = allEvents.find(event => event.id === focusEvent);
+  const agendaDay = selectedDay ?? (focused ? focused.dayOfWeek - 1 : currentDayIndex >= 0 ? currentDayIndex : Math.max(0, agendaDays.findIndex(day => day.events.length)));
+  const showToday = todayInTerm && (!isCurrentWeek || agendaDay !== currentDayIndex);
+  const changeWeek = (direction: number) => {
+    if (week === null) return;
+    setWeekChoice(week + direction * 7 * timetableDayMs);
+    setSelectedDay(0);
+  };
 
   useEffect(() => {
     if (!focusEvent) return;
@@ -141,7 +170,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
       .find(element => element.dataset.timetableFocus === focusEvent && element.getClientRects().length > 0);
     visible?.focus({ preventScroll: true });
     visible?.scrollIntoView({ block: 'nearest' });
-  }, [focusEvent]);
+  }, [focusEvent, week]);
 
   return (
     <div className="relative talora-timetable">
@@ -154,34 +183,61 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
         </div>
       )}
 
-      {/* --- MOBILE VIEW (LIST) --- */}
-      <div className="timetable-agenda">
-        <div className="timetable-day-picker">
-          <label htmlFor="timetable-day">Day</label>
-          <select id="timetable-day" value={agendaDay} onChange={event => setSelectedDay(Number(event.target.value))}>
-            {agendaDays.map(({ day, isToday }, index) => (
-              <option key={day} value={index}>{day}{isToday ? ' · Today' : ''}</option>
+      <div className="timetable-toolbar">
+        <label className="timetable-course-filter">
+          <span className="sr-only">Filter timetable by course</span>
+          <select value={courseFilter} onChange={event => setCourseFilter(event.target.value)}>
+            <option value="">All courses</option>
+            {courseUnits.map(course => (
+              <option key={course.offeringId} value={course.offeringId}>{course.code} · {course.title}</option>
             ))}
           </select>
-          {currentDayIndex >= 0 && currentDayIndex < days.length && <button type="button" className="btn-secondary" onClick={() => setSelectedDay(currentDayIndex)}>Today</button>}
-        </div>
-        {!events.length ? (
-          <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--schedule-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem', border: '1px solid var(--border-rule)', borderRadius: 'var(--radius-md)' }}>
-            No events scheduled.
+          {selectedCourse && <span className="timetable-filter-caption">{selectedCourse.code} · {selectedCourse.title}</span>}
+        </label>
+        {week !== null && termDates && (
+          <div className="timetable-week-controls">
+            <button type="button" className="btn-secondary" onClick={() => changeWeek(-1)}
+              disabled={start !== null && week <= timetableWeekStart(start)}>Previous week</button>
+            <span aria-live="polite">{dateLabel(0)} – {dateLabel(6)}</span>
+            <button type="button" className="btn-secondary" onClick={() => changeWeek(1)}
+              disabled={end !== null && week >= timetableWeekStart(end)}>Next week</button>
+            {showToday && <button type="button" className="btn-secondary timetable-today" data-current-week={isCurrentWeek} onClick={() => {
+              setWeekChoice(null);
+              setSelectedDay(campus ? campus.day - 1 : null);
+            }}>Today</button>}
+            <button type="button" className="btn-secondary timetable-weekend" aria-pressed={showWeekend}
+              onClick={() => setShowWeekend(value => !value)}>Weekends</button>
           </div>
-        ) : (
-          agendaDays.map(({ day, events: dayEvents, isToday }) => (
+        )}
+      </div>
+
+      <div className="timetable-agenda">
+        <div className="timetable-days" role="group" aria-label="Day of week">
+          {agendaDays.map(({ day, events: dayEvents, isToday }, index) => (
+            <button key={day} type="button" className={dayEvents.length ? 'has-classes' : undefined}
+              aria-label={`${day} ${dateLabel(index)}${isToday ? ', today' : ''}${dayEvents.length ? ', classes scheduled' : ''}`}
+              aria-pressed={index === agendaDay} onClick={() => setSelectedDay(index)}>
+              <span>{day.slice(0, 3)}</span><span>{dateLabel(index).split(' ')[0]}</span>
+            </button>
+          ))}
+        </div>
+        {agendaDays.map(({ day, events: dayEvents, isToday }) => (
             <div className={day === agendaDays[agendaDay].day ? undefined : "timetable-print-day"} key={day} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.375rem', fontWeight: 700, color: isToday ? 'var(--color-primary)' : 'var(--schedule-ink)', margin: 0, letterSpacing: '-0.02em' }}>
+                <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: isToday ? 'var(--schedule-accent)' : 'var(--schedule-ink)', margin: 0, letterSpacing: '-0.02em' }}>
                   {day}
                 </h3>
-                {isToday && <span className="stamp stamp-danger" style={{ padding: '0.125rem 0.375rem' }}>Today</span>}
+                {isToday && <span className="timetable-today-label">Today</span>}
                 <div style={{ flex: 1, height: '1px', background: 'var(--border-rule)' }} />
               </div>
               
               {dayEvents.length === 0 ? (
-                <div style={{ fontSize: '0.875rem', color: 'var(--schedule-muted)', fontStyle: 'italic', paddingLeft: '0.5rem' }}>No events</div>
+                <div className="timetable-empty">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 4v4m8-4v4m-7 7h6"/></svg>
+                  <strong>{emptyMessage} on {day}</strong>
+                  <p>Choose another day to check for classes.</p>
+                  {courseFilter && <button type="button" className="btn-secondary" onClick={() => setCourseFilter('')}>Show all courses</button>}
+                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {dayEvents.map((event: ScheduleEvent) => {
@@ -191,7 +247,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                         <div style={{ position: 'absolute', inset: 0, opacity: 0.05, background: colors.border }} />
                         <div style={{ position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           <div>
-                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.125rem', fontWeight: 600, color: 'var(--schedule-ink)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
+                            <div style={{  fontSize: '1.125rem', fontWeight: 600, color: 'var(--schedule-ink)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
                             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                               {event.startTime} - {event.endTime}
@@ -218,17 +274,24 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                 </div>
               )}
             </div>
-          ))
-        )}
+          ))}
       </div>
 
       {/* --- DESKTOP VIEW (GRID) --- */}
       <div className="timetable-week">
-        <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`, gap: '1px', background: 'var(--schedule-line)', border: '1px solid var(--schedule-line)', borderRadius: '16px', overflow: 'hidden' }}>
+        {!events.some(event => event.dayOfWeek <= days.length) ? (
+          <div className="timetable-empty">
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 4v4m8-4v4m-7 7h6"/></svg>
+            <strong>{emptyMessage} this week</strong>
+            <p>{courseFilter ? 'Check the timetable across all your courses.' : 'Use the week controls to check another week.'}</p>
+            {courseFilter && <button type="button" className="btn-secondary" onClick={() => setCourseFilter('')}>Show all courses</button>}
+            {!showWeekend && events.some(event => event.dayOfWeek >= 6) && <button type="button" className="btn-secondary" onClick={() => setShowWeekend(true)}>Show weekend classes</button>}
+          </div>
+        ) : <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`, gap: '1px', background: 'var(--schedule-line)', border: '1px solid var(--schedule-line)', borderRadius: '16px', overflow: 'hidden' }}>
           <div style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Time</div>
           {days.map((day, i) => (
-            <div key={day} style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--schedule-accent)' : 'var(--schedule-ink)' }}>
-              {day}
+            <div key={day} style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center',  fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--schedule-accent)' : 'var(--schedule-ink)' }}>
+              {day}<span className="timetable-date">{dateLabel(i)}</span>
             </div>
           ))}
 
@@ -249,8 +312,8 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
 
                 {/* Current Time Line */}
                 {showCurrentTime && dayIndex === currentDayIndex && (
-                  <div style={{ position: 'absolute', top: `${currentTimeTop}px`, left: 0, right: 0, height: '1px', background: 'var(--color-danger)', zIndex: 20 }}>
-                    <div style={{ position: 'absolute', left: '-4px', top: '-4px', width: '9px', height: '9px', borderRadius: '50%', background: 'var(--color-danger)', boxShadow: '0 0 0 2px var(--color-bg-surface)' }} />
+                  <div style={{ position: 'absolute', top: `${currentTimeTop}px`, left: 0, right: 0, height: '1px', background: 'var(--schedule-accent)', zIndex: 20, pointerEvents: 'none' }}>
+                    <div style={{ position: 'absolute', left: '-4px', top: '-4px', width: '9px', height: '9px', borderRadius: '50%', background: 'var(--schedule-accent)', boxShadow: '0 0 0 2px var(--color-bg-surface)' }} />
                   </div>
                 )}
 
@@ -274,7 +337,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1rem', fontWeight: 600, color: 'var(--schedule-ink)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>
+                        <div style={{  fontSize: '1rem', fontWeight: 600, color: 'var(--schedule-ink)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>
                           {event.title}
                         </div>
                         {canEdit && (
@@ -299,7 +362,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
               </div>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Add Event Modal */}
@@ -349,7 +412,7 @@ export default function TimetableGrid({ events, canEdit = false, courseUnits = [
                 }
                 required
               >
-                {days.map((d: string, i: number) => <option key={i + 1} value={i + 1}>{d}</option>)}
+                {timetableDays.map((d: string, i: number) => <option key={i + 1} value={i + 1}>{d}</option>)}
               </select>
             </div>
             <div style={{ flex: 1, minWidth: '140px' }}>
