@@ -58,7 +58,7 @@ export default function EmailChangeForm({ email, verified }: {
 
   return (
     <section className="ledger-panel" style={{ padding: '1.5rem' }}>
-      <h2 className="eyebrow" style={{ margin: '0 0 0.75rem' }}>Personal email</h2>
+      <h2 id="personal-email-heading">Personal email</h2>
       <p style={{ margin: '0 0 0.75rem', color: 'var(--color-text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
         <span>{email}</span>
         <span className={verified ? 'badge badge-success' : 'badge'}>{verified ? 'Verified' : 'Unverified'}</span>
@@ -72,7 +72,7 @@ export default function EmailChangeForm({ email, verified }: {
         </p>
       )}
       {!hasCode ? (
-        <form onSubmit={requestCode} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <form className="profile-form-limit" aria-labelledby="personal-email-heading" onSubmit={requestCode} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <label htmlFor="new-personal-email" style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
             New personal email address
           </label>
@@ -102,7 +102,7 @@ export default function EmailChangeForm({ email, verified }: {
         </form>
       ) : (
         <div>
-          <form onSubmit={verify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <form className="profile-form-limit" aria-labelledby="personal-email-heading" onSubmit={verify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <label htmlFor="email-change-otp" style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
               6-digit verification code
             </label>

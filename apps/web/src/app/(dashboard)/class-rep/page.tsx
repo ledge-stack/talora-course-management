@@ -42,25 +42,29 @@ export default async function ClassWorkspace({ searchParams }: {
       </header>
       {selected ? (
         <>
-          <form action="/class-rep" className="study-panel">
-            <label htmlFor="managed-course">Course to manage</label>
+          <form action="/class-rep" className="study-panel" aria-labelledby="managed-course-label">
+            <label id="managed-course-label" htmlFor="managed-course">Course to manage</label>
             <div className="study-heading">
               <select id="managed-course" name="offering" className="input study-management-select" defaultValue={selected.id} key={selected.id}>
                 {offerings.map(item => (
                   <option key={item.id} value={item.id}>{item.unit.code} · {item.unit.title} · {item.class.name} · {item.term.name}</option>
                 ))}
               </select>
-              <button className="btn-secondary" type="submit">Open course</button>
+              <button className="btn-secondary" type="submit">Apply selection</button>
             </div>
           </form>
-          <nav className="study-course-nav" aria-label="Class management">
-            <Link href={withOffering('/roster?from=class-rep', selected.id)}>Class roster</Link>
-            <Link href={withOffering('/groups?from=class-rep', selected.id)}>Manage groups</Link>
-            <Link href={withOffering('/timetable?view=class', selected.id)}>Class timetable</Link>
-            <Link href={withOffering('/assignments?from=class-rep', selected.id)}>Assignments</Link>
-            <Link href={withOffering('/materials?from=class-rep', selected.id)}>Study materials</Link>
-            <Link href={withOffering('/announcements?from=class-rep', selected.id)}>Announcements</Link>
-          </nav>
+          <section className="study-section" aria-labelledby="class-course-sections">
+            <h2 id="class-course-sections">Sections for {selected.unit.code}</h2>
+            <p className="study-course-caption">{selected.unit.title} · {selected.class.name} · {selected.term.name}</p>
+            <nav className="study-course-nav study-section-links" aria-label="Class management">
+              <Link href={withOffering('/roster?from=class-rep', selected.id)}>Class roster</Link>
+              <Link href={withOffering('/groups?from=class-rep', selected.id)}>Manage groups</Link>
+              <Link href={withOffering('/timetable?view=class', selected.id)}>Class timetable</Link>
+              <Link href={withOffering('/assignments?from=class-rep', selected.id)}>Assignments</Link>
+              <Link href={withOffering('/materials?from=class-rep', selected.id)}>Study materials</Link>
+              <Link href={withOffering('/announcements?from=class-rep', selected.id)}>Announcements</Link>
+            </nav>
+          </section>
           <RepresentativeWorkQueue
             key={selected.id}
             offeringId={selected.id}

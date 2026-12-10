@@ -1,0 +1,24 @@
+.profile-page { display: grid; gap: 1.25rem; }
+.profile-page .ledger-panel { padding: clamp(1rem, 3vw, 1.5rem); }
+.profile-page :is(h1, h2) { font-style: normal; overflow-wrap: anywhere; }
+.profile-page h2 { margin: 0 0 .875rem; font-size: 1.25rem; }
+.profile-page .profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; margin: 0; }
+.profile-details dt { color: var(--color-text-secondary); font-size: .875rem; }
+.profile-details dd { margin: .25rem 0 0; font-family: var(--font-sans); overflow-wrap: anywhere; }
+.profile-form-limit { inline-size: 100%; max-inline-size: 32rem; }
+.profile-form-limit input { min-inline-size: 0; }
+.profile-otp { inline-size: min(100%, 10rem) !important; font-variant-numeric: tabular-nums; }
+.profile-page #school-webmail { scroll-margin-block-start: 9rem; }
+.profile-page .profile-grid { align-items: start; }
+.profile-inline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.profile-inline p { margin: 0; }
+.profile-page .profile-danger { border-color: var(--color-danger); }
+.profile-confirm-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.profile-delete { color: var(--color-danger); border-color: var(--color-danger); }
+@media (max-width: 540px) {
+  .profile-page .profile-details { grid-template-columns: minmax(0, 1fr); }
+}
+.profile-delete-dialog { margin: auto; max-inline-size: min(28rem, calc(100% - 2rem)); color: var(--color-text-primary); }
+.profile-delete-dialog::backdrop { background: rgb(13 11 20 / 65%); }
+
+.profile-input-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-block-start: .375rem; }

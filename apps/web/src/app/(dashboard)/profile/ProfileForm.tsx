@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function ProfileForm({ user }: { user: any }) {
+export default function ProfileForm({ user }: { user: { id: string; fullName: string; studentNumber: string | null; registrationNumber: string | null; phoneNumber: string | null } }) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,35 +72,19 @@ export default function ProfileForm({ user }: { user: any }) {
         <h2 style={{ marginTop: 0, marginBottom: '1.25rem' }}>Personal details</h2>
         {success && <p role="status" aria-live="polite" style={{ padding: '0.75rem', background: 'var(--color-success-bg)', color: 'var(--color-success)', borderRadius: '8px' }}>{success}</p>}
         
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Full name</div>
-            <div style={{ fontSize: '0.9375rem', fontFamily: 'var(--font-display)', fontStyle: 'italic', color: 'var(--color-text-primary)' }}>{user.fullName}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Email address</div>
-            <div style={{ fontSize: '0.9375rem', color: 'var(--color-text-primary)' }}>{user.email}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Student number</div>
-            <div className="reg-number" style={{ fontSize: '0.9375rem' }}>{user.studentNumber || '—'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Registration number</div>
-            <div className="reg-number" style={{ fontSize: '0.9375rem' }}>{user.registrationNumber || '—'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: '0.25rem' }}>Phone number</div>
-            <div className="reg-number" style={{ fontSize: '0.9375rem' }}>{user.phoneNumber || '—'}</div>
-          </div>
-        </div>
+        <dl className="profile-details">
+          <div><dt>Full name</dt><dd>{user.fullName}</dd></div>
+          <div><dt>Phone number</dt><dd>{user.phoneNumber || 'Not set'}</dd></div>
+          <div><dt>Student number</dt><dd>{user.studentNumber || 'Not set'}</dd></div>
+          <div><dt>Registration number</dt><dd>{user.registrationNumber || 'Not set'}</dd></div>
+        </dl>
       </div>
     );
   }
 
   return (
     <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-      <h2 style={{ marginTop: 0, marginBottom: '1.25rem' }}>Edit profile</h2>
+      <h2 id="edit-profile-heading">Edit profile</h2>
       
       {error && (
         <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '1rem' }}>
@@ -108,7 +92,7 @@ export default function ProfileForm({ user }: { user: any }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <form aria-labelledby="edit-profile-heading" className="profile-form-limit" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div>
           <label htmlFor="profile-full-name" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Full name</label>
           <input
@@ -121,11 +105,6 @@ export default function ProfileForm({ user }: { user: any }) {
             onChange={e => setFormData({...formData, fullName: e.target.value})}
             required
           />
-        </div>
-        <div>
-          <span style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Email address</span>
-          <p style={{ margin: 0, color: 'var(--color-text-primary)' }}>{user.email}</p>
-          <small style={{ color: 'var(--color-text-muted)' }}>Use the Personal email section above to verify and change this address.</small>
         </div>
         <div>
           <label htmlFor="profile-student-number" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>Student number</label>

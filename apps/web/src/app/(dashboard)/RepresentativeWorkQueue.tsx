@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { withOffering } from '@/lib/workspace-links';
+import './courses/courses.css';
 import {
   formatWaitingDuration,
   type WorkQueueCount,
@@ -175,43 +176,23 @@ export default function RepresentativeWorkQueue({
         {categories.map(({ key, title, description, href }) => {
           const count = work?.[key];
           return (
-            <li
-              key={key}
-              style={{
-                borderTop: '1px solid var(--border-subtle)',
-                padding: '0.75rem 0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <a
-                  href={withOffering(href, offeringId)}
-                  style={{
-                    fontWeight: 600,
-                    textDecoration: 'underline',
-                    textUnderlineOffset: '0.2em',
-                    minHeight: '44px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  {title}
-                </a>
-                <p style={{ margin: '0.125rem 0 0', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-                  {description}
-                </p>
-              </div>
-              <span style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-                {loading
-                  ? 'Loading…'
-                  : count?.status === 'ready'
-                    ? `${count.count} ${key === 'issues' ? 'unresolved' : 'pending'}`
-                    : 'Count unavailable'}
-              </span>
+            <li key={key} className="study-queue-item">
+              <a className="study-queue-link" href={withOffering(href, offeringId)}>
+                <span>
+                  <strong>{title}</strong>
+                  <span className="study-queue-description">{description}</span>
+                </span>
+                <span className="study-queue-count">
+                  {loading
+                    ? 'Loading…'
+                    : count?.status === 'ready'
+                      ? `${count.count} ${key === 'issues' ? 'unresolved' : 'pending'}`
+                      : 'Count unavailable'}
+                </span>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </a>
             </li>
           );
         })}

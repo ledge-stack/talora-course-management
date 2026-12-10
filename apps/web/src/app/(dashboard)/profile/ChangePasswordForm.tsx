@@ -7,7 +7,7 @@ export default function ChangePasswordForm() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -37,7 +37,7 @@ export default function ChangePasswordForm() {
       });
 
       const data = await res.json();
-      
+
       if (!res.ok) {
         throw new Error(data.error || 'Failed to change password');
       }
@@ -52,9 +52,9 @@ export default function ChangePasswordForm() {
   };
 
   return (
-    <div className="ledger-panel" style={{ padding: '1.5rem', marginTop: '1.5rem' }}>
-      <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Change password</div>
-      
+    <div className="ledger-panel" style={{ padding: '1.5rem' }}>
+      <h2 id="change-password-heading">Change password</h2>
+
       {error && (
         <div style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: 'var(--radius-md)', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
           {error}
@@ -67,21 +67,21 @@ export default function ChangePasswordForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <form aria-labelledby="change-password-heading" className="profile-form-limit" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
+          <label htmlFor="profile-password-0" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
             Current password
           </label>
           <div style={{ position: 'relative' }}>
-            <input 
+            <input id="profile-password-0"
               type={showPassword ? "text" : "password"}
-              className="input" 
+              className="input"
               value={formData.currentPassword}
               onChange={e => setFormData({...formData, currentPassword: e.target.value})}
               style={{ width: '100%', paddingRight: '2.5rem' }}
               required
             />
-            <button 
+            <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', padding: 0 }}
@@ -96,13 +96,13 @@ export default function ChangePasswordForm() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
+          <label htmlFor="profile-password-1" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
             New password
           </label>
           <div style={{ position: 'relative' }}>
-            <input 
+            <input id="profile-password-1"
               type={showPassword ? "text" : "password"}
-              className="input" 
+              className="input"
               value={formData.newPassword}
               onChange={e => setFormData({...formData, newPassword: e.target.value})}
               required
@@ -113,13 +113,13 @@ export default function ChangePasswordForm() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
+          <label htmlFor="profile-password-2" style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: '0.5rem' }}>
             Confirm new password
           </label>
           <div style={{ position: 'relative' }}>
-            <input 
+            <input id="profile-password-2"
               type={showPassword ? "text" : "password"}
-              className="input" 
+              className="input"
               value={formData.confirmPassword}
               onChange={e => setFormData({...formData, confirmPassword: e.target.value})}
               required

@@ -58,7 +58,7 @@ export default function SchoolEmailVerification({ schoolEmail, verified, returnT
 
   return (
     <section id="school-webmail" className="ledger-panel" style={{ padding: '1.5rem' }}>
-      <h2 style={{ fontSize: '1.125rem', fontWeight: 600, margin: '0 0 0.75rem', color: 'var(--color-text-primary)' }}>
+      <h2 id="school-webmail-heading" style={{ fontSize: '1.125rem', fontWeight: 600, margin: '0 0 0.75rem', color: 'var(--color-text-primary)' }}>
         School webmail access
       </h2>
       {verified ? (
@@ -69,20 +69,22 @@ export default function SchoolEmailVerification({ schoolEmail, verified, returnT
             Verify access to your school mailbox to open private class, group, and assignment information. This proves mailbox ownership only; it does not verify your student or registration numbers.
           </p>
           {!schoolEmail ? (
-            <form onSubmit={requestCode} style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <input
-                className="input"
-                type="email"
-                value={address}
-                onChange={event => setAddress(event.target.value)}
-                placeholder="name@students.mak.ac.ug"
-                required
-                aria-label="School webmail address"
-                style={{ flex: '1 1 14rem', minHeight: '44px', fontSize: '1rem' }}
-              />
-              <button className="btn-primary" type="submit" disabled={busy} style={{ minHeight: '44px' }}>
-                {busy ? 'Sending…' : 'Send code'}
-              </button>
+            <form className="profile-form-limit" aria-labelledby="school-webmail-heading" onSubmit={requestCode}>
+              <label htmlFor="profile-school-email">School webmail address</label>
+              <div className="profile-input-row">
+                <input id="profile-school-email"
+                  className="input"
+                  type="email"
+                  value={address}
+                  onChange={event => setAddress(event.target.value)}
+                  placeholder="name@students.mak.ac.ug"
+                  required
+                  style={{ flex: '1 1 14rem', minHeight: '44px', fontSize: '1rem' }}
+                />
+                <button className="btn-primary" type="submit" disabled={busy} style={{ minHeight: '44px' }}>
+                  {busy ? 'Sending…' : 'Send code'}
+                </button>
+              </div>
             </form>
           ) : (
             <>
@@ -92,25 +94,24 @@ export default function SchoolEmailVerification({ schoolEmail, verified, returnT
                   {busy ? 'Sending…' : 'Resend code'}
                 </button>
               </div>
-              <form onSubmit={verify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <p id="profile-school-otp-hint" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+              <form className="profile-form-limit" aria-labelledby="school-webmail-heading" onSubmit={verify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <label htmlFor="profile-school-otp" id="profile-school-otp-hint" style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
                   Enter the 6-digit verification code sent to {schoolEmail}.
-                </p>
+                </label>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <input
-                    className="input"
+                    className="input profile-otp"
                     type="text"
+                    id="profile-school-otp"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     pattern="\d{6}"
                     maxLength={6}
-                    aria-describedby="profile-school-otp-hint"
                     value={otp}
                     onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="123456"
                     required
-                    aria-label="School webmail verification code"
-                    style={{ flex: '1 1 10rem', minHeight: '44px', fontSize: '1rem', fontFamily: 'var(--font-mono)', letterSpacing: '0.2em' }}
+                    style={{ minHeight: '44px', fontSize: '1rem', fontFamily: 'var(--font-mono)', letterSpacing: '0.2em' }}
                   />
                   <button className="btn-primary" type="submit" disabled={busy || otp.trim().length !== 6} style={{ minHeight: '44px' }}>
                     {busy ? 'Verifying…' : 'Verify mailbox'}

@@ -1,3 +1,4 @@
+import './profile.css';
 import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
@@ -27,6 +28,7 @@ export default async function ProfilePage({ searchParams }: {
             include: { class: true }
           },
           enrollments: {
+            where: { status: 'ACTIVE' },
             include: { offering: { include: { unit: true, class: true, term: true } } }
           }
         }
@@ -45,14 +47,13 @@ export default async function ProfilePage({ searchParams }: {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div className="profile-page">
       <header className="page-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'var(--color-primary-transparent)', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 700, border: '2px solid var(--color-primary)' }}>
+          <div style={{ width: '72px', height: '72px', borderRadius: 'var(--radius-lg)', flexShrink: 0, background: 'var(--color-primary-transparent)', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem', fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 700, border: '2px solid var(--color-primary)' }}>
             {user.fullName.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
           </div>
           <div>
-            <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>Profile</div>
             <h1>{user.fullName}</h1>
           </div>
         </div>
@@ -62,7 +63,6 @@ export default async function ProfilePage({ searchParams }: {
               Log out
             </button>
           </form>
-          <DeleteAccountButton userId={user.id} />
         </div>
       </header>
 
@@ -70,7 +70,13 @@ export default async function ProfilePage({ searchParams }: {
         <SchoolEmailVerification returnToCourse={returnToCourse} schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
         <EmailChangeForm email={user.email} verified={!!user.isEmailVerified} />
         {/* Personal Details */}
-        <ProfileForm user={user} />
+        <ProfileForm user={{
+          id: user.id,
+          fullName: user.fullName,
+          studentNumber: user.studentNumber,
+          registrationNumber: user.registrationNumber,
+          phoneNumber: user.phoneNumber,
+        }} />
         
         {/* Password Change */}
         <ChangePasswordForm />
@@ -79,7 +85,7 @@ export default async function ProfilePage({ searchParams }: {
       <div className="profile-grid">
         {/* Roles and Permissions */}
         <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-          <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Active roles</div>
+          <h2>Active roles</h2>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {user.roles.map((role: any) => (
@@ -100,7 +106,7 @@ export default async function ProfilePage({ searchParams }: {
 
         {/* Enrolled Courses */}
         {user.schoolEmailVerifiedAt ? <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-          <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>Enrolled courses</div>
+          <h2>Enrolled courses</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {user.enrollments.map((enrollment: any) => (
               <div key={enrollment.id} className="profile-card" style={{ fontSize: '0.875rem', color: 'var(--color-text-primary)' }}>
@@ -119,10 +125,16 @@ export default async function ProfilePage({ searchParams }: {
               <div style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Not enrolled in any courses yet.</div>
             )}
           </div>
-        </div> : <div className="ledger-panel" style={{ padding: '1.5rem', color: 'var(--color-text-muted)' }}>
-          Verify your school webmail to view private course details.
-        </div>}
+        </div> : <aside className="ledger-panel profile-inline">
+          <p>Verify your school webmail to view private course details.</p>
+          <a href="#school-webmail" className="btn-secondary">Verify school webmail</a>
+        </aside>}
       </div>
+      <section className="ledger-panel profile-danger" aria-labelledby="profile-danger-heading">
+        <h2 id="profile-danger-heading">Danger zone</h2>
+        <p>Delete your Talora account and end this session.</p>
+        <DeleteAccountButton userId={user.id} />
+      </section>
     </div>
   );
 }

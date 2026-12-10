@@ -164,7 +164,7 @@ export function getNavigationSections({
       id: 'home',
       label: 'Home',
       items: [
-        { href: '/', label: 'Dashboard', iconKey: 'dashboard' },
+        { href: '/', label: 'Home', iconKey: 'dashboard' },
         { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
         { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
       ],
@@ -236,23 +236,15 @@ const ROUTE_BREADCRUMBS: ReadonlyArray<{ prefix: string; section?: string; title
 ];
 
 export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boolean; isRep: boolean }): NavSection[] {
-  const admin = roles.isAdmin && (pathname === '/admin' || pathname.startsWith('/admin/'));
-  const rep = roles.isRep && (pathname === '/class-rep' || pathname.startsWith('/class-rep/'));
-  if (admin) return getNavigationSections({ isAdmin: true, isRep: false });
-  if (rep) {
-    return [
-      { id: 'class-workspace', label: 'Class management', items: [
-        { href: '/class-rep', label: 'Class rep tools', iconKey: 'roster' },
-        { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
-      ] },
-      ...getNavigationSections({ isAdmin: false, isRep: true }).filter(section => section.id === 'setup'),
-    ];
-  }
-
   const sections = getNavigationSections({ isAdmin: false, isRep: false });
   const items: NavLinkItem[] = [];
   if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'roster' });
   if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'institution' });
+  if (roles.isAdmin && pathname.startsWith('/admin/')) {
+    const institution = getNavigationSections({ isAdmin: true, isRep: false }).find(section => section.id === 'institution');
+    const current = institution?.items.find(item => pathname === item.href);
+    if (current) items.push(current);
+  }
   return items.length ? [...sections, { id: 'workspaces', label: 'Management', items }] : sections;
 }
 
