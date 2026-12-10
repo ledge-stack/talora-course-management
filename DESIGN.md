@@ -6,16 +6,21 @@ This document records the current web design language and the rules for evolving
 
 Talora is a class and course coordination tool, led day to day by class representatives. Students self-serve course enrollment and group participation. Institution administrators set the academic structure and delegated access. The web interface is an operational product: people need to scan records, understand scope, and finish administrative tasks confidently. It is not a lesson-delivery or lecturer-centered product.
 
-## Existing visual language
+## Visual language: Nocturne Plum-Slate & Tangerine
 
-The web app calls its identity “The Roll-Call Identity.” It uses a dark ink base with warm paper-like text, ruled separators, register tables, compact data labels, and group roll-call marks. The visual motif is recognizable and should be refined rather than replaced without a product-owner request.
+Talora uses a unified **Nocturne Plum-Slate & Tangerine** visual system across web, auth, timetable, and native mobile surfaces while preserving Talora's register-table clarity, ruled separators, and group roll-call marks.
 
-Current tokens live in `apps/web/src/app/globals.css`:
+Current tokens live in `apps/web/src/app/globals.css` (and `apps/native/theme.ts` for Expo React Native):
 
-- Surfaces: near-black ink, dark charcoal panels, and a warm off-white light theme.
-- Primary action: signal orange. Success/complete: teal. Role/identity information: violet. Warning and danger use semantic amber and red.
-- Type: Inter for body and controls, Fraunces for headings/display voice, JetBrains Mono for identifiers and measured data.
-- Layout: a collapsible dashboard sidebar, responsive register tables/lists, restrained borders, and semantic color tokens.
+- **Surfaces (Dark — Nocturne Obsidian):** Canvas `#0D0B14`, primary surface `#151221`, secondary tinted surface `#1F1B30`, plum-slate border `#2E2847`, primary text `#F3F1FA`, muted text `#9B93B8`.
+- **Surfaces (Light — Archival Alabaster):** Canvas `#F7F5FA`, primary surface `#FFFFFF`, secondary lavender-tinted surface `#EDE9F6`, border `#DDD7EC`, primary text `#191528`, muted text `#5E5775`.
+- **Semantic Accent Split:**
+  - **Tangerine Orange (Action & Current Moment):** Luminous Tangerine `#F97316` (with `#0D0B14` ink on filled controls) in dark mode; Burnt Tangerine `#D9531E` (with `#C2410C` filled buttons and `#FFFFFF` ink for >= 4.5:1 AA contrast) in light mode. Used for primary CTAs, the brand mark `T`, active `Today` highlights, and the live timetable current-time line.
+  - **Wisteria Violet (Orientation & Identity):** `#A78BFA` in dark mode; `#6D4AFF` (`#5B38F0` on `#EDE9F6` tinted surfaces) in light mode. Used for active navigation states, course codes, and role/avatar rings.
+  - **Status Semantics:** Harmonized emerald/teal (`#34D399` dark / `#0F766E` light) for success/complete, saffron amber (`#FBBF24` dark / `#A16207` light) for warnings/pending, and crimson rose (`#FB7185` dark / `#BE123C` light) for danger/errors.
+  - **Timetable Course Tints:** Six deterministic course slot palettes (`Tangerine`, `Royal Iris`, `Sage Emerald`, `Saffron Gold`, `Magenta Rose`, `Cerulean Sky`) defined via `--course-0..5-{bg,border,text}` in both themes.
+- **Typography (Self-hosted via `next/font/google`):** `Ubuntu Sans` for UI, navigation, forms, and register tables; `Newsreader` for display headings and academic/editorial titles; `Ubuntu Sans Mono` for student numbers, registration numbers, course codes, and timetable hours.
+- **Layout:** Floating rounded-card workspace shell (`16px` panels, `12px` controls), collapsible sidebar on desktop, 5-destination mobile bottom bar, responsive register tables/lists, restrained plum-slate borders, and unified semantic tokens across every route.
 
 Use those tokens and existing component patterns. Keep mono text for identifiers/data, not decorative prose. Keep status colors consistent and pair color with labels or icons that convey meaning without color.
 
@@ -41,6 +46,6 @@ Use those tokens and existing component patterns. Keep mono text for identifiers
 
 For every UI change, follow the applicable Impeccable command reference and project instructions in `AGENTS.md`. Treat a critique as a backlog of product problems, not as a directive to apply surface-level styling. Review the complete task path and role-specific states, then inspect desktop and mobile at real viewport sizes when a browser is available. Record unavailable checks instead of implying they passed.
 
-## Known work, not approved redesign
+## Known work
 
-The current audit calls out low muted-text contrast, inconsistent terminology and feedback, incomplete mobile flows, and unclear enrollment/verification states. Address these through the roadmap while retaining the Roll-Call visual identity and the product rules in `PRODUCT.md`.
+Address low-contrast legacy controls, inconsistent terminology and feedback, incomplete native mobile flows, and unclear enrollment/verification states through the roadmap while maintaining the Nocturne Plum-Slate & Tangerine visual system and the product rules in `PRODUCT.md`.

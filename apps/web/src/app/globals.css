@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,600;1,9..144,700;1,9..144,800&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap');
 @import "tailwindcss";
 @source "./src";
 
@@ -17,6 +16,7 @@
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-btn: var(--color-primary-btn);
   --color-primary-btn-hover: var(--color-primary-btn-hover);
+  --color-primary-btn-fg: var(--color-primary-btn-fg);
   --color-primary-transparent: var(--color-primary-transparent);
 
   --color-success: var(--color-success);
@@ -50,62 +50,110 @@
 }
 
 /* ============================================================
-   TOKENS — The Roll-Call Identity
+   TOKENS — Nocturne Plum-Slate & Tangerine
    ============================================================ */
 :root {
-  /* Core Backgrounds — near-black ink */
-  --color-bg-base:          #0d0d10;
-  --color-bg-sidebar:       #080809;
-  --color-bg-surface:       #18181d;
-  --color-bg-surface-hover: #222228;
-  --color-bg-surface-active: rgba(245, 243, 238, 0.04);
+  color-scheme: dark;
 
-  /* Text — warm bone white */
-  --color-text-primary:   #f4f2ed;
-  --color-text-secondary: #b0aeb8;
-  --color-text-muted:     #aaa7b0;
+  /* Nocturne Core Surfaces — Obsidian Plum-Slate */
+  --canvas:     #0D0B14;
+  --surface-1:  #151221;
+  --surface-2:  #1F1B30;
+  --border:     #2E2847;
+  --grid-line:  rgba(46, 40, 71, 0.78);
+  --today-tint: rgba(249, 115, 22, 0.06);
 
-  /* Brand — signal orange, the stamp color */
-  --color-primary:             #ff644d;
-  --color-primary-hover:       #ff7e6b;
-  --color-primary-btn:         #c12c18;
-  --color-primary-btn-hover:   #a42211;
-  --color-primary-transparent: rgba(255, 75, 51, 0.14);
+  /* Semantic Accent Roles */
+  --accent-primary:    #F97316;
+  --accent-primary-fg: #0D0B14;
+  --accent-secondary:  #A78BFA;
+  --brand-mark:        #F97316;
+  --time-line:         #F97316;
 
-  /* Secondary accent — teal (complete/good states) */
-  --color-accent-teal:    #2dd4a7;
-  --color-accent-teal-bg: rgba(45, 212, 167, 0.12);
+  /* Core Backgrounds */
+  --color-bg-base:           var(--canvas);
+  --color-bg-sidebar:        var(--surface-1);
+  --color-bg-surface:        var(--surface-1);
+  --color-bg-surface-hover:  var(--surface-2);
+  --color-bg-surface-active: rgba(167, 139, 250, 0.12);
 
-  /* Tertiary accent — violet (roles/identity) */
-  --color-accent-violet:    #a5a5f8;
-  --color-accent-violet-bg: rgba(139, 139, 239, 0.14);
+  /* Text */
+  --color-text-primary:   #F3F1FA;
+  --color-text-secondary: #C4BED9;
+  --color-text-muted:     #9B93B8;
+
+  /* Brand — Luminous Tangerine */
+  --color-primary:             #F97316;
+  --color-primary-hover:       #FB923C;
+  --color-primary-btn:         #F97316;
+  --color-primary-btn-hover:   #EA650A;
+  --color-primary-btn-fg:      #0D0B14;
+  --color-primary-transparent: rgba(249, 115, 22, 0.14);
+
+  /* Secondary Accent — Sage Emerald */
+  --color-accent-teal:    #34D399;
+  --color-accent-teal-bg: rgba(52, 211, 153, 0.14);
+
+  /* Orientation Accent — Wisteria Lilac */
+  --color-accent-violet:    #A78BFA;
+  --color-accent-violet-bg: rgba(167, 139, 250, 0.16);
 
   /* Semantic */
-  --color-success:    #2dd4a7;
-  --color-success-bg: rgba(45, 212, 167, 0.12);
-  --color-danger:     #ff7a66;
-  --color-danger-bg:  rgba(255, 75, 51, 0.12);
-  --color-warning:    #f5b942;
-  --color-warning-bg: rgba(245, 185, 66, 0.12);
-  --color-info:       #a5a5f8;
-  --color-info-bg:    rgba(139, 139, 239, 0.14);
-  --color-error:      #ff7a66;
+  --color-success:    #34D399;
+  --color-success-bg: rgba(52, 211, 153, 0.14);
+  --color-danger:     #FB7185;
+  --color-danger-bg:  rgba(251, 113, 133, 0.14);
+  --color-warning:    #FBBF24;
+  --color-warning-bg: rgba(251, 191, 36, 0.14);
+  --color-info:       #A78BFA;
+  --color-info-bg:    rgba(167, 139, 250, 0.16);
+  --color-error:      #FB7185;
+
+  /* Course Timetable Tints (Dark) */
+  --course-0-bg: rgba(249, 115, 22, 0.16);
+  --course-0-border: rgba(251, 146, 60, 0.68);
+  --course-0-text: #FFEDD5;
+
+  --course-1-bg: rgba(167, 139, 250, 0.16);
+  --course-1-border: rgba(167, 139, 250, 0.65);
+  --course-1-text: #EDE9FE;
+
+  --course-2-bg: rgba(52, 211, 153, 0.14);
+  --course-2-border: rgba(52, 211, 153, 0.65);
+  --course-2-text: #D1FAE5;
+
+  --course-3-bg: rgba(251, 191, 36, 0.14);
+  --course-3-border: rgba(251, 191, 36, 0.65);
+  --course-3-text: #FEF3C7;
+
+  --course-4-bg: rgba(244, 114, 182, 0.15);
+  --course-4-border: rgba(244, 114, 182, 0.65);
+  --course-4-text: #FCE7F3;
+
+  --course-5-bg: rgba(56, 189, 248, 0.15);
+  --course-5-border: rgba(56, 189, 248, 0.65);
+  --course-5-text: #E0F2FE;
 
   /* Borders */
-  --border-subtle: rgba(244, 242, 237, 0.08);
-  --border-strong: rgba(244, 242, 237, 0.16);
-  --border-rule:   rgba(244, 242, 237, 0.06); /* ruled paper line */
+  --border-subtle: #2E2847;
+  --border-strong: #413961;
+  --border-rule:   rgba(46, 40, 71, 0.78);
 
   /* Overlays */
-  --color-glass-panel: #18181d;
-  --color-input-bg:    rgba(0, 0, 0, 0.25);
-  --color-table-th:    rgba(0, 0, 0, 0.2);
-  --color-topbar-bg:   rgba(13, 13, 16, 0.94);
+  --color-glass-panel: var(--surface-1);
+  --color-input-bg:    var(--surface-2);
+  --color-table-th:    var(--surface-2);
+  --color-topbar-bg:   rgba(21, 18, 33, 0.94);
 
-  /* Fonts */
-  --font-sans:    'Inter', system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-mono:    'JetBrains Mono', 'SF Mono', monospace;
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Fonts (Self-hosted via next/font/google in layout.tsx) */
+  --font-sans:    var(--font-ubuntu-sans), 'Ubuntu Sans', system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-newsreader), 'Newsreader', Georgia, serif;
+  --font-mono:    var(--font-ubuntu-sans-mono), 'Ubuntu Sans Mono', ui-monospace, 'SF Mono', monospace;
 
   /* Shell dimensions */
   --sidebar-width: 64px;          /* icon-only collapsed */
@@ -116,51 +164,95 @@
   --transition-med:  0.25s ease-in-out;
 
   /* Noise texture */
-  --noise-opacity: 0.03;
+  --noise-opacity: 0.02;
 }
 
 [data-theme='light'] {
-  --color-bg-base:          #f4f2ed;
-  --color-bg-sidebar:       #eceae4;
-  --color-bg-surface:       #ffffff;
-  --color-bg-surface-hover: #ece9e1;
-  --color-bg-surface-active: rgba(14, 14, 18, 0.03);
+  color-scheme: light;
 
-  --color-text-primary:   #0d0d10;
-  --color-text-secondary: #4a4850;
-  --color-text-muted:     #5c5962;
+  /* Nocturne Core Surfaces — Archival Alabaster */
+  --canvas:     #F7F5FA;
+  --surface-1:  #FFFFFF;
+  --surface-2:  #EDE9F6;
+  --border:     #DDD7EC;
+  --grid-line:  rgba(221, 215, 236, 0.78);
+  --today-tint: rgba(217, 83, 30, 0.045);
 
-  --color-primary:             #b32815;
-  --color-primary-hover:       #941f0f;
-  --color-primary-btn:         #b32815;
-  --color-primary-btn-hover:   #941f0f;
-  --color-primary-transparent: rgba(179, 40, 21, 0.10);
+  /* Semantic Accent Roles */
+  --accent-primary:    #D9531E;
+  --accent-primary-fg: #FFFFFF;
+  --accent-secondary:  #5B38F0;
+  --brand-mark:        #D9531E;
+  --time-line:         #D9531E;
 
-  --color-accent-teal:    #0c6b53;
-  --color-accent-teal-bg: rgba(12, 107, 83, 0.10);
+  --color-bg-base:           var(--canvas);
+  --color-bg-sidebar:        var(--surface-1);
+  --color-bg-surface:        var(--surface-1);
+  --color-bg-surface-hover:  var(--surface-2);
+  --color-bg-surface-active: rgba(109, 74, 255, 0.08);
 
-  --color-accent-violet:    #4b49b6;
-  --color-accent-violet-bg: rgba(75, 73, 182, 0.10);
+  --color-text-primary:   #191528;
+  --color-text-secondary: #433D58;
+  --color-text-muted:     #5E5775;
 
-  --color-success:    #0c6b53;
-  --color-success-bg: rgba(12, 107, 83, 0.10);
-  --color-danger:     #b32815;
-  --color-danger-bg:  rgba(179, 40, 21, 0.10);
-  --color-warning:    #7d4b00;
-  --color-warning-bg: rgba(125, 75, 0, 0.10);
-  --color-info:       #4b49b6;
-  --color-info-bg:    rgba(75, 73, 182, 0.10);
-  --color-error:      #b32815;
+  /* Brand — Burnt Tangerine (AA >= 5.1:1 for filled button label) */
+  --color-primary:             #D9531E;
+  --color-primary-hover:       #C2410C;
+  --color-primary-btn:         #C2410C;
+  --color-primary-btn-hover:   #9A3412;
+  --color-primary-btn-fg:      #FFFFFF;
+  --color-primary-transparent: rgba(217, 83, 30, 0.10);
 
-  --border-subtle: rgba(13, 13, 16, 0.09);
-  --border-strong: rgba(13, 13, 16, 0.16);
-  --border-rule:   rgba(13, 13, 16, 0.05);
+  --color-accent-teal:    #0F766E;
+  --color-accent-teal-bg: rgba(13, 148, 136, 0.10);
 
-  --color-glass-panel: rgba(255, 255, 255, 0.92);
-  --color-input-bg:    rgba(255, 255, 255, 0.95);
-  --color-table-th:    rgba(13, 13, 16, 0.025);
-  --color-topbar-bg:   rgba(244, 242, 237, 0.92);
-  --noise-opacity:     0.015;
+  --color-accent-violet:    #5B38F0;
+  --color-accent-violet-bg: rgba(109, 74, 255, 0.10);
+
+  --color-success:    #0F766E;
+  --color-success-bg: rgba(13, 148, 136, 0.10);
+  --color-danger:     #BE123C;
+  --color-danger-bg:  rgba(214, 51, 108, 0.10);
+  --color-warning:    #A16207;
+  --color-warning-bg: rgba(200, 130, 18, 0.11);
+  --color-info:       #5B38F0;
+  --color-info-bg:    rgba(109, 74, 255, 0.10);
+  --color-error:      #BE123C;
+
+  /* Course Timetable Tints (Light) */
+  --course-0-bg: rgba(217, 83, 30, 0.10);
+  --course-0-border: rgba(217, 83, 30, 0.48);
+  --course-0-text: #191528;
+
+  --course-1-bg: rgba(109, 74, 255, 0.10);
+  --course-1-border: rgba(109, 74, 255, 0.45);
+  --course-1-text: #191528;
+
+  --course-2-bg: rgba(13, 148, 136, 0.10);
+  --course-2-border: rgba(13, 148, 136, 0.45);
+  --course-2-text: #191528;
+
+  --course-3-bg: rgba(200, 130, 18, 0.11);
+  --course-3-border: rgba(200, 130, 18, 0.48);
+  --course-3-text: #191528;
+
+  --course-4-bg: rgba(214, 51, 108, 0.10);
+  --course-4-border: rgba(214, 51, 108, 0.45);
+  --course-4-text: #191528;
+
+  --course-5-bg: rgba(2, 132, 199, 0.10);
+  --course-5-border: rgba(2, 132, 199, 0.45);
+  --course-5-text: #191528;
+
+  --border-subtle: #DDD7EC;
+  --border-strong: #C6BCDF;
+  --border-rule:   rgba(221, 215, 236, 0.78);
+
+  --color-glass-panel: var(--surface-1);
+  --color-input-bg:    var(--surface-1);
+  --color-table-th:    var(--surface-2);
+  --color-topbar-bg:   rgba(255, 255, 255, 0.94);
+  --noise-opacity:     0.01;
 }
 
 /* ============================================================
@@ -205,6 +297,12 @@
   input, select, textarea {
     font-family: inherit;
     font-size: inherit;
+    caret-color: var(--color-primary);
+  }
+
+  ::selection {
+    background: var(--color-primary-transparent);
+    color: var(--color-text-primary);
   }
 
   input:-webkit-autofill,
@@ -498,9 +596,9 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--color-primary-transparent);
-  border: 1px solid var(--color-primary);
-  color: var(--color-primary);
+  background: var(--color-accent-violet-bg);
+  border: 1px solid var(--accent-secondary);
+  color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -558,14 +656,14 @@
 .glass-panel {
   background: var(--color-glass-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 /* Ledger panel — feels like a page within the register */
 .ledger-panel {
   background: var(--color-glass-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   position: relative;
   overflow: hidden;
 }
@@ -612,10 +710,10 @@
 
 .btn-primary {
   background: var(--color-primary-btn);
-  color: #ffffff;
+  color: var(--color-primary-btn-fg);
   padding: 0.5rem 1.125rem;
-  border-radius: 6px;
-  font-weight: 500;
+  border-radius: var(--radius-md);
+  font-weight: 600;
   font-size: 0.875rem;
   transition: background-color var(--transition-fast), transform 0.1s ease;
   display: inline-flex;
@@ -633,7 +731,7 @@
   background: transparent;
   color: var(--color-text-primary);
   padding: 0.5rem 1.125rem;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-weight: 500;
   font-size: 0.875rem;
   transition: background-color var(--transition-fast), transform 0.1s ease;

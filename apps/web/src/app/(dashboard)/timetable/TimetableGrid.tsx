@@ -78,12 +78,12 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
   const hours = Array.from({ length: lastHour - firstHour }, (_, i) => i + firstHour);
 
   const courseColors = [
-    { bg: 'var(--color-primary-transparent)', border: 'var(--color-primary)' },
-    { bg: 'var(--color-success-bg)', border: 'var(--color-success)' },
-    { bg: 'var(--color-warning-bg)', border: 'var(--color-warning)' },
-    { bg: 'var(--color-danger-bg)', border: 'var(--color-danger)' },
-    { bg: 'rgba(232, 121, 249, 0.1)', border: 'var(--color-accent-violet)' },
-    { bg: 'rgba(45, 212, 191, 0.1)', border: 'var(--color-accent-teal)' }
+    { bg: 'var(--course-0-bg)', border: 'var(--course-0-border)', text: 'var(--course-0-text)' },
+    { bg: 'var(--course-1-bg)', border: 'var(--course-1-border)', text: 'var(--course-1-text)' },
+    { bg: 'var(--course-2-bg)', border: 'var(--course-2-border)', text: 'var(--course-2-text)' },
+    { bg: 'var(--course-3-bg)', border: 'var(--course-3-border)', text: 'var(--course-3-text)' },
+    { bg: 'var(--course-4-bg)', border: 'var(--course-4-border)', text: 'var(--course-4-text)' },
+    { bg: 'var(--course-5-bg)', border: 'var(--course-5-border)', text: 'var(--course-5-text)' },
   ];
 
   const getEventColors = (offeringId: string) => {
@@ -258,11 +258,10 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
                   {dayEvents.map((event: ScheduleEvent) => {
                     const colors = getEventColors(event.offeringId);
                     return (
-                      <div key={event.id} data-timetable-focus={event.id === focusEvent ? event.id : undefined} tabIndex={event.id === focusEvent ? -1 : undefined} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: 'var(--schedule-surface)', border: `1px solid ${colors.border}` }}>
-                        <div style={{ position: 'absolute', inset: 0, opacity: 0.05, background: colors.border }} />
+                      <div key={event.id} data-timetable-focus={event.id === focusEvent ? event.id : undefined} tabIndex={event.id === focusEvent ? -1 : undefined} style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)', padding: '1rem', background: colors.bg, border: `1px solid ${colors.border}` }}>
                         <div style={{ position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           <div>
-                            <div style={{  fontSize: '1.125rem', fontWeight: 600, color: 'var(--schedule-ink)', marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
+                            <div style={{ fontSize: '1.125rem', fontWeight: 600, color: colors.text, marginBottom: '0.375rem', lineHeight: 1.2 }}>{event.title}</div>
                             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                               {event.startTime} - {event.endTime}
@@ -305,8 +304,8 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
         ) : <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, minmax(0, 1fr))`, gap: '1px', background: 'var(--schedule-line)', border: '1px solid var(--schedule-line)', borderRadius: '16px', overflow: 'hidden' }}>
           <div style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--schedule-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Time</div>
           {days.map((day, i) => (
-            <div key={day} style={{ background: 'var(--schedule-base)', padding: '1rem', textAlign: 'center',  fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--schedule-accent)' : 'var(--schedule-ink)' }}>
-              {day}<span className="timetable-date">{dateLabel(i)}</span>
+            <div key={day} style={{ background: i === currentDayIndex ? 'var(--schedule-surface)' : 'var(--schedule-base)', padding: '1rem', textAlign: 'center', fontSize: '1.125rem', fontWeight: 600, color: i === currentDayIndex ? 'var(--schedule-accent)' : 'var(--schedule-ink)' }}>
+              {day}<span className="timetable-date" style={{ color: i === currentDayIndex ? 'var(--schedule-accent)' : undefined }}>{dateLabel(i)}</span>
             </div>
           ))}
 
@@ -320,7 +319,7 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
             </div>
 
             {days.map((_, dayIndex) => (
-              <div key={dayIndex} style={{ background: 'var(--schedule-surface)', position: 'relative' }}>
+              <div key={dayIndex} style={{ background: dayIndex === currentDayIndex ? 'var(--today-tint)' : 'var(--schedule-surface)', position: 'relative' }}>
                 {hours.map(hour => (
                   <div key={hour} style={{ height: '80px', borderTop: '1px solid var(--border-rule)' }} />
                 ))}
@@ -328,7 +327,7 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
                 {/* Current Time Line */}
                 {showCurrentTime && dayIndex === currentDayIndex && (
                   <div className="timetable-now-line" aria-hidden="true" style={{ top: `${currentTimeTop}px` }}>
-                    <div style={{ position: 'absolute', left: '-4px', top: '-4px', width: '9px', height: '9px', borderRadius: '50%', background: 'var(--schedule-accent)', boxShadow: '0 0 0 2px var(--color-bg-surface)' }} />
+                    <div style={{ position: 'absolute', left: '-5px', top: '-4px', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--time-line)', boxShadow: '0 0 0 2px var(--schedule-surface)' }} />
                   </div>
                 )}
 
@@ -343,6 +342,7 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
                         ...getEventStyle(event),
                         background: colors.bg,
                         border: `1px solid ${colors.border}`,
+                        borderRadius: 'var(--radius-md)',
                         padding: '0.5rem 0.625rem',
                         display: 'flex',
                         flexDirection: 'column',
@@ -352,7 +352,7 @@ export default function TimetableGrid({ events: allEvents, canEdit = false, cour
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div style={{  fontSize: '1rem', fontWeight: 600, color: 'var(--schedule-ink)', lineHeight: 1.1, letterSpacing: '-0.01em' }}>
+                        <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: colors.text, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
                           {event.title}
                         </div>
                         {canEdit && (

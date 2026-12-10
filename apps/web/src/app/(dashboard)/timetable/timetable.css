@@ -1,20 +1,11 @@
 .talora-timetable {
   container: timetable / inline-size;
-  --schedule-surface: #262324;
-  --schedule-base: #191718;
-  --schedule-line: #433b3d;
-  --schedule-ink: #f8f3e6;
-  --schedule-muted: #c4b7b4;
-  --schedule-accent: #f28a9b;
-}
-
-[data-theme='light'] .talora-timetable {
-  --schedule-surface: #fffdfa;
-  --schedule-base: #f8f3e6;
-  --schedule-line: #ded1c4;
-  --schedule-ink: #2c2627;
-  --schedule-muted: #665956;
-  --schedule-accent: #bc2c3d;
+  --schedule-surface: var(--surface-1);
+  --schedule-base: var(--surface-2);
+  --schedule-line: var(--border);
+  --schedule-ink: var(--color-text-primary);
+  --schedule-muted: var(--color-text-muted);
+  --schedule-accent: var(--accent-primary);
 }
 
 .timetable-week { display: none; }
@@ -55,7 +46,6 @@
 .timetable-views { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border: 1px solid var(--workspace-line); border-radius: .75rem; }
 .timetable-views a { padding: .5rem .625rem; min-height: 40px; }
 .timetable-views a[aria-current='page'] { background: var(--workspace-selected); border-radius: .5rem; font-weight: 700; }
-.talora-timetable { --schedule-surface: #1e293b; --schedule-base: #0f172a; --schedule-line: #334155; --schedule-ink: #f1f5f9; --schedule-muted: #cbd5e1; --schedule-accent: #a5c9fd; }
 .timetable-toolbar { margin-block-end: .75rem; }
 .timetable-toolbar select { max-width: 100%; min-height: 44px; padding-inline: .625rem 1.75rem; background: var(--schedule-surface); color: var(--schedule-ink); border: 1px solid var(--schedule-line); border-radius: .625rem; }
 .timetable-week-controls button, .timetable-empty button { min-height: 44px; }
@@ -108,15 +98,15 @@
 .timetable-heading { margin-block-end: .875rem; }
 .timetable-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .timetable-event-actions button { min-height: 44px; }
-.talora-timetable .timetable-add-event { background: #a82136; color: #fff; border-color: transparent; }
-.talora-timetable .timetable-add-event:hover { background: #8d192d; }
+.talora-timetable .timetable-add-event { background: var(--color-primary-btn); color: var(--color-primary-btn-fg); border-color: transparent; font-weight: 600; }
+.talora-timetable .timetable-add-event:hover { background: var(--color-primary-btn-hover); }
 .timetable-week-arrow { inline-size: 44px; padding: 0; }
 .timetable-now-line {
   position: absolute;
   inset-inline-start: 0;
   inline-size: 100%;
-  height: 1px;
-  background: var(--schedule-accent);
+  height: 2px;
+  background: var(--time-line);
   z-index: 20;
   pointer-events: none;
 }
