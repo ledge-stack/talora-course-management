@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function SchoolEmailVerification({ schoolEmail, verified }: { schoolEmail: string | null; verified: boolean }) {
+export default function SchoolEmailVerification({ schoolEmail, verified, returnToCourse }: { schoolEmail: string | null; verified: boolean; returnToCourse?: string }) {
   const router = useRouter();
   const [address, setAddress] = useState(schoolEmail ?? '');
   const [otp, setOtp] = useState('');
@@ -46,7 +47,8 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || 'Verification failed');
-      router.refresh();
+      if (returnToCourse) router.replace(returnToCourse);
+      else router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Verification failed');
     } finally {
@@ -55,12 +57,12 @@ export default function SchoolEmailVerification({ schoolEmail, verified }: { sch
   }
 
   return (
-    <section className="ledger-panel" style={{ padding: '1.5rem' }}>
+    <section id="school-webmail" className="ledger-panel" style={{ padding: '1.5rem' }}>
       <h2 style={{ fontSize: '1.125rem', fontWeight: 600, margin: '0 0 0.75rem', color: 'var(--color-text-primary)' }}>
         School webmail access
       </h2>
       {verified ? (
-        <p style={{ margin: 0, color: 'var(--color-success)' }}>Verified: {schoolEmail}</p>
+        <><p style={{ margin: 0, color: 'var(--color-success)' }}>Verified: {schoolEmail}</p>{returnToCourse && <Link className="btn-secondary" href={returnToCourse}>Return to course</Link>}</>
       ) : (
         <>
           <p style={{ margin: '0 0 1rem', color: 'var(--color-text-secondary)', fontSize: '0.875rem', lineHeight: 1.5 }}>

@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { headers } from 'next/headers';
@@ -5,10 +6,11 @@ import Link from 'next/link';
 import { db } from '@talora/database';
 import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
+import { courseSectionPath } from '@/lib/student-courses';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyGroupPage() {
+export default async function MyGroupPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
   const scopeHeader = (await headers()).get('x-user-scope');
 
   if (!scopeHeader) {
@@ -25,7 +27,9 @@ export default async function MyGroupPage() {
   }
 
   const scope = await loadCurrentScope(scopeHeader) as UserScope;
-  const offering = await resolveAuthorizedOffering(scope);
+  const requested = (await searchParams)?.offering;
+  const offering = await resolveAuthorizedOffering(scope, requested);
+  if (requested !== undefined && !offering) notFound();
 
   if (!offering) {
     return (
@@ -70,7 +74,7 @@ export default async function MyGroupPage() {
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '1.5rem' }}>
             You haven't claimed a slot in a group for this offering yet.
           </p>
-          <Link href="/groups" className="btn-primary">Find a group</Link>
+          <Link href={courseSectionPath('groups', offering.id)} className="btn-primary">Find a group</Link>
         </div>
       </div>
     );
@@ -106,7 +110,7 @@ export default async function MyGroupPage() {
           <h1>{group.name}</h1>
           <p>{offeringName}</p>
         </div>
-        <Link href="/groups" className="btn-secondary" style={{ textDecoration: 'none' }}>All groups</Link>
+        <Link href={courseSectionPath('groups', offering.id)} className="btn-secondary" style={{ textDecoration: 'none' }}>All groups</Link>
       </header>
 
       {/* Roll call */}

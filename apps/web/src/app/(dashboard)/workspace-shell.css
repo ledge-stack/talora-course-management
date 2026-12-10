@@ -264,3 +264,6 @@
     background-image: none;
   }
 }
+
+.workspace-courses .workspace-switchers { display: none !important; }
+.workspace-courses .workspace-context-actions { display: flex; width: auto; }

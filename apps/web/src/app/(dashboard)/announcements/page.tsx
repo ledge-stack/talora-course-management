@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import React from 'react';
@@ -6,7 +7,8 @@ import CreateAnnouncementButton from './CreateAnnouncementButton';
 import AnnouncementListClient from './AnnouncementListClient';
 import { getCachedAnnouncements } from '@/lib/cached-queries';
 
-export default async function AnnouncementsPage() {
+export default async function AnnouncementsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
+  const requested = (await searchParams)?.offering;
   const scopeHeader = (await headers()).get('x-user-scope');
   let announcements: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -16,7 +18,7 @@ export default async function AnnouncementsPage() {
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
-      const offering = await resolveAuthorizedOffering(payload);
+      const offering = await resolveAuthorizedOffering(payload, requested);
 
       if (offering) {
         canCreate = await canManageOffering(payload, offering.id);
@@ -35,9 +37,12 @@ export default async function AnnouncementsPage() {
         }));
       }
     } catch (e) {
+      if (requested !== undefined) throw e;
       console.error(e);
     }
   }
+
+  if (requested !== undefined && !offeringId) notFound();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>

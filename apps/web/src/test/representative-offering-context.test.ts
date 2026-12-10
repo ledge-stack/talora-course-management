@@ -42,11 +42,27 @@ describe('representative student offering context', () => {
     }));
     expect(db.groupMembership.findFirst).not.toHaveBeenCalled();
   });
-  it('honors an authorized explicit offering first', async () => {
+  it('honors an authorized offering from the cookie', async () => {
     state.cookie = 'chosen';
     vi.mocked(db.courseOffering.findUnique).mockResolvedValue({ id: 'chosen' } as never);
     vi.mocked(canViewOffering).mockResolvedValue(true);
     await expect(resolveAuthorizedOffering(representative)).resolves.toEqual({ id: 'chosen' });
+    expect(db.groupMembership.findFirst).not.toHaveBeenCalled();
+  });
+  it('opens the authorized course in the URL ahead of the cookie and group', async () => {
+    state.cookie = 'chosen';
+    vi.mocked(canViewOffering).mockResolvedValue(true);
+    vi.mocked(db.courseOffering.findUnique).mockResolvedValue(studentOffering as never);
+    await expect(resolveAuthorizedOffering(representative, studentOffering.id)).resolves.toEqual(studentOffering);
+    expect(canViewOffering).toHaveBeenCalledExactlyOnceWith(representative, studentOffering.id);
+    expect(db.groupMembership.findFirst).not.toHaveBeenCalled();
+  });
+  it('never falls back to another course when an explicit course is denied', async () => {
+    state.cookie = 'chosen';
+    vi.mocked(canViewOffering).mockResolvedValue(false);
+    await expect(resolveAuthorizedOffering(representative, 'inaccessible')).resolves.toBeNull();
+    expect(db.courseOffering.findUnique).not.toHaveBeenCalled();
+    expect(db.courseOffering.findFirst).not.toHaveBeenCalled();
     expect(db.groupMembership.findFirst).not.toHaveBeenCalled();
   });
   it('falls back to assigned management when student access is unavailable', async () => {

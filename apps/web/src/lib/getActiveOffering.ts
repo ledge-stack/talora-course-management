@@ -22,8 +22,13 @@ export async function getActiveOfferingId(): Promise<string | null> {
  * A Class Representative is only ever shown an offering for their specific
  * classId, preventing cross-class data leakage.
  */
-export async function resolveAuthorizedOffering(scope: UserScope): Promise<any | null> {
+export async function resolveAuthorizedOffering(scope: UserScope, requested?: string | string[]): Promise<any | null> {
   const includeRelations = { unit: true, term: true, class: true };
+
+  if (requested !== undefined) {
+    if (typeof requested !== 'string' || !requested || !(await canViewOffering(scope, requested))) return null;
+    return db.courseOffering.findUnique({ where: { id: requested }, include: includeRelations });
+  }
 
   // Determine which classIds this user is authorized to access as a rep
   const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);

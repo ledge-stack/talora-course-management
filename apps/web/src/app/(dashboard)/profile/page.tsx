@@ -8,7 +8,12 @@ import DeleteAccountButton from './DeleteAccountButton';
 import SchoolEmailVerification from './SchoolEmailVerification';
 import EmailChangeForm from './EmailChangeForm';
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: {
+  searchParams?: Promise<{ course?: string | string[] }>;
+}) {
+  const course = (await searchParams)?.course;
+  const returnToCourse = typeof course === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(course)
+    ? `/courses/${course}` : undefined;
   const scopeHeader = (await headers()).get('x-user-scope');
   let user: any = null;
 
@@ -62,7 +67,7 @@ export default async function ProfilePage() {
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
-        <SchoolEmailVerification schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
+        <SchoolEmailVerification returnToCourse={returnToCourse} schoolEmail={user.schoolEmail} verified={!!user.schoolEmailVerifiedAt} />
         <EmailChangeForm email={user.email} verified={!!user.isEmailVerified} />
         {/* Personal Details */}
         <ProfileForm user={user} />

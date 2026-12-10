@@ -1,0 +1,22 @@
+.study-workspace { display: grid; gap: 1.5rem; max-inline-size: 72rem; margin-inline: auto; }
+.study-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+.study-heading h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.study-heading p, .study-panel p, .study-card p { color: var(--color-text-secondary); margin: .25rem 0; }
+.study-heading a, .study-panel .btn-primary, .study-panel .btn-secondary { min-block-size: 44px; }
+.study-section { display: grid; gap: .625rem; }
+.study-section h2, .study-panel h2 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.study-cards, .study-overview-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 16rem),1fr)); gap: .75rem; }
+.study-cards { list-style: none; padding: 0; margin: 0; }
+.study-card, .study-panel { display: grid; align-content: start; gap: .375rem; padding: 1rem; border: 1px solid var(--border-subtle); background: var(--color-bg-surface); border-radius: 16px; min-inline-size: 0; overflow-wrap: anywhere; }
+.study-card { height: 100%; }
+.study-card:hover { border-color: var(--color-primary); }
+.study-card h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+.study-code { font-family: var(--font-mono); color: var(--color-text-secondary); font-size: .8125rem; }
+.study-card-status { color: var(--color-text-secondary); font-size: .875rem; }
+.study-panel a { justify-self: start; }
+.study-panel a:not(.btn-secondary):not(.btn-primary) { text-decoration: underline; text-underline-offset: .2em; display: inline-flex; align-items: center; min-height: 44px; }
+.study-panel ul { margin: 0; padding-inline-start: 1.25rem; }
+.study-course-nav { display: flex; flex-wrap: wrap; gap: .375rem; }
+.study-course-nav a { display: inline-flex; min-height: 44px; align-items: center; padding-inline: .75rem; border: 1px solid var(--border-subtle); border-radius: 10px; }
+.study-panel h3 { font-size: 1rem; font-weight: 700; margin: 0; }
+.study-placeholder { min-block-size: 7rem; background: var(--color-bg-surface-hover); }

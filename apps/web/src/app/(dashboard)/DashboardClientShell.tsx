@@ -31,6 +31,7 @@ export default function DashboardClientShell({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() || '/';
   const breadcrumb = getRouteBreadcrumb(pathname);
+  const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
   const resolvedRep = isRep ?? canAccessRoster;
 
   useEffect(() => {
@@ -66,7 +67,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea ? " workspace-courses" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -159,7 +160,7 @@ export default function DashboardClientShell({
               </span>
             </nav>
 
-            {activeOfferingSummary && (
+            {activeOfferingSummary && !isCoursesArea && (
               <span
                 className="badge badge-subtle"
                 title={`${activeOfferingSummary.unitCode} — ${activeOfferingSummary.unitTitle} · ${activeOfferingSummary.className} · ${activeOfferingSummary.termName}`}
@@ -190,11 +191,11 @@ export default function DashboardClientShell({
       <nav className="workspace-mobile-nav" aria-label="Quick navigation" aria-hidden={isSidebarOpen || undefined} inert={isSidebarOpen || undefined}>
         {[
           { href: '/', label: 'Home', icon: 'M3 10l9-7 9 7v10H3z M9 20v-6h6v6' },
-          { href: '/enroll', label: 'Courses', icon: 'M4 4h16v16H4z M8 8h8m-8 4h8m-8 4h4' },
+          { href: '/courses', label: 'Courses', icon: 'M4 4h16v16H4z M8 8h8m-8 4h8m-8 4h4' },
           { href: '/timetable', label: 'Schedule', icon: 'M4 6h16v14H4z M8 3v6m8-6v6M4 11h16' },
           { href: '/notifications', label: 'Inbox', icon: 'M4 5h16v14H4z M4 13h5l1 2h4l1-2h5' },
         ].map(({ href, label, icon }) => (
-          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>
+          <Link key={href} href={href} aria-current={(pathname === href || (href === '/courses' && (isCoursesArea || pathname === '/enroll'))) ? 'page' : undefined}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={icon}/></svg>
             {label}
           </Link>

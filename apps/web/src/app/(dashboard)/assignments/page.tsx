@@ -1,4 +1,5 @@
-import { loadCurrentScope } from '@/lib/authorization';
+import { notFound } from 'next/navigation';
+import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import { db } from '@talora/database';
@@ -6,7 +7,8 @@ import { headers } from 'next/headers';
 import CreateAssignmentButton from './CreateAssignmentButton';
 import AssignmentsListClient from './AssignmentsListClient';
 
-export default async function AssignmentsPage() {
+export default async function AssignmentsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
+  const requested = (await searchParams)?.offering;
   const scopeHeader = (await headers()).get('x-user-scope');
   let assignments: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -16,11 +18,11 @@ export default async function AssignmentsPage() {
   if (scopeHeader) {
     try {
       const payload = await loadCurrentScope(scopeHeader);
-      canCreate = payload.roles.some((r: any) => r.role === 'CLASS_REPRESENTATIVE' || r.role === 'PLATFORM_ADMIN');
 
-      const offering = await resolveAuthorizedOffering(payload);
+      const offering = await resolveAuthorizedOffering(payload, requested);
 
       if (offering) {
+        canCreate = await canManageOffering(payload, offering.id);
         offeringId = offering.id;
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
         
@@ -49,9 +51,12 @@ export default async function AssignmentsPage() {
         });
       }
     } catch (e) {
+      if (requested !== undefined) throw e;
       console.error(e);
     }
   }
+
+  if (requested !== undefined && !offeringId) notFound();
 
   const totalEnrolledForProps = offeringId ? await db.enrollment.count({ where: { offeringId, status: 'ACTIVE' } }) : 0;
 
