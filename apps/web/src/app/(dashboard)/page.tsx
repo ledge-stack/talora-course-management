@@ -127,7 +127,7 @@ export default async function Dashboard() {
         }
         eventsByCourse.forEach((events, id) => {
           const next = nextTimetableEvent(events, now);
-          if (next) courseDetails.set(id, `${timetableDays[next.dayOfWeek - 1]} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`);
+          if (next) courseDetails.set(id, `${timetableDays[next.dayOfWeek - 1]} ${next.startTime}`);
         });
       }
       const enrolledIds = studentCourses.filter(course => course.status === 'ACTIVE').map(course => course.offering.id);
