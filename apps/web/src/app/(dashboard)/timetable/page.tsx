@@ -17,10 +17,11 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   const scopeHeader = (await headers()).get('x-user-scope');
   let events: any[] = [];
   let courseUnits: any[] = [];
-  let offeringName = 'No Offering Selected';
+  let offeringName = 'Timetable';
   let canEdit = false;
   let canManage = false;
   let loadFailed = false;
+  let termDates: { start: string; end: string } | undefined;
 
   if (scopeHeader) {
     try {
@@ -28,9 +29,10 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       const offering = await resolveAuthorizedOffering(scope);
 
       if (offering) {
+        termDates = { start: offering.term.startDate.toISOString(), end: offering.term.endDate.toISOString() };
         canManage = await canManageOffering(scope, offering.id);
         canEdit = view === 'class' && canManage;
-        offeringName = canEdit ? `${offering.term.name} · ${offering.class.name} Timetable` : `My timetable · ${offering.term.name}`;
+        offeringName = canEdit ? `${offering.class.name} timetable` : 'My timetable';
         const isPlatformAdmin = scope.roles.some(r => r.role === 'PLATFORM_ADMIN');
         const repClassIds = scope.roles.flatMap(r => r.role === 'CLASS_REPRESENTATIVE' && r.classId ? [r.classId] : []);
         const offeringFilter: Prisma.CourseOfferingWhereInput = canEdit
@@ -75,38 +77,29 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
-
-      {/* ── Masthead ─────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-rule)' }}>
-        <div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.375rem' }}>
-            Class Schedule
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.1, margin: 0 }}>
-            {offeringName}
-          </h1>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
-           {canManage && <Link className="btn-secondary" href={canEdit ? '/timetable' : '/timetable?view=class'}>{canEdit ? 'My timetable' : 'Class timetable'}</Link>}
+    <div className="timetable-page">
+      <header className="timetable-heading">
+        <h1>{offeringName}</h1>
+        <div className="timetable-heading-actions">
+          {canManage && (
+            <nav className="timetable-views" aria-label="Timetable view">
+              <Link href="/timetable" aria-current={!canEdit ? 'page' : undefined}>My timetable</Link>
+              <Link href="/timetable?view=class" aria-current={canEdit ? 'page' : undefined}>Class timetable</Link>
+            </nav>
+          )}
           {!!events.length && <PrintButton />}
         </div>
-      </div>
-
-      {/* ── Grid ─────────────────────────────────────────── */}
-      <div className="ledger-panel" style={{ flex: 1, padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-        <TimetableGrid 
-          events={events} 
-          canEdit={canEdit} 
-          courseUnits={courseUnits}
-          focusEvent={typeof focusEvent === 'string' ? focusEvent : undefined}
-        />
-      </div>
-
-      <CourseContactsClient 
-        courseUnits={courseUnits} 
-        canEdit={canEdit} 
+      </header>
+      <TimetableGrid
+        key={termDates?.start}
+        events={events}
+        canEdit={canEdit}
+        courseUnits={courseUnits}
+        termDates={termDates}
+        asOf={new Date().toISOString()}
+        focusEvent={typeof focusEvent === 'string' ? focusEvent : undefined}
       />
+      <CourseContactsClient courseUnits={courseUnits} canEdit={canEdit} />
     </div>
   );
 }
