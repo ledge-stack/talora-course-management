@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { db } from '@talora/database';
-import { canManageOffering, loadCurrentScope } from '../lib/authorization';
+import { loadCurrentScope } from '../lib/authorization';
 import { resolveAuthorizedOffering } from '../lib/getActiveOffering';
 import { getCachedOfferingKPIs } from '../lib/cached-queries';
 import InstitutionsPage from '../app/(dashboard)/admin/institutions/page';
@@ -27,18 +27,17 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('truthful dashboard and institution states', () => {
   it('gives a student representative useful destinations without invented submission progress', async () => {
-    vi.mocked(loadCurrentScope).mockResolvedValue({ userId: 'rep', roles: [{ role: 'STUDENT' }, { role: 'CLASS_REPRESENTATIVE' }] } as never);
-    vi.mocked(canManageOffering).mockResolvedValue(true);
+    vi.mocked(loadCurrentScope).mockResolvedValue({ userId: 'rep', roles: [{ role: 'STUDENT' }, { role: 'CLASS_REPRESENTATIVE', classId: 'class' }] } as never);
     vi.mocked(resolveAuthorizedOffering).mockResolvedValue({ id: 'offering', classId: 'class', termId: 'term', term: { name: 'Term' }, unit: { title: 'Unit' }, class: { name: 'Class' } } as never);
     vi.mocked(getCachedOfferingKPIs).mockResolvedValue({ ungrouped: 1, incomplete: 1, requests: 0, issues: 0, deadlines: 1, totalEnrolled: 1, latestAssignment: { title: 'Synthetic assignment' }, dbDeadlines: [] } as never);
     vi.mocked(db.notification.findMany).mockResolvedValue([]);
     vi.mocked(db.groupMembership.findFirst).mockResolvedValue(null);
 
     const markup = renderToStaticMarkup(await Dashboard());
-    expect(markup).toContain('Synthetic assignment');
-    expect(markup).toContain('href="/assignments"');
-    expect(markup).toContain('href="/groups"');
-    expect(markup).toContain('href="/issues"');
+    expect(markup).toContain('href="/class-rep"');
+    expect(markup).not.toContain('Synthetic assignment');
+    expect(getCachedOfferingKPIs).not.toHaveBeenCalled();
+    expect(resolveAuthorizedOffering).toHaveBeenCalledWith(expect.any(Object), undefined, 'student');
     expect(markup).not.toContain('href="#"');
     expect(markup).not.toContain('Submission progress');
     expect(markup).not.toContain('pending</span>');

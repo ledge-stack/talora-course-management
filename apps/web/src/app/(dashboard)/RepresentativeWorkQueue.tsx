@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { withOffering } from '@/lib/workspace-links';
 import {
   formatWaitingDuration,
   type WorkQueueCount,
@@ -188,7 +189,7 @@ export default function RepresentativeWorkQueue({
             >
               <div>
                 <a
-                  href={href}
+                  href={withOffering(href, offeringId)}
                   style={{
                     fontWeight: 600,
                     textDecoration: 'underline',
@@ -281,7 +282,7 @@ export default function RepresentativeWorkQueue({
                         </p>
                       </div>
                       <a
-                        href={item.href}
+                        href={withOffering(item.href, offeringId)}
                         className="btn-secondary"
                         style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}
                       >

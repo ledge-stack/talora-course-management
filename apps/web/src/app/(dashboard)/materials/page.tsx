@@ -1,3 +1,4 @@
+import { classWorkspaceHref } from '@/lib/workspace-links';
 import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
@@ -9,8 +10,9 @@ import './materials.css';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MaterialsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
-  const requested = (await searchParams)?.offering;
+export default async function MaterialsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[]; from?: string }> }) {
+  const params = await searchParams;
+  const requested = params?.offering;
   const hdrs = await headers();
   const requestId = resolveRequestId(hdrs);
   const header = hdrs.get('x-user-scope');
@@ -36,6 +38,9 @@ export default async function MaterialsPage({ searchParams }: { searchParams?: P
 
   return (
     <div className="materials-page">
+      {params?.from === 'class-rep' && canManage && offering?.id && (
+        <Link href={classWorkspaceHref(offering.id)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
+      )}
       <header className="page-header materials-heading">
         <h1>Materials</h1>
         <p>

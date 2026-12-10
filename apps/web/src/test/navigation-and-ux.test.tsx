@@ -141,7 +141,7 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
   });
 
   it('renders SidebarNav with semantic sections, active offering + term context, and aria-current="page"', () => {
-    mockPathname.mockReturnValue('/groups/requests');
+    mockPathname.mockReturnValue('/class-rep');
 
     const repHtml = renderToStaticMarkup(
       <SidebarNav
@@ -154,12 +154,12 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
       />,
     );
 
-    expect(repHtml).toContain('Dashboard &amp; queue');
-    expect(repHtml).toContain('Group requests');
+    expect(repHtml).toContain('Class rep tools');
+    expect(repHtml).toContain('Back to Home');
     expect(repHtml).toContain('Active offering');
     expect(repHtml).toContain('CSC2100 — Very Long Distributed Systems Engineering Title');
     expect(repHtml).toContain('BSCS Year 2 Day Stream Cohort A · Semester 1 2026/2027');
-    expect(repHtml).toContain('href="/groups/requests"');
+    expect(repHtml).toContain('href="/class-rep"');
     expect(repHtml).toContain('aria-current="page"');
     expect(repHtml).not.toContain('href="/admin/academic-planning"');
 

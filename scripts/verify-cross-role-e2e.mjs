@@ -633,9 +633,9 @@ async function main() {
   // 9. Authenticated SSR page sweep across roles
   // ───────────────────────────────────────────────────────────────────────────
   const ssrChecks = [
-    { client: rep, paths: ['/', '/courses', `/courses/${primaryOffering.id}`, `/assignments?offering=${primaryOffering.id}`, '/enroll', '/groups', '/groups/mine', '/groups/requests', '/roster', '/roster/import', '/imports', '/assignments', '/issues', '/materials', '/announcements', '/timetable', '/notifications', '/profile', '/offerings/new', '/curriculum-suggestions'] },
+    { client: rep, paths: ['/', '/class-rep', `/class-rep?offering=${primaryOffering.id}`, `/roster?from=queue&offering=${primaryOffering.id}`, '/courses', `/courses/${primaryOffering.id}`, `/assignments?offering=${primaryOffering.id}`, '/enroll', '/groups', '/groups/mine', '/groups/requests', '/roster', '/roster/import', '/imports', '/assignments', '/issues', '/materials', '/announcements', '/timetable', '/notifications', '/profile', '/offerings/new', '/curriculum-suggestions'] },
     { client: leader, paths: ['/', '/enroll', '/groups', '/groups/mine', '/assignments', '/issues', '/materials', '/timetable', '/notifications', '/profile'] },
-    { client: admin, paths: ['/', '/admin/academic-planning', '/admin/enrollment', '/admin/identifier-claims', '/admin/institutions', '/admin/users'] },
+    { client: admin, paths: ['/', '/admin', '/admin/academic-planning', '/admin/enrollment', '/admin/identifier-claims', '/admin/institutions', '/admin/users'] },
     { client: limited, paths: ['/', '/courses', `/courses/${primaryOffering.id}`, `/courses/${secondaryOffering.id}`, '/enroll', '/groups', '/notifications', '/profile'] },
   ];
 
@@ -647,6 +647,16 @@ async function main() {
       const html = await res.text();
       for (const marker of badMarkers) {
         assert.equal(html.includes(marker), false, `${client.label} SSR ${pagePath} rendered error marker "${marker}"`);
+      }
+      if (client === rep && pagePath === '/') {
+        assert.ok(html.includes('href="/class-rep"'), 'Representative Home must link to class tools');
+        assert.ok(!html.includes('id="work-queue-title"'), 'Representative Home stays personal');
+      }
+      if (client === rep && pagePath.startsWith('/class-rep')) {
+        assert.ok(html.includes('id="work-queue-title"'), 'Class tools must show the selected offering queue');
+      }
+      if (client === admin && pagePath === '/admin') {
+        assert.ok(html.includes('aria-label="Institution management"'), 'Admin tools must show institution workflows');
       }
       if (client === limited && pagePath === '/') {
         assert.ok(html.includes('Verify your account'), 'Limited student Home must show the verification prompt');

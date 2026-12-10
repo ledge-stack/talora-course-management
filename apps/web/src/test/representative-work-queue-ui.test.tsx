@@ -136,7 +136,7 @@ describe('representative work queue UI, contextual decisions, and error preserva
     );
     expect(queueMarkup).toContain('Work needing attention');
     expect(queueMarkup).toContain('Semester 1 · Algorithms · BSCS Year 2');
-    expect(queueMarkup).toContain('/roster?from=queue#enrollment-requests');
+    expect(queueMarkup).toContain('/roster?from=queue&amp;offering=off-1#enrollment-requests');
     expect(queueMarkup).toContain('/groups/requests?from=queue');
     expect(queueMarkup).toContain('/issues?from=queue');
 
@@ -144,7 +144,7 @@ describe('representative work queue UI, contextual decisions, and error preserva
       <EnrollmentRequestsPanel offeringId="off-1" offeringLabel="Semester 1 · Algorithms" fromQueue={true} />,
     );
     expect(enrollPanelMarkup).toContain('Back to work queue');
-    expect(enrollPanelMarkup).toContain('href="/#work-queue-title"');
+    expect(enrollPanelMarkup).toContain('href="/class-rep?offering=off-1#work-queue-title"');
     expect(enrollPanelMarkup).toContain('Enrollment requests awaiting review');
     expect(enrollPanelMarkup).toContain('Loading requests');
 

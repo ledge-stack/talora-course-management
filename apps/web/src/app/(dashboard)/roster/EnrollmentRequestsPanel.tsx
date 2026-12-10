@@ -1,5 +1,7 @@
 'use client';
 
+import { classWorkspaceHref } from '@/lib/workspace-links';
+
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -161,7 +163,7 @@ function EnrollmentReview({
         <h2 id={titleId} ref={titleRef} tabIndex={-1} style={{ margin: 0 }}>Enrollment requests awaiting review</h2>
         {fromQueue && (
           <a
-            href="/#work-queue-title"
+            href={classWorkspaceHref(offeringId)}
             className="btn-secondary"
             style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
           >

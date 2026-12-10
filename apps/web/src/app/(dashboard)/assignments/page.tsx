@@ -1,3 +1,5 @@
+import { classWorkspaceHref } from '@/lib/workspace-links';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { canManageOffering, loadCurrentScope } from '@/lib/authorization';
 import React from 'react';
@@ -7,8 +9,9 @@ import { headers } from 'next/headers';
 import CreateAssignmentButton from './CreateAssignmentButton';
 import AssignmentsListClient from './AssignmentsListClient';
 
-export default async function AssignmentsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
-  const requested = (await searchParams)?.offering;
+export default async function AssignmentsPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[]; from?: string }> }) {
+  const params = await searchParams;
+  const requested = params?.offering;
   const scopeHeader = (await headers()).get('x-user-scope');
   let assignments: any[] = [];
   let offeringName = 'No Offering Selected';
@@ -62,6 +65,9 @@ export default async function AssignmentsPage({ searchParams }: { searchParams?:
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
+      {params?.from === 'class-rep' && canCreate && offeringId && (
+        <Link href={classWorkspaceHref(offeringId)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
+      )}
       {/* ── Masthead ─────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-rule)' }}>
         <div>
