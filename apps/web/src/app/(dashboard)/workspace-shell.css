@@ -122,7 +122,7 @@
 @media (max-width: 1024px) {
   .workspace-shell .ledger-sidebar:not(.open) { transform: translateX(calc(-100% - .75rem)); }
 
-  .workspace-shell .content-wrapper { padding-bottom: calc(7rem + env(safe-area-inset-bottom)) !important; }
+  .workspace-shell .content-wrapper::after { content: ""; display: block; block-size: calc(7rem + env(safe-area-inset-bottom, 0px)); }
 
   .workspace-mobile-nav {
     position: fixed;
@@ -281,3 +281,12 @@
   padding: 0 .375rem;
 }
 .workspace-shell:not(.workspace-schedule) .workspace-context:not(.collapsed) .workspace-context-toggle { box-shadow: none; }
+
+@media (max-width: 1024px) {
+  html:has(.workspace-mobile-nav) {
+    scroll-padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+  }
+  .workspace-shell .with-sidebar {
+    scroll-padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+  }
+}
