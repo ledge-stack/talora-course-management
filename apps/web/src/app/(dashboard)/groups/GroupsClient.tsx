@@ -707,7 +707,7 @@ export default function GroupsClient({
         </div>}
       </section>}
       {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" id="pending-group-requests" aria-label="Your pending requests">
-        <h2 className="text-lg font-semibold">Your pending group requests</h2>
+        <h2 className="font-sans text-lg font-semibold">Your pending group requests</h2>
         <p className="mt-1 text-sm text-text-secondary">
           {isUserInGroup ? 'You stay in your current group while a request is under review.' : 'You can cancel a request while it’s under review.'}
         </p>
@@ -1159,7 +1159,7 @@ export default function GroupsClient({
               const canRequest = currentUserId && !isPendingRequest && (availability === 'open' || availability === 'request');
 
               return (
-                <details className="ledger-panel group-discovery-row" name="course-group-options" key={group.id}>
+                <details className="ledger-panel group-discovery-row" key={group.id}>
                   <summary>
                     <span className="min-w-0">
                       <span className="block font-semibold break-words">{group.name}</span>

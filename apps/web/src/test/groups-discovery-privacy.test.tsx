@@ -175,7 +175,7 @@ describe('group discovery states and join-context leader contact privacy', () =>
     expect(ungroupedMarkup).toContain('Request pending');
     expect(ungroupedMarkup).toContain('Show leader contact');
     expect(ungroupedMarkup).toContain('Waiting for approval');
-    expect(ungroupedMarkup).toContain('name="course-group-options"');
+    expect(ungroupedMarkup).toContain('<details class="ledger-panel group-discovery-row">');
 
     const groupedMarkup = renderToStaticMarkup(
       <GroupsClient
