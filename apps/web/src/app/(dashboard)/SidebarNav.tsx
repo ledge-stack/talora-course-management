@@ -1,5 +1,7 @@
 'use client';
 
+import { UsersRound } from 'lucide-react';
+
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -23,6 +25,8 @@ function renderIcon(key: NavIconKey) {
           <rect x="14" y="14" width="7" height="7" rx="1" />
         </svg>
       );
+    case 'class-rep':
+      return <UsersRound size={17} aria-hidden="true" />;
     case 'roster':
     case 'users':
       return (

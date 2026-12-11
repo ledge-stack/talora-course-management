@@ -321,3 +321,5 @@
   .workspace-schedule .workspace-account summary,
   .workspace-schedule .workspace-semester { background-color: transparent; }
 }
+
+.workspace-shell:not(.workspace-home) .workspace-home-semester { display: none; }

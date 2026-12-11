@@ -61,6 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             select: {
               id: true,
               studentId: true,
+              groupId: true,
               targetGroupId: true,
               createdAt: true,
               group: { select: { name: true } },
@@ -153,6 +154,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           Array<{
             id: string;
             studentId: string;
+            groupId: string;
             targetGroupId: string | null;
             createdAt: Date | string;
             group?: { name?: string | null } | null;
@@ -176,15 +178,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         }
       }
 
+      const targetIds = groupRequests.flatMap(item => item.targetGroupId ? [item.targetGroupId] : []);
+      const [targets, memberships] = await Promise.allSettled([
+        targetIds.length && db.group?.findMany
+          ? db.group.findMany({ where: { id: { in: targetIds }, offeringId: id }, select: { id: true, name: true } }) : [],
+        studentIds.length && db.groupMembership?.findMany
+          ? db.groupMembership.findMany({
+            where: { offeringId: id, studentId: { in: studentIds }, archivedAt: null },
+            select: { studentId: true, groupId: true },
+          }) : [],
+      ]);
+      const targetNames = new Map(targets.status === 'fulfilled' ? targets.value.map(group => [group.id, group.name]) : []);
+      const currentGroups = new Map(memberships.status === 'fulfilled'
+        ? memberships.value.map(membership => [membership.studentId, membership.groupId]) : []);
+
       for (const item of groupRequests) {
         const createdAt = toIsoString(item.createdAt);
-        const studentName = studentNameById.get(item.studentId) || 'Student';
+        const storedName = studentNameById.get(item.studentId) || 'Student';
+        const studentName = storedName === storedName.toLowerCase()
+          ? storedName.replace(new RegExp("(^|[\\s'-])\\p{Ll}", "gu"), letter => letter.toUpperCase())
+          : storedName;
         const groupName = item.group?.name || 'Group request';
         rawItems.push({
           id: `group:${item.id}`,
           kind: 'group',
-          title: `${studentName} · ${groupName}`,
-          summary: item.targetGroupId ? 'Transfer request awaiting review' : 'Group membership request awaiting review',
+          title: studentName,
+          summary: item.targetGroupId
+            ? `${groupName} → ${targetNames.get(item.targetGroupId) ?? 'Target group unavailable'}`
+            : memberships.status === 'rejected' ? groupName
+            : currentGroups.get(item.studentId) === item.groupId ? `Leave ${groupName}` : `Join ${groupName}`,
           priority: isWaitingOver48Hours(createdAt, nowMs) ? 'high' : 'normal',
           createdAt,
           href: buildQueueItemHref('group', item.id),

@@ -191,6 +191,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <DashboardClientShell
       sidebarContent={sidebarContent}
       topbarContent={topbarContent}
+      homeGreeting={currentUserId ? `Welcome back, ${userName.trim().split(/\s+/)[0]}` : 'Welcome to Talora'}
       userInitials={userInitials}
       canAccessRoster={canAccessRoster}
       isAdmin={isAdmin}
