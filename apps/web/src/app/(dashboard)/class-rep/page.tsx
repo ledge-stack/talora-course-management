@@ -40,7 +40,7 @@ export default async function ClassWorkspace({ searchParams }: {
   return (
     <div className="study-workspace">
       <header className="study-heading">
-        <h1>Class rep tools</h1>
+        <h1 className="workspace-responsive-heading">Class rep tools</h1>
         <Link href="/" className="btn-secondary">Back to student Home</Link>
       </header>
       {selected ? (

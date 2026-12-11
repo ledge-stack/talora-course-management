@@ -42,7 +42,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams?: P
         <Link href={classWorkspaceHref(offering.id)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
       )}
       <header className="page-header materials-heading">
-        <h1>Materials</h1>
+        <h1 className="workspace-responsive-heading">Materials</h1>
         <p>
           {offering
             ? `${offering.unit.code} · ${offering.unit.title} · ${offering.term.name}`

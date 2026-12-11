@@ -23,7 +23,7 @@ export default async function CoursesPage() {
   return (
     <div className="study-workspace">
       <header className="study-heading">
-        <h1>Your courses</h1>
+        <h1 className="workspace-responsive-heading">Your courses</h1>
         <Link className="btn-secondary" href="/enroll">Find courses</Link>
       </header>
       {!courses.length && <section className="study-panel"><h2>No courses yet</h2><p>Find a course to enroll or request a place.</p></section>}
