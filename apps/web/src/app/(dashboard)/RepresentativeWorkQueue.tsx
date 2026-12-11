@@ -206,7 +206,7 @@ export default function RepresentativeWorkQueue({
         <div style={{ marginTop: '1.25rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
           {allZero ? (
             <p role="status" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
-              All caught up for {compact ? 'Pending actions and requests' : contextLabel}. No pending enrollment requests, group requests, or unresolved issues.
+              {compact ? 'All caught up.' : `All caught up for ${contextLabel}.`} No pending enrollment requests, group requests, or unresolved issues.
             </p>
           ) : work.items.length > 0 ? (
             <>
@@ -214,7 +214,7 @@ export default function RepresentativeWorkQueue({
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
                   Prioritized items
                 </h3>
-                <div role="group" aria-label="Filter queue items by category" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div role="group" className="study-queue-filters" aria-label="Filter queue items by category">
                   {FILTER_OPTIONS.map(option => (
                     <button
                       key={option.key}
@@ -222,7 +222,6 @@ export default function RepresentativeWorkQueue({
                       className={filter === option.key ? 'btn-primary' : 'btn-secondary'}
                       aria-pressed={filter === option.key}
                       onClick={() => setFilter(option.key)}
-                      style={{ minHeight: '44px', padding: '0 0.875rem' }}
                     >
                       {option.label}
                     </button>

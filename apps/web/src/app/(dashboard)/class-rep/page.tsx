@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { loadCurrentScope } from '@/lib/authorization';
 import { withOffering } from '@/lib/workspace-links';
+import CourseSections from './CourseSections';
 import ManagedCourseSelect from './ManagedCourseSelect';
 import RepresentativeWorkQueue from '../RepresentativeWorkQueue';
 import '../courses/courses.css';
@@ -48,10 +49,8 @@ export default async function ClassWorkspace({ searchParams }: {
             id: item.id,
             label: `${item.unit.code} · ${item.unit.title} · ${item.class.name} · ${item.term.name}`,
           }))} />
-          <RepresentativeWorkQueue key={selected.id} offeringId={selected.id} compact />
           <div className="study-rep-rail">
-            <section className="study-section" aria-labelledby="class-course-sections">
-              <h2 id="class-course-sections">Course sections</h2>
+            <CourseSections>
               <nav className="study-course-nav study-section-links study-rep-links" aria-label="Class management">
                 <Link href={withOffering('/roster?from=class-rep', selected.id)}><Users size={16} aria-hidden="true" />Class roster</Link>
                 <Link href={withOffering('/groups?from=class-rep', selected.id)}><UsersRound size={16} aria-hidden="true" />Manage groups</Link>
@@ -60,12 +59,13 @@ export default async function ClassWorkspace({ searchParams }: {
                 <Link href={withOffering('/materials?from=class-rep', selected.id)}><BookOpen size={16} aria-hidden="true" />Study materials</Link>
                 <Link href={withOffering('/announcements?from=class-rep', selected.id)}><Megaphone size={16} aria-hidden="true" />Announcements</Link>
               </nav>
-            </section>
-            <nav className="study-course-nav study-rep-links" aria-label="Course setup">
-              <Link href="/offerings/new"><Plus size={16} aria-hidden="true" />Create offering</Link>
-              <Link href="/curriculum-suggestions"><Lightbulb size={16} aria-hidden="true" />Curriculum suggestions</Link>
-            </nav>
+              <nav className="study-course-nav study-rep-links study-rep-setup" aria-label="Course setup">
+                <Link href="/offerings/new"><Plus size={16} aria-hidden="true" />Create offering</Link>
+                <Link href="/curriculum-suggestions"><Lightbulb size={16} aria-hidden="true" />Curriculum suggestions</Link>
+              </nav>
+            </CourseSections>
           </div>
+          <RepresentativeWorkQueue key={selected.id} offeringId={selected.id} compact />
         </div>
       ) : (
         <section className="study-panel">
