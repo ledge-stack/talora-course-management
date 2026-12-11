@@ -4,8 +4,10 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  FOOTER_NAV_ITEMS,
   getNavigationSections,
   getRouteBreadcrumb,
+  getWorkspaceNavigation,
   isNavItemActive,
   type ActiveOfferingSummary,
 } from '@/lib/navigation';
@@ -264,5 +266,31 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
       }
     }
     expect(contrastRatio('#ffffff', light['--color-primary-btn']), 'light primary button white text').toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('assigns a unique iconKey to every navigation item in every role without repeating sidebar icons', () => {
+    const roleCases = [
+      { label: 'student', isAdmin: false, isRep: false, path: '/' },
+      { label: 'rep', isAdmin: false, isRep: true, path: '/class-rep' },
+      { label: 'admin', isAdmin: true, isRep: false, path: '/admin/institutions' },
+    ];
+
+    for (const roleCase of roleCases) {
+      const sectionKeys = [
+        ...getNavigationSections({ isAdmin: roleCase.isAdmin, isRep: roleCase.isRep }).flatMap(s => s.items.map(i => i.iconKey)),
+        ...FOOTER_NAV_ITEMS.map(i => i.iconKey),
+      ];
+      expect(new Set(sectionKeys).size, `${roleCase.label} sections should not repeat iconKey`).toBe(sectionKeys.length);
+
+      const workspaceKeys = [
+        ...getWorkspaceNavigation(roleCase.path, { isAdmin: roleCase.isAdmin, isRep: roleCase.isRep }).flatMap(s =>
+          s.items.map(i => i.iconKey),
+        ),
+        ...FOOTER_NAV_ITEMS.map(i => i.iconKey),
+      ];
+      expect(new Set(workspaceKeys).size, `${roleCase.label} workspace nav should not repeat iconKey`).toBe(
+        workspaceKeys.length,
+      );
+    }
   });
 });

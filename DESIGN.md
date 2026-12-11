@@ -1,6 +1,6 @@
 # Talora interface design standard
 
-This document records the current web design language and the rules for evolving it. The Impeccable skill in [`.agents/skills/impeccable/SKILL.md`](.agents/skills/impeccable/SKILL.md) is the primary authority for interface design and UX review. This file preserves Talora-specific visual evidence and product constraints for that work.
+This document records the current web and mobile design language and the rules for evolving it. The complete, enforceable specification for colors, typography placement, uniform radii/shapes, and 1:1 iconography lives in **[`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md)**—read both files before making any UI change. The Impeccable skill in [`.agents/skills/impeccable/SKILL.md`](.agents/skills/impeccable/SKILL.md) is the primary authority for interface design and UX review. This file preserves Talora-specific visual evidence and product constraints for that work.
 
 ## Product and task mode
 
@@ -16,13 +16,15 @@ Current tokens live in `apps/web/src/app/globals.css` (and `apps/native/theme.ts
 - **Surfaces (Light — Archival Alabaster):** Canvas `#F7F5FA`, primary surface `#FFFFFF`, secondary lavender-tinted surface `#EDE9F6`, border `#DDD7EC`, primary text `#191528`, muted text `#5E5775`.
 - **Semantic Accent Split:**
   - **Tangerine Orange (Action & Current Moment):** Luminous Tangerine `#F97316` in dark mode and Burnt Tangerine `#D9531E` / `#C2410C` in light mode, with `#C2410C` filled web buttons and `#FFFFFF` ink for >= 4.5:1 AA contrast in both themes (native mobile dark filled buttons use `#F97316` with `#0D0B14` ink). Used for primary CTAs, the brand mark `T`, active `Today` highlights, and the live timetable current-time line.
-  - **Wisteria Violet (Orientation & Identity):** `#A78BFA` in dark mode; `#6D4AFF` (`#5B38F0` on `#EDE9F6` tinted surfaces) in light mode. Used for active navigation states, course codes, and role/avatar rings.
+  - **Blueprint Cerulean (Orientation & Identity):** `#38BDF8` in dark mode; `#0369A1` in light mode (`>= 5.5:1` AA on `#F7F5FA` and `#FFFFFF`). Used for active navigation states (both desktop sidebar and mobile bottom bar), selected offering borders/icons, avatar rings, profile monogram, and role/info badges. Do **not** use Wisteria/purple as a UI highlight.
   - **Status Semantics:** Harmonized emerald/teal (`#34D399` dark / `#0F766E` light) for success/complete, saffron amber (`#FBBF24` dark / `#8A5200` light) for warnings/pending, and crimson rose (`#FB7185` dark / `#BE123C` light) for danger/errors.
   - **Timetable Course Tints:** Six deterministic course slot palettes (`Tangerine`, `Royal Iris`, `Sage Emerald`, `Saffron Gold`, `Magenta Rose`, `Cerulean Sky`) defined via `--course-0..5-{bg,border,text}` in both themes.
-- **Typography (Self-hosted via `next/font/google`):** `Ubuntu Sans` for UI, navigation, forms, and register tables; `Newsreader` for display headings and academic/editorial titles; `Ubuntu Sans Mono` for student numbers, registration numbers, course codes, and timetable hours.
+- **Typography (Self-hosted via `next/font/google`):** `Ubuntu Sans` (`--font-sans`) for UI controls, navigation, forms, body text, register tables, and subheadings; `Newsreader` (`--font-display`) italic for `T` brand mark and primary `<h1>` titles, upright for policy/editorial headings; `Ubuntu Sans Mono` (`--font-mono`) strictly for student numbers, registration numbers, course codes, timetable hours, and uppercase micro-labels.
+- **Uniform Radii & Shapes:** Strict 6-step scale defined in `docs/NOCTURNE_DESIGN_SYSTEM.md` (`0px` rules, `6px` `--radius-xs` badges/stamps, `8px` `--radius-sm` segmented tabs/day tiles/`T` icon, `12px` `--radius-md` all buttons/inputs/selects/event cards/alerts, `16px` `--radius-lg` top-level cards/panels/floating shell chrome/modals, `9999px` strictly for circular avatars/dots/filter pills).
+- **1:1 Iconography:** Every route in `apps/web/src/lib/navigation.ts` maps 1:1 to a unique Lucide/SVG glyph in `SidebarNav.tsx` and `CommandPalette.tsx` (`17×17px` sidebar, `16×16px` palette, `19×19px` mobile nav, `strokeWidth={1.75}`). No repeating icons in any role's sidebar and no raw Unicode emojis as UI chrome.
 - **Layout:** Floating rounded-card workspace shell (`16px` panels, `12px` controls), collapsible sidebar on desktop, 5-destination mobile bottom bar, responsive register tables/lists, restrained plum-slate borders, and unified semantic tokens across every route.
 
-Use those tokens and existing component patterns. Keep mono text for identifiers/data, not decorative prose. Keep status colors consistent and pair color with labels or icons that convey meaning without color.
+Use those tokens and existing component patterns. Keep mono text for identifiers/data, not decorative prose. Keep status colors consistent (and keep `0` counts in `--color-text-muted`, never red or amber), and pair color with labels or icons that convey meaning without color.
 
 ## Product interaction rules
 

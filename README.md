@@ -167,6 +167,7 @@ npm run verify:e2e
 - [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 - [Talora Recovery and Product Delivery Plan](docs/TALORA_RECOVERY_PLAN.md)
 - [Impeccable UI/UX Design Standard](DESIGN.md)
+- [Nocturne Plum-Slate & Tangerine Design System Guide](docs/NOCTURNE_DESIGN_SYSTEM.md)
 - [OpenAPI Specification](packages/contracts/openapi.yaml)
 - [Infrastructure & Deployment Guide](infrastructure/deployment/README.md)
 - [Course Materials & R2 Setup](docs/COURSE_MATERIALS.md)
@@ -183,7 +184,7 @@ Please see [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and br
 
 ### UI/UX quality standard
 
-All interface and user-experience changes follow the repository's required [Impeccable skill](.agents/skills/impeccable/SKILL.md) and Talora-specific [design standard](DESIGN.md). The project hook checks UI edits. On a fresh checkout, install the pinned tool and enable its hook with:
+All interface and user-experience changes follow the repository's required [Impeccable skill](.agents/skills/impeccable/SKILL.md), [design standard](DESIGN.md), and [Nocturne design system guide](docs/NOCTURNE_DESIGN_SYSTEM.md). The project hook checks UI edits. On a fresh checkout, install the pinned tool and enable its hook with:
 
 ```bash
 bash scripts/setup-impeccable.sh

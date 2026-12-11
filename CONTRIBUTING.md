@@ -2,7 +2,7 @@
 
 Thank you for contributing to Talora. Please follow these guidelines:
 
-Before making changes, read [`AGENTS.md`](AGENTS.md), [`PRODUCT.md`](PRODUCT.md), and (for interface changes) [`DESIGN.md`](DESIGN.md). Product requirements and privacy boundaries in those files are part of the implementation contract.
+Before making changes, read [`AGENTS.md`](AGENTS.md), [`PRODUCT.md`](PRODUCT.md), and (for interface changes) [`DESIGN.md`](DESIGN.md) and [`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md). Product requirements and privacy boundaries in those files are part of the implementation contract.
 
 ## Monorepo Workflow
 

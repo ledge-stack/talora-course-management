@@ -28,7 +28,7 @@ const darkPalette: NocturnePalette = {
   muted: '#9B93B8',
   accentPrimary: '#F97316',
   accentPrimaryFg: '#0D0B14',
-  accentSecondary: '#A78BFA',
+  accentSecondary: '#38BDF8',
   danger: '#FB7185',
   dangerBg: 'rgba(251, 113, 133, 0.14)',
   courses: [
@@ -50,7 +50,7 @@ const lightPalette: NocturnePalette = {
   muted: '#5E5775',
   accentPrimary: '#C2410C',
   accentPrimaryFg: '#FFFFFF',
-  accentSecondary: '#5B38F0',
+  accentSecondary: '#0369A1',
   danger: '#BE123C',
   dangerBg: 'rgba(214, 51, 108, 0.10)',
   courses: [
