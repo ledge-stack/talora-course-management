@@ -1265,11 +1265,12 @@
 
 .groups-request-actions .groups-cancel-request {
   color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--border-strong));
 }
 
 .groups-request-actions .groups-cancel-request:not(:disabled):is(:hover, :focus-visible) {
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
+  background: color-mix(in srgb, var(--color-danger-bg), var(--color-danger) 5%);
 }
 
 .groups-filters {
@@ -1402,15 +1403,20 @@ summary.group-discovery-summary {
   overflow-wrap: anywhere;
 }
 
-.group-discovery-action,
-.group-discovery-action > button {
-  width: 100%;
+.group-discovery-action {
+  margin-inline-start: auto;
+}
+
+.group-discovery-action-with-warning {
+  width: fit-content;
+  max-width: min(100%, 22rem);
+  text-align: center;
 }
 
 button.group-discovery-action,
 .group-discovery-action > button {
   min-height: 44px;
-  justify-content: center;
+  padding-inline: 1.25rem;
 }
 
 .group-discovery-join-warning {
@@ -1443,13 +1449,6 @@ button.group-discovery-action,
 
   .group-discovery-action {
     grid-column: 2;
-    width: auto;
-    max-width: 22rem;
-    text-align: end;
-  }
-
-  .group-discovery-action > button {
-    width: auto;
   }
 
   .group-discovery-summary > .badge {
@@ -1458,6 +1457,30 @@ button.group-discovery-action,
 }
 
 @media (max-width: 1024px) {
+  .group-discovery-summary {
+    row-gap: 0.25rem;
+  }
+
+  .group-discovery-summary > .groups-discovery-roll-call {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .group-discovery-summary > .badge {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .groups-roll-call-minimum {
+    display: none;
+  }
+
+  .group-discovery-action-with-warning {
+    flex-basis: 100%;
+    margin-inline: auto;
+  }
+
   .student-groups-page {
     height: auto;
     gap: 1rem;

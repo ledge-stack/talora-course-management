@@ -176,7 +176,9 @@ describe('group discovery states and join-context leader contact privacy', () =>
     expect(ungroupedMarkup).toContain('Show leader contact');
     expect(ungroupedMarkup).not.toContain('Waiting for approval');
     expect(ungroupedMarkup).toContain('Go to pending requests');
-    expect(ungroupedMarkup).toContain('btn-primary group-discovery-action');
+    expect(ungroupedMarkup).toContain('class="btn-secondary" aria-describedby="join-warning-grp-open"');
+    expect(ungroupedMarkup).toContain('class="btn-secondary groups-cancel-request"');
+    expect(ungroupedMarkup).not.toContain('aria-label="Group members"');
     expect(ungroupedMarkup).toContain('aria-describedby="join-warning-grp-open"');
     expect(ungroupedMarkup).toContain('Joining cancels your pending request for Group 2.');
     expect(ungroupedMarkup).toContain('Browse groups');
