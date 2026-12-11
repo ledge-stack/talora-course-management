@@ -16,6 +16,7 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
   const requested = params?.offering;
   let groups: any[] = [];
   let offeringName = 'No Offering Selected';
+  let cohortName = '';
   const stats = {
     totalStudents: 0,
     studentsInGroups: 0,
@@ -60,6 +61,7 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
         nextGroupSequence = typeof offering.nextGroupSequence === 'number' ? offering.nextGroupSequence : undefined;
         isRep = await canManageOffering(scope, offering.id);
         offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
+        cohortName = offering.class.name;
         stats.minGroupSize = offering.minGroupSize;
         stats.maxGroupSize = offering.maxGroupSize;
 
@@ -80,6 +82,20 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
         });
         const leaderMap = new Map(leaders.map(l => [l.id, l]));
 
+        const rosterByGroup = new Map<string, Array<{ id: string; name: string }>>();
+        if (isRep && params?.from !== 'class-rep' && dbGroups.length > 0) {
+          const memberships = await db.groupMembership.findMany({
+            where: { offeringId, archivedAt: null, groupId: { in: dbGroups.map(group => group.id) } },
+            select: { groupId: true, student: { select: { id: true, fullName: true } } },
+            orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+          });
+          for (const { groupId, student } of memberships) {
+            const roster = rosterByGroup.get(groupId) ?? [];
+            roster.push({ id: student.id, name: student.fullName });
+            rosterByGroup.set(groupId, roster);
+          }
+        }
+
         groups = dbGroups.map(g => ({
           id: g.id,
           name: g.name,
@@ -91,7 +107,8 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
           capacity: stats.maxGroupSize,
           isOpen: g.isOpen,
           isLocked: g.isLocked,
-          reservedPlaces: g._count.placeholders
+          reservedPlaces: g._count.placeholders,
+          ...(rosterByGroup.has(g.id) ? { roster: rosterByGroup.get(g.id) } : {}),
         }));
 
         stats.totalStudents = await db.enrollment.count({ where: { offeringId: offering.id, status: 'ACTIVE' } });
@@ -198,7 +215,7 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
       {/* Header */}
       <header className="groups-course-heading">
         <div>
-          <h2>{offeringName}</h2>
+          <h2>{studentView ? `${cohortName} · Min ${stats.minGroupSize}, max ${stats.maxGroupSize} members` : offeringName}</h2>
         </div>
         <div className="groups-header-actions">{(!studentView || canCreateGroup) && createGroup}</div>
       </header>

@@ -11,7 +11,7 @@ vi.mock('../app/(dashboard)/groups/GroupsClient', () => ({ default: () => null }
 vi.mock('../app/(dashboard)/groups/CreateGroupButton', () => ({ default: () => null }));
 vi.mock('@talora/database', () => ({ db: {
   group: { findMany: vi.fn() }, user: { findMany: vi.fn() },
-  enrollment: { count: vi.fn() }, groupMembership: { count: vi.fn(), findUnique: vi.fn() },
+  enrollment: { count: vi.fn() }, groupMembership: { count: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
   groupChangeRequest: { findMany: vi.fn() },
 } }));
 
@@ -40,5 +40,28 @@ describe('student membership on the group page', () => {
     expect(Boolean(groups.props.createGroupAction)).toBe(canCreate);
     expect(groups.props).toMatchObject({ userGroupId: groupId, isUserInGroup: !!groupId, isRep: representative });
     expect(db.groupMembership.findUnique).toHaveBeenCalledWith({ where: { studentId_activeOfferingId: { studentId: 'student', activeOfferingId: 'offering' } } });
+  });
+
+  it.each([false, true])('loads disclosure rosters only for offering managers (%s)', async representative => {
+    vi.mocked(canManageOffering).mockResolvedValue(representative);
+    vi.mocked(db.group.findMany).mockResolvedValue([
+      { id: 'group', name: 'Group 1', leaderId: 'leader', _count: { memberships: 2, placeholders: 0 } },
+    ] as never);
+    vi.mocked(db.groupMembership.findMany).mockResolvedValue([
+      { groupId: 'group', student: { id: 'member', fullName: 'Synthetic Member', phoneNumber: 'private' } },
+    ] as never);
+    const page = await GroupsPage({});
+    const [, header, , groups] = page.props.children;
+    expect(header.props.children[0].props.children.props.children).toBe('Class · Min 2, max 5 members');
+    const [group] = groups.props.groups;
+    if (representative) {
+      expect(group.roster).toEqual([{ id: 'member', name: 'Synthetic Member' }]);
+      expect(db.groupMembership.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { offeringId: 'offering', groupId: { in: ['group'] }, archivedAt: null },
+      }));
+    } else {
+      expect(group.roster).toBeUndefined();
+      expect(db.groupMembership.findMany).not.toHaveBeenCalled();
+    }
   });
 });
