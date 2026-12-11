@@ -51,6 +51,22 @@ function groupAvailability(group: Group) {
   return group.isOpen ? 'open' : 'request';
 }
 
+function GroupRollCall({ group, minGroupSize }: { group: Group; minGroupSize: number }) {
+  return (
+    <span className="groups-discovery-roll-call">
+      <span className="roster-dots" aria-hidden="true">
+        {Array.from({ length: Math.max(group.capacity, group.membersCount) }, (_, index) => {
+          const filled = index < group.membersCount;
+          const overLimit = filled && index >= group.capacity;
+          const metMinimum = filled && group.membersCount >= minGroupSize;
+          return <span key={index} style={overLimit ? { backgroundColor: 'var(--color-danger)' } : undefined} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
+        })}
+      </span>
+      {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
+    </span>
+  );
+}
+
 export default function GroupsClient({ 
   groups,
   isUserInGroup: initialIsUserInGroup,
@@ -674,6 +690,14 @@ export default function GroupsClient({
   };
 
   const myGroup = localGroups.find(group => group.id === userGroupId);
+  const singlePendingGroup = pendingGroupIds.length === 1
+    ? localGroups.find(group => group.id === pendingGroupIds[0])
+    : undefined;
+  const joinWarning = !isUserInGroup && pendingGroupIds.length > 0
+    ? singlePendingGroup
+      ? `Joining cancels your pending request for ${singlePendingGroup.name}.`
+      : 'Joining cancels your pending group requests for this course.'
+    : null;
   const browseGroups = filteredGroups.filter(group => group.id !== userGroupId || group.leaderId === currentUserId);
   const hasOpenGroups = localGroups.some(group => groupAvailability(group) === 'open');
   const hasJoinableGroups = hasOpenGroups || localGroups.some(group => groupAvailability(group) === 'request');
@@ -705,6 +729,7 @@ export default function GroupsClient({
               : 'There are no groups accepting members right now.'}
           </p>
         </div>
+        {myGroup && <GroupRollCall group={myGroup} minGroupSize={minGroupSize ?? 1} />}
         <div className="groups-membership-actions">
           {isUserInGroup ? (
             <>
@@ -856,10 +881,10 @@ export default function GroupsClient({
               </button>
               <button
                 type="button"
-                className="btn-ghost min-h-[44px] min-w-[44px] justify-center text-text-secondary"
+                className="btn-secondary min-h-[44px] min-w-[44px] justify-center px-2.5"
                 onClick={() => setShowSettingsModal(true)}
-                title="Class group restrictions"
-                aria-label="Class group restrictions"
+                title="Group size rules"
+                aria-label="Group size rules"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               </button>
@@ -1161,6 +1186,8 @@ export default function GroupsClient({
                 locked: 'Locked',
               }[availability];
               const canRequest = currentUserId && !isPendingRequest && (availability === 'open' || availability === 'request');
+              const warning = availability === 'open' ? joinWarning : null;
+              const warningId = `join-warning-${group.id}`;
               const rowContent = (
                 <>
                   <ChevronDown size={16} aria-hidden="true" />
@@ -1171,17 +1198,7 @@ export default function GroupsClient({
                       {group.status === 'COMPLETE' && <span className="groups-summary-minimum"> · Met minimum</span>}
                     </span>
                   </span>
-                  <span className="groups-discovery-roll-call">
-                    <span className="roster-dots" aria-hidden="true">
-                      {Array.from({ length: Math.max(group.capacity, group.membersCount) }, (_, index) => {
-                        const filled = index < group.membersCount;
-                        const overLimit = filled && index >= group.capacity;
-                        const metMinimum = filled && group.membersCount >= (minGroupSize || 1);
-                        return <span key={index} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
-                      })}
-                    </span>
-                    {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
-                  </span>
+                  <GroupRollCall group={group} minGroupSize={minGroupSize ?? 1} />
                   <span className={`badge ${isPendingRequest ? 'badge-warning' : availability === 'open' ? 'badge-success' : 'badge-subtle'}`}>
                     {isPendingRequest ? 'Request pending' : availabilityLabel}
                   </span>
@@ -1215,14 +1232,20 @@ export default function GroupsClient({
                         Go to pending requests
                       </button>
                     )}
-                    {canRequest && <button type="button"
-                      className={`${isUserInGroup ? 'btn-secondary' : 'btn-primary'} group-discovery-action`}
-                      disabled={loading} onClick={event => {
-                        scrollToJoinFeedback.current = true;
-                        handleJoinGroup(group.id, event, group.isOpen);
-                      }}>
-                      {isUserInGroup ? 'Request transfer' : availability === 'open' ? 'Join group' : 'Request to join'}
-                    </button>}
+                    {canRequest && (
+                      <div className="group-discovery-action">
+                        <button type="button"
+                          className={`${isUserInGroup ? 'btn-secondary' : 'btn-primary'} group-discovery-action`}
+                          aria-describedby={warning ? warningId : undefined}
+                          disabled={loading} onClick={event => {
+                            scrollToJoinFeedback.current = true;
+                            handleJoinGroup(group.id, event, group.isOpen);
+                          }}>
+                          {isUserInGroup ? 'Request transfer' : availability === 'open' ? 'Join group' : 'Request to join'}
+                        </button>
+                        {warning && <p id={warningId} className="group-discovery-join-warning">{warning}</p>}
+                      </div>
+                    )}
                   </div>
                 </details>
               );
