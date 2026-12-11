@@ -5,7 +5,7 @@ This file applies to the entire repository. More specific `AGENTS.md` files may 
 ## Product source of truth
 
 - Read [`PRODUCT.md`](PRODUCT.md) before changing user-facing behavior. It records product-owner decisions and distinguishes intended behavior from features the code has not implemented yet.
-- Read [`DESIGN.md`](DESIGN.md) and the relevant UI patterns before changing a web or mobile interface.
+- Read [`DESIGN.md`](DESIGN.md), [`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md), and the relevant UI patterns before changing any web or mobile interface. All designers and agents must enforce the Nocturne Plum-Slate & Tangerine color roles, uniform border radii, `Ubuntu Sans` / `Newsreader` / `Ubuntu Sans Mono` placement rules, and 1:1 non-repeating iconography registry.
 - Treat executable code, schemas, migrations, and tests as evidence of current behavior. A requirement written in PRODUCT.md is a target, not proof that it is implemented.
 - Where product behavior is unspecified, make the smallest reversible choice consistent with the product record and document the assumption. Ask the product owner only when the missing decision changes access, privacy, institutional policy, or academic records.
 - Avoid representing sample, placeholder, or inferred data as real institutional data.
@@ -22,8 +22,8 @@ The [`frontend-design` skill](.agents/skills/frontend-design/SKILL.md) is also a
 
 For each UI/UX task:
 
-1. Read the Impeccable skill and its applicable command reference. Use its context workflow and inspect existing UI, neighboring flows, product requirements, and design tokens before proposing or editing.
-2. Keep product truth and privacy rules from PRODUCT.md intact. Preserve Talora's current design language for refinements; propose a separate redesign only when the request calls for one.
+1. Read the Impeccable skill, [`DESIGN.md`](DESIGN.md), [`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md), and the applicable Impeccable command reference. Use its context workflow and inspect existing UI, neighboring flows, product requirements, and design tokens before proposing or editing.
+2. Keep product truth and privacy rules from PRODUCT.md intact. Enforce the Nocturne Plum-Slate & Tangerine palette, uniform radius scale, typography role split, and 1:1 sidebar icon uniqueness from `docs/NOCTURNE_DESIGN_SYSTEM.md`; propose a separate redesign only when the request calls for one.
 3. Read `reference/craft-floor.md` immediately before UI edits. Apply the quality floor and prohibitions there; do not weaken them to silence a detector.
 4. Keep the Impeccable hook enabled. Resolve actionable findings and document justified false positives in the project's ignore configuration, never by weakening checks globally.
 5. Review the whole interaction, including loading, empty, error, disabled, permission, and success states. When a runnable app is available, inspect desktop and mobile layouts, keyboard focus, both themes, and representative long content. If visual validation is unavailable, say so and do not claim it passed.

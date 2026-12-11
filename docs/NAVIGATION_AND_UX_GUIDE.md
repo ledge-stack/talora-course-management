@@ -1,18 +1,18 @@
 # Talora Web Role Navigation & UX Standards
 
-This guide documents the shared role-based task navigation, active offering context, shared status vocabulary, and accessibility standards for the Talora web application (`apps/web`).
+This guide documents the shared role-based task navigation, active offering context, shared status vocabulary, and accessibility standards for the Talora web application (`apps/web`). Visual tokens, radii, typography, and the canonical 1:1 sidebar icon registry live in [`docs/NOCTURNE_DESIGN_SYSTEM.md`](NOCTURNE_DESIGN_SYSTEM.md).
 
 ## 1. Role-Based Task Groups (`apps/web/src/lib/navigation.ts`)
 
-Both `SidebarNav` and `CommandPalette` (`Ctrl+K` / `Cmd+K`) derive destinations from `getNavigationSections({ isAdmin, isRep })`:
+`SidebarNav` and `CommandPalette` (`Ctrl+K` / `Cmd+K`) use `getWorkspaceNavigation(pathname, { isAdmin, isRep })` to keep student and management workspaces cleanly separated, while `getNavigationSections({ isAdmin, isRep })` defines the full role menu structure:
 
 | Role | Sections & Destinations |
 | :--- | :--- |
-| **Student** | **Home** (`Dashboard`, `Course enrollment`), **Coursework** (`Assignments`, `Materials`, `Timetable`), **Groups** (`Groups`), **Updates** (`Announcements`, `Issues`) |
-| **Assigned Representative** | **Overview** (`Dashboard & queue`), **People** (`Class roster`, `Roster import`, `Course enrollment`), **Groups** (`Groups`, `Group requests`), **Coursework** (`Assignments`, `Materials`, `Timetable`), **Communications** (`Announcements`, `Class issues`), **Course setup** (`Create offering`, `Curriculum suggestions`) |
-| **Institution Administrator** | **Overview** (`Dashboard & queue`), **Institution** (`Institution setup`, `Academic planning`, `People & roles`, `Identifier review`, `Enrollment policy`, `Curriculum suggestions`), **Course operations** (`Class roster`, `Roster import`, `Groups`, `Group requests`, `Create offering`, `Course enrollment`), **Coursework & updates** (`Assignments`, `Materials`, `Timetable`, `Announcements`, `Class issues`) |
+| **Student** | **Home** (`Home`, `Your courses`, `Course enrollment`), **Coursework** (`Assignments`, `Materials`, `Timetable`), **Groups** (`Groups`), **Updates** (`Announcements`, `Issues`) |
+| **Assigned Representative** | **Overview** (`Class rep tools`, `Back to Home`), **People** (`Class roster`, `Roster import`, `Your courses`, `Course enrollment`), **Groups** (`Groups`, `Group requests`), **Coursework** (`Assignments`, `Materials`, `Timetable`), **Communications** (`Announcements`, `Class issues`), **Course setup** (`Create offering`, `Curriculum suggestions`) |
+| **Institution Administrator** | **Overview** (`Admin tools`, `Back to Home`), **Institution** (`Institution setup`, `Academic planning`, `People & roles`, `Identifier review`, `Enrollment policy`, `Curriculum suggestions`), **Course operations** (`Class roster`, `Roster import`, `Groups`, `Group requests`, `Create offering`, `Your courses`, `Course enrollment`), **Coursework & updates** (`Assignments`, `Materials`, `Timetable`, `Announcements`, `Class issues`) |
 
-Account destinations (`Notifications`, `Profile`) and theme switching live in the persistent navigation footer across all roles. Every navigation check uses server-resolved `UserScope` roles (`PLATFORM_ADMIN`, `CLASS_REPRESENTATIVE`, `STUDENT`); hiding links in the UI never substitutes for API/server-component authorization.
+Every navigation item maps 1:1 to a unique `NavIconKey` in `apps/web/src/lib/navigation.ts` (enforced by `apps/web/src/test/navigation-and-ux.test.tsx`). Account destinations (`Notifications`, `Profile`) and theme switching live in the persistent navigation footer across all roles. Every navigation check uses server-resolved `UserScope` roles (`PLATFORM_ADMIN`, `CLASS_REPRESENTATIVE`, `STUDENT`); hiding links in the UI never substitutes for API/server-component authorization.
 
 ## 2. Active Offering & Term Context
 

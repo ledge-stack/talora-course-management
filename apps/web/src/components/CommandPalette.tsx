@@ -4,29 +4,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Search, Compass, Users, LayoutDashboard, Settings, LogOut, X } from 'lucide-react';
-import { FOOTER_NAV_ITEMS, getWorkspaceNavigation, type NavIconKey } from '@/lib/navigation';
+import { Search, LogOut, X } from 'lucide-react';
+import { NavIcon } from '@/components/NavIcon';
+import { FOOTER_NAV_ITEMS, getWorkspaceNavigation } from '@/lib/navigation';
 import './CommandPalette.css';
-
-function renderPaletteIcon(iconKey: NavIconKey) {
-  switch (iconKey) {
-    case 'dashboard':
-      return <LayoutDashboard className="cmdk-item-icon" size={16} />;
-    case 'roster':
-    case 'import':
-    case 'users':
-    case 'claims':
-    case 'policy':
-    case 'institution':
-    case 'planning':
-      return <Users className="cmdk-item-icon" size={16} />;
-    case 'profile':
-    case 'notifications':
-      return <Settings className="cmdk-item-icon" size={16} />;
-    default:
-      return <Compass className="cmdk-item-icon" size={16} />;
-  }
-}
 
 export default function CommandPalette({
   canAccessRoster = false,
@@ -92,7 +73,7 @@ export default function CommandPalette({
                 <Command.Group key={section.id} heading={section.label}>
                   {section.items.map(item => (
                     <Command.Item key={item.href} onSelect={() => runCommand(() => router.push(item.href))}>
-                      {renderPaletteIcon(item.iconKey)}
+                      <NavIcon iconKey={item.iconKey} size={16} className="cmdk-item-icon" />
                       {item.label}
                     </Command.Item>
                   ))}
@@ -102,7 +83,7 @@ export default function CommandPalette({
               <Command.Group heading="Account">
                 {FOOTER_NAV_ITEMS.map(item => (
                   <Command.Item key={item.href} onSelect={() => runCommand(() => router.push(item.href))}>
-                    {renderPaletteIcon(item.iconKey)}
+                    <NavIcon iconKey={item.iconKey} size={16} className="cmdk-item-icon" />
                     {item.label}
                   </Command.Item>
                 ))}

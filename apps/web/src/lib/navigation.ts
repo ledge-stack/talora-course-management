@@ -1,7 +1,9 @@
 export type NavIconKey =
   | 'dashboard'
+  | 'courses'
   | 'roster'
   | 'class-rep'
+  | 'admin'
   | 'import'
   | 'timetable'
   | 'enroll'
@@ -61,7 +63,7 @@ export function getNavigationSections({
         id: 'overview',
         label: 'Overview',
         items: [
-          { href: '/admin', label: 'Admin tools', iconKey: 'dashboard' },
+          { href: '/admin', label: 'Admin tools', iconKey: 'admin' },
           { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
         ],
       },
@@ -86,7 +88,7 @@ export function getNavigationSections({
           { href: '/groups', label: 'Groups', iconKey: 'groups' },
           { href: '/groups/requests', label: 'Group requests', iconKey: 'requests' },
           { href: '/offerings/new', label: 'Create offering', iconKey: 'offering' },
-          { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
+          { href: '/courses', label: 'Your courses', iconKey: 'courses' },
           { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
         ],
       },
@@ -110,7 +112,7 @@ export function getNavigationSections({
         id: 'overview',
         label: 'Overview',
         items: [
-          { href: '/class-rep', label: 'Class rep tools', iconKey: 'dashboard' },
+          { href: '/class-rep', label: 'Class rep tools', iconKey: 'class-rep' },
           { href: '/', label: 'Back to Home', iconKey: 'dashboard' },
         ],
       },
@@ -120,7 +122,7 @@ export function getNavigationSections({
         items: [
           { href: '/roster', label: 'Class roster', iconKey: 'roster' },
           { href: '/roster/import', label: 'Roster import', iconKey: 'import' },
-          { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
+          { href: '/courses', label: 'Your courses', iconKey: 'courses' },
           { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
         ],
       },
@@ -166,7 +168,7 @@ export function getNavigationSections({
       label: 'Home',
       items: [
         { href: '/', label: 'Home', iconKey: 'dashboard' },
-        { href: '/courses', label: 'Your courses', iconKey: 'enroll' },
+        { href: '/courses', label: 'Your courses', iconKey: 'courses' },
         { href: '/enroll', label: 'Course enrollment', iconKey: 'enroll' },
       ],
     },
@@ -240,7 +242,7 @@ export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boole
   const sections = getNavigationSections({ isAdmin: false, isRep: false });
   const items: NavLinkItem[] = [];
   if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'class-rep' });
-  if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'institution' });
+  if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'admin' });
   if (roles.isAdmin && pathname.startsWith('/admin/')) {
     const institution = getNavigationSections({ isAdmin: true, isRep: false }).find(section => section.id === 'institution');
     const current = institution?.items.find(item => pathname === item.href);
