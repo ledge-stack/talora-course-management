@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { withOffering } from '@/lib/workspace-links';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -62,7 +62,7 @@ function GroupRollCall({ group, minGroupSize }: { group: Group; minGroupSize: nu
           return <span key={index} style={overLimit ? { backgroundColor: 'var(--color-danger)' } : undefined} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
         })}
       </span>
-      {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
+      {group.status === 'COMPLETE' && <span className="groups-roll-call-minimum text-xs text-text-secondary">Met minimum</span>}
     </span>
   );
 }
@@ -784,7 +784,8 @@ export default function GroupsClient({
                 {ownRequest && (
                   <button type="button" className="btn-secondary groups-cancel-request" disabled={loading}
                     onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequest.id); }}>
-                    Cancel request
+                    <X size={14} aria-hidden="true" className="shrink-0" />
+                    <span>Cancel request</span>
                   </button>
                 )}
               </div>
@@ -1233,9 +1234,9 @@ export default function GroupsClient({
                       </button>
                     )}
                     {canRequest && (
-                      <div className="group-discovery-action">
+                      <div className={warning ? 'group-discovery-action group-discovery-action-with-warning' : 'group-discovery-action'}>
                         <button type="button"
-                          className={`${isUserInGroup ? 'btn-secondary' : 'btn-primary'} group-discovery-action`}
+                          className={isUserInGroup || warning ? 'btn-secondary' : 'btn-primary'}
                           aria-describedby={warning ? warningId : undefined}
                           disabled={loading} onClick={event => {
                             scrollToJoinFeedback.current = true;
