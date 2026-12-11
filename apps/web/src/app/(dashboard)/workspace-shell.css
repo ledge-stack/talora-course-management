@@ -323,3 +323,55 @@
 }
 
 .workspace-shell:not(.workspace-home) .workspace-home-semester { display: none; }
+
+.workspace-mobile-context-title,
+.workspace-inline-course-controls { display: none; }
+@media (min-width: 1025px) {
+  .workspace-class-rep .workspace-context { display: none; }
+}
+@media (max-width: 1024px) {
+  .workspace-shell:not(.workspace-home) .workspace-context:not(.collapsed) {
+    width: calc(100% - 1.75rem);
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: .375rem;
+    padding: .375rem;
+    border: 1px solid var(--workspace-line);
+    border-radius: var(--workspace-radius);
+    background: var(--workspace-surface);
+    box-shadow: var(--workspace-shadow);
+  }
+  .workspace-shell:not(.workspace-home) .workspace-context .ledger-topbar {
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0;
+    box-shadow: none;
+  }
+  .workspace-shell:not(.workspace-home) .workspace-context-label { display: none; }
+  .workspace-shell:not(.workspace-home) .workspace-context-actions {
+    display: flex; flex-wrap: nowrap; align-items: center; width: 100%; gap: .5rem;
+  }
+  .workspace-mobile-context-title {
+    display: block; min-inline-size: 0; flex: 1;
+    padding-inline-start: .625rem; font-size: .875rem; font-weight: 700;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .workspace-shell:not(.workspace-home) .workspace-account { flex: none; }
+  .workspace-shell:not(.workspace-home) .workspace-account summary {
+    inline-size: 44px; padding: 0; border-radius: 50%; background-color: transparent;
+  }
+  .workspace-shell:not(.workspace-home) .workspace-account summary > span:first-child { display: inline; }
+  .workspace-shell:not(.workspace-home) .workspace-account-label,
+  .workspace-schedule .workspace-context-actions:has(.workspace-standard-semester) .workspace-mobile-context-title { display: none; }
+  .workspace-shell:not(.workspace-home) .workspace-context:not(.collapsed) > .workspace-context-toggle { box-shadow: none; }
+  .workspace-inline-course-controls:not(:empty) { display: block; margin-block-end: .875rem; }
+  .workspace-shell:has(.workspace-context:not(.collapsed)) .workspace-responsive-heading {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace-shell:not(.workspace-home, .workspace-schedule) .workspace-context .workspace-switchers { display: none !important; }
+}

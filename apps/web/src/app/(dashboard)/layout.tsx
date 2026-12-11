@@ -160,9 +160,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     />
   );
 
+  const courseSwitcher = (
+    <CourseSwitcher personalOfferingIds={personalOfferingIds} availableOfferings={availableOfferings}
+      activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
+  );
   const topbarContent = (
-    <>
-      <CourseSwitcher personalOfferingIds={personalOfferingIds} availableOfferings={availableOfferings} activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
       <details className="workspace-account">
         <summary aria-label="Profile and settings"><span aria-hidden="true">{userInitials}</span><span className="workspace-account-label">Profile</span></summary>
         <div className="workspace-account-panel">
@@ -176,7 +178,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </div>
       </details>
-    </>
   );
 
   if (userNeedsOnboarding) {
@@ -191,6 +192,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <DashboardClientShell
       sidebarContent={sidebarContent}
       topbarContent={topbarContent}
+      courseSwitcher={courseSwitcher}
       homeGreeting={currentUserId ? `Welcome back, ${userName.trim().split(/\s+/)[0]}` : 'Welcome to Talora'}
       userInitials={userInitials}
       canAccessRoster={canAccessRoster}

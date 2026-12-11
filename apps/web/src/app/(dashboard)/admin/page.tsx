@@ -71,7 +71,7 @@ export default async function AdminWorkspace() {
   return (
     <div className="study-workspace">
       <header className="study-heading">
-        <div><h1>Admin tools</h1><p>{institution.name}</p></div>
+        <div><h1 className="workspace-responsive-heading">Admin tools</h1><p>{institution.name}</p></div>
         <Link href="/" className="btn-secondary">Back to Home</Link>
       </header>
       <dl className="study-admin-summary" aria-label="Institution summary">

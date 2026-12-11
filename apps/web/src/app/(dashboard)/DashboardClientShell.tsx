@@ -10,6 +10,7 @@ import { getRouteBreadcrumb, type ActiveOfferingSummary } from '@/lib/navigation
 export default function DashboardClientShell({
   sidebarContent,
   topbarContent,
+  courseSwitcher,
   canAccessRoster,
   isAdmin = false,
   isRep,
@@ -20,6 +21,7 @@ export default function DashboardClientShell({
 }: {
   sidebarContent: React.ReactNode;
   topbarContent: React.ReactNode;
+  courseSwitcher?: React.ReactNode;
   canAccessRoster: boolean;
   isAdmin?: boolean;
   isRep?: boolean;
@@ -40,6 +42,10 @@ export default function DashboardClientShell({
   const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
   const isHome = pathname === '/';
   const isClassRep = pathname === '/class-rep';
+  const isSchedule = pathname === '/timetable';
+  const mobileTitle = pathname.startsWith('/courses/') ? 'Course details'
+    : pathname === '/notifications' ? 'Inbox' : isSchedule ? 'Schedule' : breadcrumb.title;
+  const needsInlineCourseSwitcher = /^\/(assignments|materials|groups|announcements|issues|roster)(\/|$)/.test(pathname);
   const isProfile = pathname === '/profile';
   const resolvedRep = isRep ?? canAccessRoster;
 
@@ -81,7 +87,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${pathname === "/timetable" ? " workspace-schedule" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${isSchedule ? " workspace-schedule" : ""}${isClassRep ? " workspace-class-rep" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -148,7 +154,7 @@ export default function DashboardClientShell({
         className="with-sidebar"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: '100dvh' }}
       >
-        {!isClassRep && <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
+        <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
           <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!isHome && !contextVisible}
             onKeyDown={event => {
               const details = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
@@ -197,7 +203,11 @@ export default function DashboardClientShell({
             )}
           </div>}
 
-            <div className="workspace-context-actions">{topbarContent}</div>
+            <div className="workspace-context-actions">
+              {!isHome && <span className="workspace-mobile-context-title">{mobileTitle}</span>}
+              {courseSwitcher}
+              {topbarContent}
+            </div>
           </header>
           {!isHome && <button type="button" className="workspace-context-toggle"
             aria-expanded={contextVisible} aria-controls="workspace-context-panel"
@@ -208,9 +218,12 @@ export default function DashboardClientShell({
               <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
             </svg>
           </button>}
-        </div>}
+        </div>
 
         <div className="content-wrapper" style={{ flex: 1, padding: '1.5rem 2rem' }}>
+          {needsInlineCourseSwitcher && courseSwitcher && (
+            <div className="workspace-inline-course-controls">{courseSwitcher}</div>
+          )}
           {children}
         </div>
       </main>
