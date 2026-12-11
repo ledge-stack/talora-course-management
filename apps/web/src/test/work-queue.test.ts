@@ -16,6 +16,8 @@ vi.mock('../lib/api-logging', () => ({
 vi.mock('@talora/database', () => ({
   db: {
     enrollment: { count: vi.fn(), findMany: vi.fn() },
+    group: { findMany: vi.fn() },
+    groupMembership: { findMany: vi.fn() },
     groupChangeRequest: { count: vi.fn(), findMany: vi.fn() },
     issue: { count: vi.fn(), findMany: vi.fn() },
     courseOffering: { findUnique: vi.fn() },
@@ -123,8 +125,10 @@ describe('representative work queue', () => {
         group: { name: 'Group 1' },
       },
     ] as never);
+    vi.mocked(db.group.findMany).mockResolvedValue([{ id: 'grp-2', name: 'Group 3' }] as never);
+    vi.mocked(db.groupMembership.findMany).mockResolvedValue([]);
     vi.mocked(db.user.findMany).mockResolvedValue([
-      { id: 'student-2', fullName: 'Synthetic Mover' },
+      { id: 'student-2', fullName: 'synthetic mover' },
     ] as never);
     vi.mocked(db.issue.findMany).mockResolvedValue([
       {
@@ -160,6 +164,10 @@ describe('representative work queue', () => {
     expect(body.data.items[1].href).toBe('/issues?from=queue&focusIssue=iss-1#issue-iss-1');
     expect(body.data.items[2].href).toBe('/groups/requests?from=queue&focusRequest=req-1#request-req-1');
 
+    expect(body.data.items[2]).toMatchObject({ title: 'Synthetic Mover', summary: 'Group 1 → Group 3' });
+    expect(db.group.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: { in: ['grp-2'] }, offeringId: 'offering-1' },
+    }));
     expect(serialized).not.toContain('phoneNumber');
     expect(serialized).not.toContain('studentNumber');
     expect(serialized).not.toContain('registrationNumber');

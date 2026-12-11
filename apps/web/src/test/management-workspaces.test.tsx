@@ -9,6 +9,7 @@ vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-user-scop
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('Not found'); },
   redirect: vi.fn(),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/lib/authorization', () => ({ loadCurrentScope: vi.fn() }));
 vi.mock('@talora/database', () => ({ db: {

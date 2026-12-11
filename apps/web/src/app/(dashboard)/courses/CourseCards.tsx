@@ -17,10 +17,10 @@ export function CourseCards({ courses, compactOnHome = false, details }: {
             <span className="study-code">{offering.unit.code}{compactOnHome && <span className="home-mobile-copy"> · {offering.class.name}</span>}</span>
             <h3>{offering.unit.title}</h3>
             <p className={compactOnHome ? 'home-desktop-copy' : undefined}>{offering.class.name}</p>
-            <span className={`study-card-status${status === 'ACTIVE' && compactOnHome ? ' home-desktop-copy' : ''}`}>
+            {(status === 'PENDING' || !compactOnHome) && <span className="study-card-status">
               {status === 'PENDING' ? 'Pending approval' : 'Enrolled'}
-            </span>
-            {compactOnHome && details?.get(offering.id) && <span className="home-mobile-copy home-course-detail">{details.get(offering.id)}</span>}
+            </span>}
+            {compactOnHome && details?.get(offering.id) && <span className="home-course-detail">{details.get(offering.id)}</span>}
             {compactOnHome && <ChevronRight className="home-mobile-copy home-course-arrow" size={16} aria-hidden="true" />}
           </Link>
         </li>

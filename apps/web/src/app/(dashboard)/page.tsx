@@ -16,18 +16,10 @@ import './home.css';
 
 export const dynamic = 'force-dynamic';
 
-function HomeTitle({ name }: { name?: string | null }) {
-  const firstName = name?.trim().split(/\s+/)[0];
-  return <h1 className="home-title"><span className="home-desktop-copy">Home</span><span className="home-mobile-copy">
-    {firstName ? `Welcome back, ${firstName}` : 'Welcome to Talora'}
-  </span></h1>;
-}
-
 export default async function Dashboard() {
   const scopeHeader = (await headers()).get('x-user-scope');
   if (!scopeHeader) redirect('/login');
   const courseDetails = new Map<string, string>();
-  let viewerName: string | undefined;
   let recentActivity: any[] = [];
   let myGroup: any = null;
   let nextClass: { id: string; title: string; location: string | null; dayOfWeek: number; startTime: string; endTime: string } | undefined;
@@ -48,23 +40,14 @@ export default async function Dashboard() {
     if (!offering) {
       const viewer = await db.user.findUnique({
         where: { id: scope.userId },
-        select: { fullName: true, institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true },
+        select: { institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true },
       });
       const courses = viewer?.institutionId ? await loadStudentCourses(scope.userId, viewer.institutionId) : [];
       const needsVerification = viewer && (!viewer.schoolEmailVerifiedAt || !viewer.phoneVerifiedAt);
       return (
         <div className="study-workspace student-home">
-          <HomeTitle name={viewer?.fullName} />
-          {(isRep || isAdmin) && <div className="home-desktop-copy"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
           {needsVerification && (
-            <section className="study-panel home-desktop-copy">
-              <h2>Verify your account</h2>
-              <p>Verify your phone and school webmail to open private course information after enrollment is approved.</p>
-              <Link href="/profile#school-webmail" className="btn-primary">Open verification</Link>
-            </section>
-          )}
-          {needsVerification && (
-            <Link href="/profile#school-webmail" className="home-verification home-mobile-copy">
+            <Link href="/profile#school-webmail" className="home-verification">
               <ShieldAlert size={19} aria-hidden="true" />
               <span><strong>Verify your account</strong><small>Unlock private course information</small></span>
               <ChevronRight size={18} aria-hidden="true" />
@@ -73,11 +56,14 @@ export default async function Dashboard() {
           <section className="study-section">
             <div className="study-heading">
               <h2>Your courses</h2>
-              <div className="home-course-actions">{(isRep || isAdmin) && <div className="home-mobile-copy"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
+              <div className="home-course-actions">{(isRep || isAdmin) && <div className="home-management"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
               <Link href={courses.length ? '/courses' : '/enroll'} className="btn-secondary">
                 {courses.length ? 'All courses' : 'Find courses'}
               </Link></div>
             </div>
+            {courses.length > 0 && <p className="home-term-caption">
+              {Array.from(new Set(courses.map(course => course.offering.term.name))).join(' · ')}
+            </p>}
             {courses.length ? <CourseCards courses={courses} compactOnHome /> : <p>Find a course to enroll or request a place.</p>}
           </section>
         </div>
@@ -96,11 +82,10 @@ export default async function Dashboard() {
       }),
       db.user.findUnique({
         where: { id: scope.userId },
-        select: { fullName: true, institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true },
+        select: { institutionId: true, schoolEmailVerifiedAt: true, phoneVerifiedAt: true },
       }),
     ]);
 
-    viewerName = timetableViewer?.fullName;
     recentActivity = activityData;
     // Home shows personal classes, including for students who also represent a class.
     if (timetableViewer?.institutionId) {
@@ -146,31 +131,20 @@ export default async function Dashboard() {
     return <DashboardLoadError />;
   }
 
-  const today = new Date().toLocaleDateString('en-US', { timeZone: 'Africa/Kampala', weekday: 'long', month: 'long', day: 'numeric' });
   const latestNotif = recentActivity[0] ?? null;
 
   return (
     <div className="student-home home-dashboard">
 
-      {/* ── Masthead ─────────────────────────────────────────── */}
-      <div className="home-masthead" style={{
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        paddingBottom: '1.25rem',
-        borderBottom: '1px solid var(--border-rule)',
-      }}>
-        <div>
-          <div className="home-desktop-copy" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.375rem' }}>
-            {today}
-          </div>
-          <HomeTitle name={viewerName} />
-        </div>
-      </div>
-
-      {(isRep || isAdmin) && <div className="home-desktop-copy"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
+      <section className="study-section home-course-section">
+        <div className="study-heading"><h2>Your courses</h2><div className="home-course-actions">
+          {(isRep || isAdmin) && <div className="home-management"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
+          <Link href="/courses" className="btn-secondary">All courses</Link>
+        </div></div>
+        {studentCourses.length ? <><CourseCards courses={studentCourses} compactOnHome details={courseDetails} /></> : (
+          <p>No enrolled or pending courses for this semester.</p>
+        )}
+      </section>
 
       <section className="study-section home-coming-up">
         <h2>Coming up</h2>
@@ -193,16 +167,6 @@ export default async function Dashboard() {
             ) : <p>No upcoming coursework to show for this semester.</p>}
           </section>
         </div>
-      </section>
-
-      <section className="study-section home-course-section">
-        <div className="study-heading"><h2>Your courses</h2><div className="home-course-actions">
-          {(isRep || isAdmin) && <div className="home-mobile-copy"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
-          <Link href="/courses" className="btn-secondary">All courses</Link>
-        </div></div>
-        {studentCourses.length ? <><p className="home-desktop-copy">{studentCourses[0].offering.term.name}</p><CourseCards courses={studentCourses} compactOnHome details={courseDetails} /></> : (
-          <p>No enrolled or pending courses for this semester.</p>
-        )}
       </section>
 
       {/* ── Group and update cards ──────────────────────────────── */}

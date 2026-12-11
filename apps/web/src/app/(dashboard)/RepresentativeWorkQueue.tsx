@@ -1,5 +1,7 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
+
 import { useEffect, useState } from 'react';
 import { withOffering } from '@/lib/workspace-links';
 import './courses/courses.css';
@@ -68,9 +70,11 @@ function isValidCount(item: unknown): item is WorkQueueCount {
 export default function RepresentativeWorkQueue({
   offeringId,
   offeringLabel,
+  compact = false,
 }: {
   offeringId: string;
   offeringLabel?: string;
+  compact?: boolean;
 }) {
   const [work, setWork] = useState<Work | null>(null);
   const [error, setError] = useState(false);
@@ -146,7 +150,7 @@ export default function RepresentativeWorkQueue({
             Work needing attention
           </h2>
           <p style={{ margin: '0.375rem 0 0', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
-            {contextLabel}
+            {compact ? 'Pending actions and requests' : contextLabel}
           </p>
         </div>
         {(error || unavailable) && (
@@ -182,7 +186,7 @@ export default function RepresentativeWorkQueue({
                   <strong>{title}</strong>
                   <span className="study-queue-description">{description}</span>
                 </span>
-                <span className="study-queue-count">
+                <span className={`study-queue-count${count?.status === 'ready' && count.count > 0 ? ' badge badge-warning' : ''}`}>
                   {loading
                     ? 'Loading…'
                     : count?.status === 'ready'
@@ -202,7 +206,7 @@ export default function RepresentativeWorkQueue({
         <div style={{ marginTop: '1.25rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
           {allZero ? (
             <p role="status" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
-              All caught up for {contextLabel}. No pending enrollment requests, group requests, or unresolved issues.
+              All caught up for {compact ? 'Pending actions and requests' : contextLabel}. No pending enrollment requests, group requests, or unresolved issues.
             </p>
           ) : work.items.length > 0 ? (
             <>
@@ -233,41 +237,14 @@ export default function RepresentativeWorkQueue({
               ) : (
                 <ul style={{ listStyle: 'none', margin: '0.75rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
                   {visibleItems.map(item => (
-                    <li
-                      key={item.id}
-                      style={{
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: '10px',
-                        padding: '0.875rem 1rem',
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                      }}
-                    >
-                      <div style={{ minWidth: 0, flex: '1 1 16rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.25rem' }}>
-                          <span className={item.priority === 'high' ? 'badge badge-danger' : 'badge badge-warning'}>
-                            {item.priority === 'high' ? 'High priority' : 'Pending'}
-                          </span>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                            {KIND_LABELS[item.kind]} · {formatWaitingDuration(item.createdAt)}
-                          </span>
-                        </div>
-                        <div style={{ fontWeight: 600, color: 'var(--color-text-primary)', overflowWrap: 'anywhere' }}>
-                          {item.title}
-                        </div>
-                        <p style={{ margin: '0.25rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-                          {item.summary}
-                        </p>
-                      </div>
-                      <a
-                        href={withOffering(item.href, offeringId)}
-                        className="btn-secondary"
-                        style={{ minHeight: '44px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}
-                      >
-                        Review item
+                    <li key={item.id}>
+                      <a className="study-priority-link" href={withOffering(item.href, offeringId)}>
+                        <span className="study-priority-content">
+                          <strong>{item.title}</strong>
+                          <small>{KIND_LABELS[item.kind]} · {item.summary} · {formatWaitingDuration(item.createdAt)}</small>
+                          {item.priority === 'high' && <span className="badge badge-danger">High priority</span>}
+                        </span>
+                        <span className="study-priority-action">Review <ChevronRight size={15} aria-hidden="true" /></span>
                       </a>
                     </li>
                   ))}

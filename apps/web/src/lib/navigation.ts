@@ -1,6 +1,7 @@
 export type NavIconKey =
   | 'dashboard'
   | 'roster'
+  | 'class-rep'
   | 'import'
   | 'timetable'
   | 'enroll'
@@ -238,7 +239,7 @@ const ROUTE_BREADCRUMBS: ReadonlyArray<{ prefix: string; section?: string; title
 export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boolean; isRep: boolean }): NavSection[] {
   const sections = getNavigationSections({ isAdmin: false, isRep: false });
   const items: NavLinkItem[] = [];
-  if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'roster' });
+  if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'class-rep' });
   if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'institution' });
   if (roles.isAdmin && pathname.startsWith('/admin/')) {
     const institution = getNavigationSections({ isAdmin: true, isRep: false }).find(section => section.id === 'institution');

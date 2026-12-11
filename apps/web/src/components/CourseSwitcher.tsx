@@ -111,7 +111,10 @@ export default function CourseSwitcher({
           {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
         </select>
       )}
-      {!!personalTerms.length && (
+      {personalTerms.length === 1 && <span className="workspace-home-semester home-term-caption">
+        {personalTerms[0].name}
+      </span>}
+      {personalTerms.length > 1 && (
         <select className="workspace-semester workspace-home-semester" aria-label="Semester"
           value={personalTermId ?? ''} disabled={isUpdating || isRefreshing}
           onChange={event => {

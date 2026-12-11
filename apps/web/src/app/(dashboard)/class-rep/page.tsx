@@ -1,10 +1,11 @@
-import { Users, UsersRound, CalendarDays, ClipboardList, BookOpen, Megaphone } from 'lucide-react';
+import { Users, UsersRound, CalendarDays, ClipboardList, BookOpen, Megaphone, Plus, Lightbulb } from 'lucide-react';
 import { db } from '@talora/database';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { loadCurrentScope } from '@/lib/authorization';
 import { withOffering } from '@/lib/workspace-links';
+import ManagedCourseSelect from './ManagedCourseSelect';
 import RepresentativeWorkQueue from '../RepresentativeWorkQueue';
 import '../courses/courses.css';
 
@@ -43,21 +44,14 @@ export default async function ClassWorkspace({ searchParams }: {
       </header>
       {selected ? (
         <div className="study-split study-rep-split">
+          <ManagedCourseSelect selectedId={selected.id} options={offerings.map(item => ({
+            id: item.id,
+            label: `${item.unit.code} · ${item.unit.title} · ${item.class.name} · ${item.term.name}`,
+          }))} />
+          <RepresentativeWorkQueue key={selected.id} offeringId={selected.id} compact />
           <div className="study-rep-rail">
-            <form action="/class-rep" className="study-panel" aria-labelledby="managed-course-label">
-              <label id="managed-course-label" htmlFor="managed-course">Course to manage</label>
-              <div className="study-rep-select">
-                <select id="managed-course" name="offering" className="input study-management-select" defaultValue={selected.id} key={selected.id}>
-                  {offerings.map(item => (
-                    <option key={item.id} value={item.id}>{item.unit.code} · {item.unit.title} · {item.class.name} · {item.term.name}</option>
-                  ))}
-                </select>
-                <button className="btn-secondary" type="submit">Apply selection</button>
-              </div>
-            </form>
             <section className="study-section" aria-labelledby="class-course-sections">
-              <h2 id="class-course-sections">Sections for {selected.unit.code}</h2>
-              <p className="study-course-caption">{selected.unit.title} · {selected.class.name} · {selected.term.name}</p>
+              <h2 id="class-course-sections">Course sections</h2>
               <nav className="study-course-nav study-section-links study-rep-links" aria-label="Class management">
                 <Link href={withOffering('/roster?from=class-rep', selected.id)}><Users size={16} aria-hidden="true" />Class roster</Link>
                 <Link href={withOffering('/groups?from=class-rep', selected.id)}><UsersRound size={16} aria-hidden="true" />Manage groups</Link>
@@ -67,16 +61,11 @@ export default async function ClassWorkspace({ searchParams }: {
                 <Link href={withOffering('/announcements?from=class-rep', selected.id)}><Megaphone size={16} aria-hidden="true" />Announcements</Link>
               </nav>
             </section>
-            <nav className="study-course-nav" aria-label="Course setup">
-              <Link href="/offerings/new">Create offering</Link>
-              <Link href="/curriculum-suggestions">Curriculum suggestions</Link>
+            <nav className="study-course-nav study-rep-links" aria-label="Course setup">
+              <Link href="/offerings/new"><Plus size={16} aria-hidden="true" />Create offering</Link>
+              <Link href="/curriculum-suggestions"><Lightbulb size={16} aria-hidden="true" />Curriculum suggestions</Link>
             </nav>
           </div>
-          <RepresentativeWorkQueue
-            key={selected.id}
-            offeringId={selected.id}
-            offeringLabel={`${selected.unit.code} · ${selected.unit.title} · ${selected.class.name} · ${selected.term.name}`}
-          />
         </div>
       ) : (
         <section className="study-panel">
@@ -84,9 +73,9 @@ export default async function ClassWorkspace({ searchParams }: {
           <p>Open these tools once a course is available for one of your assigned classes.</p>
         </section>
       )}
-      {!selected && <nav className="study-course-nav" aria-label="Course setup">
-        <Link href="/offerings/new">Create offering</Link>
-        <Link href="/curriculum-suggestions">Curriculum suggestions</Link>
+      {!selected && <nav className="study-course-nav study-rep-links" aria-label="Course setup">
+        <Link href="/offerings/new"><Plus size={16} aria-hidden="true" />Create offering</Link>
+        <Link href="/curriculum-suggestions"><Lightbulb size={16} aria-hidden="true" />Curriculum suggestions</Link>
       </nav>}
     </div>
   );

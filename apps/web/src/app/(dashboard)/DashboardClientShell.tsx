@@ -15,6 +15,7 @@ export default function DashboardClientShell({
   isRep,
   activeOfferingSummary = null,
   userInitials = 'U',
+  homeGreeting = 'Welcome to Talora',
   children,
 }: {
   sidebarContent: React.ReactNode;
@@ -24,6 +25,7 @@ export default function DashboardClientShell({
   isRep?: boolean;
   activeOfferingSummary?: ActiveOfferingSummary | null;
   userInitials?: string;
+  homeGreeting?: string;
   children: React.ReactNode;
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -37,6 +39,7 @@ export default function DashboardClientShell({
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
   const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
   const isHome = pathname === '/';
+  const isClassRep = pathname === '/class-rep';
   const isProfile = pathname === '/profile';
   const resolvedRep = isRep ?? canAccessRoster;
 
@@ -145,8 +148,8 @@ export default function DashboardClientShell({
         className="with-sidebar"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: '100dvh' }}
       >
-        <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
-          <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!contextVisible}
+        {!isClassRep && <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
+          <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!isHome && !contextVisible}
             onKeyDown={event => {
               const details = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
               if (event.key === 'Escape' && details) {
@@ -154,7 +157,7 @@ export default function DashboardClientShell({
                 details.querySelector('summary')?.focus();
               }
             }}>
-            <div className="workspace-context-label">
+            {isHome ? <h1 className="workspace-home-greeting">{homeGreeting}</h1> : <div className="workspace-context-label">
             <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <span
                 className="mobile-hidden"
@@ -192,11 +195,11 @@ export default function DashboardClientShell({
                 {activeOfferingSummary.unitCode} · {activeOfferingSummary.termName}
               </span>
             )}
-          </div>
+          </div>}
 
             <div className="workspace-context-actions">{topbarContent}</div>
           </header>
-          <button type="button" className="workspace-context-toggle"
+          {!isHome && <button type="button" className="workspace-context-toggle"
             aria-expanded={contextVisible} aria-controls="workspace-context-panel"
             aria-label={contextVisible ? 'Hide context bar' : 'Show context bar'}
             onClick={() => setContextVisible(visible => !visible)}>
@@ -204,8 +207,8 @@ export default function DashboardClientShell({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
             </svg>
-          </button>
-        </div>
+          </button>}
+        </div>}
 
         <div className="content-wrapper" style={{ flex: 1, padding: '1.5rem 2rem' }}>
           {children}
