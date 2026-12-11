@@ -4,7 +4,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { withOffering } from '@/lib/workspace-links';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -782,10 +783,9 @@ export default function GroupsClient({
                   <a href={`tel:${contact}`} className="btn-secondary">Call leader ({contact})</a>
                 ))}
                 {ownRequest && (
-                  <button type="button" className="btn-secondary groups-cancel-request" disabled={loading}
+                  <button type="button" className="btn-ghost groups-cancel-request" disabled={loading}
                     onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequest.id); }}>
-                    <X size={14} aria-hidden="true" className="shrink-0" />
-                    <span>Cancel request</span>
+                    Cancel request
                   </button>
                 )}
               </div>
@@ -863,33 +863,24 @@ export default function GroupsClient({
         <div className="groups-section-header">
           <h2 className="font-sans text-lg font-semibold">Browse groups</h2>
           {isRep && (
-            <div className="groups-section-tools">
-              <button
-                className="btn-secondary min-h-[44px] justify-center"
-                onClick={handleExportExcel}
-                disabled={loading}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                Export Excel
-              </button>
-              <button
-                className="btn-secondary min-h-[44px] justify-center"
-                onClick={handleFetchUngrouped}
-                disabled={loading}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                Assign ungrouped
-              </button>
-              <button
-                type="button"
-                className="btn-secondary min-h-[44px] min-w-[44px] justify-center px-2.5"
-                onClick={() => setShowSettingsModal(true)}
-                title="Group size rules"
-                aria-label="Group size rules"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-              </button>
-            </div>
+            <DropdownMenu.Root modal={false}>
+              <DropdownMenu.Trigger className="btn-secondary groups-manage-trigger">
+                Manage <ChevronDown size={14} aria-hidden="true" />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="groups-manage-menu" align="end" sideOffset={6}>
+                  <DropdownMenu.Item disabled={loading} onSelect={() => void handleExportExcel()}>
+                    Export Excel
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item disabled={loading} onSelect={() => void handleFetchUngrouped()}>
+                    Assign ungrouped
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item disabled={loading} onSelect={() => setShowSettingsModal(true)}>
+                    Group settings
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
           )}
         </div>
         <div className="toolbar groups-toolbar">
@@ -1236,7 +1227,7 @@ export default function GroupsClient({
                     {canRequest && (
                       <div className={warning ? 'group-discovery-action group-discovery-action-with-warning' : 'group-discovery-action'}>
                         <button type="button"
-                          className={isUserInGroup || warning ? 'btn-secondary' : 'btn-primary'}
+                          className={isUserInGroup ? 'btn-secondary' : 'btn-primary'}
                           aria-describedby={warning ? warningId : undefined}
                           disabled={loading} onClick={event => {
                             scrollToJoinFeedback.current = true;
