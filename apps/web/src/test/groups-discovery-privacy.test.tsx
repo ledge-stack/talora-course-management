@@ -175,7 +175,8 @@ describe('group discovery states and join-context leader contact privacy', () =>
     expect(ungroupedMarkup).toContain('Request pending');
     expect(ungroupedMarkup).toContain('Show leader contact');
     expect(ungroupedMarkup).not.toContain('Waiting for approval');
-    expect(ungroupedMarkup).not.toContain('View request');
+    expect(ungroupedMarkup).toContain('Go to pending requests');
+    expect(ungroupedMarkup).toContain('btn-primary group-discovery-action');
     expect(ungroupedMarkup).toContain('Browse groups');
     expect(ungroupedMarkup.match(/Synthetic Leader B/g)).toHaveLength(1);
     expect(ungroupedMarkup).toContain('<details class="ledger-panel group-discovery-row">');
@@ -196,6 +197,7 @@ describe('group discovery states and join-context leader contact privacy', () =>
 
     expect(groupedMarkup).toContain('Transfer to Group 2 — Pending');
     expect(groupedMarkup).toContain('Open my group');
+    expect(groupedMarkup).not.toContain('Request transfer');
     expect(groupedMarkup).toContain('/groups/mine?offering=off-1');
     expect(groupedMarkup).not.toContain('Show leader contact');
     expect(groupedMarkup).not.toContain('Contact leader');

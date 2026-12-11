@@ -1303,8 +1303,25 @@
   background: transparent;
 }
 
-.groups-browse-title {
+.groups-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem 0;
   margin-bottom: 0.625rem;
+}
+
+.student-groups-page .groups-section-header {
+  padding: 0;
+}
+
+.groups-section-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .groups-discovery-list,
@@ -1385,6 +1402,12 @@ summary.group-discovery-summary {
   overflow-wrap: anywhere;
 }
 
+.group-discovery-action {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+}
+
 @media (min-width: 1025px) {
   .group-discovery-summary {
     grid-template-columns: 1rem minmax(0, 1fr) minmax(8rem, auto) minmax(8rem, auto);
@@ -1397,7 +1420,7 @@ summary.group-discovery-summary {
     gap: 0.5rem;
   }
 
-  .groups-discovery-mobile-minimum {
+  .groups-summary-minimum {
     display: none;
   }
 
@@ -1407,8 +1430,9 @@ summary.group-discovery-summary {
     padding: 1rem 1.25rem;
   }
 
-  .group-discovery-details > button {
+  .group-discovery-action {
     grid-column: 2;
+    width: auto;
   }
 
   .group-discovery-summary > .badge {
