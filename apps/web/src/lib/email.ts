@@ -25,20 +25,35 @@ export const sendEmail = async ({
     return { success: false, error: new Error('No email recipients provided') };
   }
 
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASSWORD;
+  const from = process.env.EMAIL_FROM?.trim();
+  const missing = [
+    !user && 'SMTP_USER',
+    !pass && 'SMTP_PASSWORD',
+    !from && 'EMAIL_FROM',
+  ].filter(Boolean);
+  if (!user || !pass || !from) {
+    console.error('Email delivery configuration incomplete', { missing });
+    return { success: false, error: new Error('Email delivery configuration incomplete') };
+  }
+
+  const port = Number(process.env.SMTP_PORT || 587);
   try {
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp-relay.brevo.com',
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: false, // true for 465, false for other ports
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASSWORD,
-      },
+      port,
+      secure: port === 465,
+      requireTLS: port !== 465,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+      auth: { user, pass },
     });
 
     const info = await transporter.sendMail({
-      from: process.env.EMAIL_FROM,
-      to: toList.length > 0 ? toList.join(', ') : process.env.EMAIL_FROM,
+      from,
+      to: toList.length > 0 ? toList.join(', ') : from,
       ...(bccList.length > 0 ? { bcc: bccList.join(', ') } : {}),
       subject,
       html,
@@ -46,9 +61,14 @@ export const sendEmail = async ({
 
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    // SMTP errors can contain recipient addresses and credentials. Keep logs
-    // free of provider payloads and let callers report delivery failure.
-    console.error('Email delivery failed');
+    // Provider messages may contain recipient data. Log only SMTP status and known codes.
+    const failure = error as { code?: unknown; responseCode?: unknown } | null;
+    const knownCodes = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ETLS', 'ESOCKET', 'EENVELOPE', 'EMESSAGE'];
+    const code = typeof failure?.code === 'string' && knownCodes.includes(failure.code) ? failure.code : 'UNKNOWN';
+    const smtpStatus = typeof failure?.responseCode === 'number' &&
+      Number.isInteger(failure.responseCode) && failure.responseCode >= 400 && failure.responseCode <= 599
+      ? failure.responseCode : undefined;
+    console.error('Email delivery failed', { code, smtpStatus });
     return { success: false, error };
   }
 };

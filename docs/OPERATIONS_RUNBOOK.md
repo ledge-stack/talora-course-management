@@ -62,7 +62,8 @@ Because Prisma migrations are forward-only:
 ### Delivery Failure Playbooks
 - **SMTP Email (`verificationEmailSent: false` / reset failure)**:
   - Check `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and sender verification on `EMAIL_FROM`.
-  - Talora already preserves pending accounts cleanly when email delivery fails (`register` / `forgot-password`) and logs only redacted error codes (`EMAIL_DELIVERY_FAILED`), never recipient addresses or OTPs.
+  - In Vercel, set `SMTP_USER` to the Brevo relay login that matches the SMTP key in `SMTP_PASSWORD`, and set `EMAIL_FROM` to a verified Brevo sender. Save both for Production and redeploy.
+  - Look for `Email delivery configuration incomplete` and its missing setting names, or `Email delivery failed` and its SMTP status and allowlisted error code. Confirm delivery using a controlled test mailbox.
 - **Phone SMS Verification (Firebase)**:
   - Verify `NEXT_PUBLIC_FIREBASE_PROJECT_ID` matches the client project in `apps/web/src/lib/firebase.ts` (`talora-2bd7b`), authorized domains include the active Vercel domain, and Firebase SMS quotas/billing are healthy.
   - **Reminder**: Test phone numbers in Firebase verify token plumbing only — they do not verify real carrier SMS delivery.
