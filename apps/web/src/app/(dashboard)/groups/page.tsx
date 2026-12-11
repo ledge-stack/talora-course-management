@@ -181,8 +181,17 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
     );
   }
 
+  const studentMobile = !(params?.from === 'class-rep' && isRep);
+  const createGroup = (
+    <CreateGroupButton
+      offeringId={offeringId}
+      disabled={!canCreateGroup}
+      nextGroupSequence={nextGroupSequence}
+      offeringLabel={offeringName}
+    />
+  );
   return (
-    <div className="flex flex-col gap-6 h-full">
+    <div className={`flex flex-col gap-6 h-full${studentMobile ? ' student-groups-page' : ''}`}>
       {params?.from === 'class-rep' && isRep && offeringId && (
         <Link href={classWorkspaceHref(offeringId)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
       )}
@@ -191,20 +200,11 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
         <div>
           <h1>{offeringName}</h1>
         </div>
-        <div className="flex items-center gap-3">
-          {offeringId && (
-            <CreateGroupButton
-              offeringId={offeringId}
-              disabled={!canCreateGroup}
-              nextGroupSequence={nextGroupSequence}
-              offeringLabel={offeringName}
-            />
-          )}
-        </div>
+        <div className="groups-header-actions flex items-center gap-3">{createGroup}</div>
       </header>
 
       {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="groups-overview grid grid-cols-2 lg:grid-cols-4 gap-4">
         {overviewStats.map((stat, i) => (
           <div key={i} className="ledger-panel kpi-card">
             <div className="kpi-label">{stat.label}</div>
@@ -215,7 +215,10 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
         ))}
       </div>
 
-      <GroupsClient 
+      <GroupsClient
+        key={offeringId}
+        studentMobile={studentMobile}
+        createGroupAction={canCreateGroup ? createGroup : null}
         ownRequestDetails={ownRequests.map(request => ({ id: request.id, groupId: request.targetGroupId || request.groupId }))}
         ownPendingGroupIds={ownPendingGroupIds}
         groups={groups} 
