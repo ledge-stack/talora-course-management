@@ -89,12 +89,14 @@
 .home-updates-list li { padding-block: .5rem; border-block-start: 1px solid var(--border-subtle); }
 .home-updates-list h3 { margin: 0; }
 .home-updates-list time { color: var(--color-text-secondary); font-size: .8125rem; }
-.student-home .home-card-action:any-link {
+.student-home .study-panel a.home-card-action:any-link,
+.student-home .home-dispatch-card a.home-card-action:any-link {
   display: inline-flex; align-items: center; gap: .375rem; min-block-size: 44px;
   text-decoration: none; color: var(--color-primary); font-weight: 650;
 }
 .home-card-action svg { flex: none; }
-.student-home .home-card-action:any-link:hover { text-decoration: underline; }
+.student-home .study-panel a.home-card-action:any-link:hover,
+.student-home .home-dispatch-card a.home-card-action:any-link:hover { text-decoration: underline; }
 
 @media (max-width: 767px) {
   .student-home .home-courses-heading { gap: .25rem .5rem; }
