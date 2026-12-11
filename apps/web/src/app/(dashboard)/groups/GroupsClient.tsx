@@ -709,7 +709,6 @@ export default function GroupsClient({
           {isUserInGroup ? (
             <>
               <Link className="btn-primary min-h-[44px]" href={offeringId ? withOffering('/groups/mine', offeringId) : '/groups/mine'}>Open my group</Link>
-              <button type="button" className="btn-secondary min-h-[44px]" onClick={focusGroupSearch}>Browse groups</button>
               {myGroup && !isRep && myGroup.leaderId !== currentUserId && <button type="button" className="btn-ghost min-h-[44px]" disabled={loading} onClick={() => handleLeaveGroup(myGroup.id)}>Leave group</button>}
             </>
           ) : (
@@ -835,7 +834,38 @@ export default function GroupsClient({
         </form>
       )}
       <section className="ledger-panel groups-container-panel" id="browse-course-groups" aria-label="Course groups" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
-        {studentView && <h2 className="groups-browse-title font-sans text-lg font-semibold">Browse groups</h2>}
+        <div className="groups-section-header">
+          <h2 className="font-sans text-lg font-semibold">Browse groups</h2>
+          {isRep && (
+            <div className="groups-section-tools">
+              <button
+                className="btn-secondary min-h-[44px] justify-center"
+                onClick={handleExportExcel}
+                disabled={loading}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                Export Excel
+              </button>
+              <button
+                className="btn-secondary min-h-[44px] justify-center"
+                onClick={handleFetchUngrouped}
+                disabled={loading}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Assign ungrouped
+              </button>
+              <button
+                type="button"
+                className="btn-ghost min-h-[44px] min-w-[44px] justify-center text-text-secondary"
+                onClick={() => setShowSettingsModal(true)}
+                title="Class group restrictions"
+                aria-label="Class group restrictions"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </button>
+            </div>
+          )}
+        </div>
         <div className="toolbar groups-toolbar">
           <div className="groups-filters">
             <div className="relative min-w-0">
@@ -866,36 +896,6 @@ export default function GroupsClient({
               <option value="INCOMPLETE">Incomplete</option>
               <option value="LOCKED">Locked</option>
             </select>
-
-            {isRep && (
-              <div className="flex flex-wrap gap-2 w-full md:w-auto shrink-0">
-                <button 
-                  className="btn-secondary flex-1 md:flex-none flex items-center justify-center gap-2" 
-                  onClick={handleExportExcel}
-                  disabled={loading}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                  Export Excel
-                </button>
-                <button 
-                  className="btn-secondary flex-1 md:flex-none flex items-center justify-center gap-2" 
-                  onClick={handleFetchUngrouped}
-                  disabled={loading}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                  Assign ungrouped
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost flex items-center justify-center px-3 text-text-secondary"
-                  onClick={() => setShowSettingsModal(true)}
-                  title="Class group restrictions"
-                  aria-label="Class group restrictions"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                </button>
-              </div>
-            )}
 
             {!studentView && !isUserInGroup && currentUserId && (
               <button 
@@ -1160,13 +1160,16 @@ export default function GroupsClient({
                 full: 'Full',
                 locked: 'Locked',
               }[availability];
-              const canRequest = currentUserId && (availability === 'open' || availability === 'request');
+              const canRequest = currentUserId && !isPendingRequest && (availability === 'open' || availability === 'request');
               const rowContent = (
                 <>
-                  {isPendingRequest ? <span aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                  <ChevronDown size={16} aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block font-semibold break-words">{group.name}</span>
-                    <span className="block text-xs text-text-secondary">{group.membersCount} of {group.capacity} members</span>
+                    <span className="block text-xs text-text-secondary">
+                      {group.membersCount} of {group.capacity} members
+                      {group.status === 'COMPLETE' && <span className="groups-summary-minimum"> · Met minimum</span>}
+                    </span>
                   </span>
                   <span className="groups-discovery-roll-call">
                     <span className="roster-dots" aria-hidden="true">
@@ -1185,36 +1188,39 @@ export default function GroupsClient({
                 </>
               );
 
-              if (isPendingRequest) {
-                return (
-                  <div className="ledger-panel group-discovery-row" key={group.id}>
-                    <div className="group-discovery-summary">{rowContent}</div>
-                  </div>
-                );
-              }
-
               return (
-                <details className="ledger-panel group-discovery-row" key={group.id}>
+                <details className="ledger-panel group-discovery-row" key={`${group.id}:${isPendingRequest}`}>
                   <summary className="group-discovery-summary">{rowContent}</summary>
                   <div className="group-discovery-details">
                     <div className="min-w-0">
-                      <p className="group-discovery-leader">
-                        <span className="badge badge-subtle">Group leader</span>
-                        <span className="text-sm font-semibold break-words">{group.leader}</span>
-                      </p>
-                      {group.roster && (
+                      {isPendingRequest ? (
+                        <p className="text-sm text-text-secondary">Your request is awaiting review.</p>
+                      ) : (
+                        <p className="group-discovery-leader">
+                          <span className="badge badge-subtle">Group leader</span>
+                          <span className="text-sm font-semibold break-words">{group.leader}</span>
+                        </p>
+                      )}
+                      {!isPendingRequest && group.roster && (
                         <ul className="group-discovery-roster" aria-label="Group members">
                           {group.roster.filter(member => member.id !== group.leaderId).map(member => (
                             <li key={member.id}>{member.name}</li>
                           ))}
                         </ul>
                       )}
-                      {group.status === 'COMPLETE' && <p className="groups-discovery-mobile-minimum mt-1 text-xs text-text-secondary">Met minimum</p>}
                     </div>
-                    {canRequest && <button type="button" className="btn-secondary min-h-[44px]" disabled={loading} onClick={event => {
-                      scrollToJoinFeedback.current = true;
-                      handleJoinGroup(group.id, event, group.isOpen);
-                    }}>
+                    {isPendingRequest && (
+                      <button type="button" className="btn-secondary group-discovery-action"
+                        onClick={() => pendingRequestHeadingRef.current?.focus()}>
+                        Go to pending requests
+                      </button>
+                    )}
+                    {canRequest && <button type="button"
+                      className={`${isUserInGroup ? 'btn-secondary' : 'btn-primary'} group-discovery-action`}
+                      disabled={loading} onClick={event => {
+                        scrollToJoinFeedback.current = true;
+                        handleJoinGroup(group.id, event, group.isOpen);
+                      }}>
                       {isUserInGroup ? 'Request transfer' : availability === 'open' ? 'Join group' : 'Request to join'}
                     </button>}
                   </div>
