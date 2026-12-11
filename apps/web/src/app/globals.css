@@ -1265,12 +1265,26 @@
 
 .groups-request-actions .groups-cancel-request {
   color: var(--color-danger);
-  background: var(--color-danger-bg);
-  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--border-strong));
+  border-radius: var(--radius-md);
+  font-weight: 500;
 }
 
 .groups-request-actions .groups-cancel-request:not(:disabled):is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--color-danger-bg), var(--color-danger) 5%);
+  background: var(--color-danger-bg);
+}
+
+.groups-request-actions .groups-cancel-request:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.student-groups-page :is(.groups-request-actions, .group-discovery-details) .btn-secondary {
+  background: color-mix(in srgb, var(--color-text-primary) 6%, var(--color-bg-surface));
+  border-color: color-mix(in srgb, var(--color-text-secondary) 50%, var(--border-strong));
+}
+
+.student-groups-page :is(.groups-request-actions, .group-discovery-details) .btn-secondary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-text-primary) 12%, var(--color-bg-surface));
 }
 
 .groups-filters {
@@ -1318,11 +1332,39 @@
   padding: 0;
 }
 
-.groups-section-tools {
+.groups-manage-trigger {
+  min-height: 36px;
+  padding: 0.375rem 0.75rem;
+}
+
+.groups-manage-menu {
+  z-index: 60;
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+}
+
+.groups-manage-menu [role="menuitem"] {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.groups-manage-menu [data-highlighted] {
+  outline: none;
+  background: var(--color-bg-surface-hover);
+}
+
+.groups-manage-menu [data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .groups-discovery-list,
@@ -1357,6 +1399,13 @@
   min-height: 3.75rem;
   padding: 0.625rem 0.75rem;
   list-style: none;
+}
+
+.group-discovery-summary > .badge {
+  border: 0;
+  border-radius: 9999px;
+  font-size: 0.625rem;
+  padding: 0.15rem 0.5rem;
 }
 
 summary.group-discovery-summary {
@@ -1476,9 +1525,15 @@ button.group-discovery-action,
     display: none;
   }
 
-  .group-discovery-action-with-warning {
-    flex-basis: 100%;
-    margin-inline: auto;
+  .group-discovery-action,
+  .group-discovery-action > button {
+    width: 100%;
+    max-width: none;
+  }
+
+  .groups-manage-trigger,
+  .groups-manage-menu [role="menuitem"] {
+    min-height: 44px;
   }
 
   .student-groups-page {
