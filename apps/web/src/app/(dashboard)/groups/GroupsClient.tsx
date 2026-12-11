@@ -30,6 +30,7 @@ type Group = {
   isOpen: boolean;
   isLocked?: boolean;
   reservedPlaces?: number;
+  roster?: { id: string; name: string }[];
 };
 
 type PendingRequest = {
@@ -674,7 +675,6 @@ export default function GroupsClient({
 
   const myGroup = localGroups.find(group => group.id === userGroupId);
   const browseGroups = filteredGroups.filter(group => group.id !== userGroupId || group.leaderId === currentUserId);
-  const browseTitle = isUserInGroup || pendingGroupIds.length > 0 ? 'Browse groups' : 'Find a group';
   const hasOpenGroups = localGroups.some(group => groupAvailability(group) === 'open');
   const hasJoinableGroups = hasOpenGroups || localGroups.some(group => groupAvailability(group) === 'request');
   const focusGroupSearch = () => {
@@ -758,7 +758,7 @@ export default function GroupsClient({
                   <a href={`tel:${contact}`} className="btn-secondary">Call leader ({contact})</a>
                 ))}
                 {ownRequest && (
-                  <button type="button" className="btn-secondary" disabled={loading}
+                  <button type="button" className="btn-secondary groups-cancel-request" disabled={loading}
                     onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequest.id); }}>
                     Cancel request
                   </button>
@@ -835,7 +835,7 @@ export default function GroupsClient({
         </form>
       )}
       <section className="ledger-panel groups-container-panel" id="browse-course-groups" aria-label="Course groups" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
-        {studentView && <h2 className="groups-browse-title font-sans text-lg font-semibold">{browseTitle}</h2>}
+        {studentView && <h2 className="groups-browse-title font-sans text-lg font-semibold">Browse groups</h2>}
         <div className="toolbar groups-toolbar">
           <div className="groups-filters">
             <div className="relative min-w-0">
@@ -859,8 +859,8 @@ export default function GroupsClient({
               onChange={(e) => setStatusFilter(e.target.value)}
               style={{ minHeight: '44px', fontSize: '1rem' }}
             >
-              <option value="all">All statuses</option>
-              {studentView && <option value="open">Open for joining</option>}
+              <option value="all">Status</option>
+              {studentView && <option value="open">Open groups</option>}
               <option value="FORMING">Forming</option>
               <option value="COMPLETE">Met minimum</option>
               <option value="INCOMPLETE">Incomplete</option>
@@ -1160,34 +1160,55 @@ export default function GroupsClient({
                 full: 'Full',
                 locked: 'Locked',
               }[availability];
-              const canRequest = currentUserId && !isPendingRequest && (availability === 'open' || availability === 'request');
+              const canRequest = currentUserId && (availability === 'open' || availability === 'request');
+              const rowContent = (
+                <>
+                  {isPendingRequest ? <span aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                  <span className="min-w-0">
+                    <span className="block font-semibold break-words">{group.name}</span>
+                    <span className="block text-xs text-text-secondary">{group.membersCount} of {group.capacity} members</span>
+                  </span>
+                  <span className="groups-discovery-roll-call">
+                    <span className="roster-dots" aria-hidden="true">
+                      {Array.from({ length: Math.max(group.capacity, group.membersCount) }, (_, index) => {
+                        const filled = index < group.membersCount;
+                        const overLimit = filled && index >= group.capacity;
+                        const metMinimum = filled && group.membersCount >= (minGroupSize || 1);
+                        return <span key={index} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
+                      })}
+                    </span>
+                    {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
+                  </span>
+                  <span className={`badge ${isPendingRequest ? 'badge-warning' : availability === 'open' ? 'badge-success' : 'badge-subtle'}`}>
+                    {isPendingRequest ? 'Request pending' : availabilityLabel}
+                  </span>
+                </>
+              );
+
+              if (isPendingRequest) {
+                return (
+                  <div className="ledger-panel group-discovery-row" key={group.id}>
+                    <div className="group-discovery-summary">{rowContent}</div>
+                  </div>
+                );
+              }
 
               return (
                 <details className="ledger-panel group-discovery-row" key={group.id}>
-                  <summary>
-                    <ChevronDown size={16} aria-hidden="true" />
-                    <span className="min-w-0">
-                      <span className="block font-semibold break-words">{group.name}</span>
-                      <span className="block text-xs text-text-secondary">{group.membersCount} of {group.capacity} members</span>
-                    </span>
-                    <span className="groups-discovery-roll-call">
-                      <span className="roster-dots" aria-hidden="true">
-                        {Array.from({ length: Math.max(group.capacity, group.membersCount) }, (_, index) => {
-                          const filled = index < group.membersCount;
-                          const overLimit = filled && index >= group.capacity;
-                          const metMinimum = filled && group.membersCount >= (minGroupSize || 1);
-                          return <span key={index} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
-                        })}
-                      </span>
-                      {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
-                    </span>
-                    <span className={`badge ${isPendingRequest ? 'badge-warning' : availability === 'open' ? 'badge-success' : 'badge-subtle'}`}>
-                      {isPendingRequest ? 'Request pending' : availabilityLabel}
-                    </span>
-                  </summary>
-                  <div className="group-discovery-details flex flex-wrap items-center justify-between gap-2">
+                  <summary className="group-discovery-summary">{rowContent}</summary>
+                  <div className="group-discovery-details">
                     <div className="min-w-0">
-                      <p className="text-sm text-text-secondary break-words">Leader: {group.leader}</p>
+                      <p className="group-discovery-leader">
+                        <span className="badge badge-subtle">Group leader</span>
+                        <span className="text-sm font-semibold break-words">{group.leader}</span>
+                      </p>
+                      {group.roster && (
+                        <ul className="group-discovery-roster" aria-label="Group members">
+                          {group.roster.filter(member => member.id !== group.leaderId).map(member => (
+                            <li key={member.id}>{member.name}</li>
+                          ))}
+                        </ul>
+                      )}
                       {group.status === 'COMPLETE' && <p className="groups-discovery-mobile-minimum mt-1 text-xs text-text-secondary">Met minimum</p>}
                     </div>
                     {canRequest && <button type="button" className="btn-secondary min-h-[44px]" disabled={loading} onClick={event => {
@@ -1196,7 +1217,6 @@ export default function GroupsClient({
                     }}>
                       {isUserInGroup ? 'Request transfer' : availability === 'open' ? 'Join group' : 'Request to join'}
                     </button>}
-                    {isPendingRequest && <a className="btn-secondary min-h-[44px]" href="#pending-group-requests">View request</a>}
                   </div>
                 </details>
               );
