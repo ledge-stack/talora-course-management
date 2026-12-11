@@ -25,6 +25,7 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
   }),
   usePathname: () => mockPathname(),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({
   default: ({
@@ -224,6 +225,23 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(shellHtml).toContain('aria-controls="workspace-context-panel"');
     expect(shellHtml).toContain('aria-label="Quick navigation"');
     expect(shellHtml).toContain('CSC2100 · Systems · BSCS Year 2 · Semester 1 2026/2027');
+  });
+
+  it('marks Courses as the mobile destination for Groups and its subpages', () => {
+    for (const pathname of ['/groups', '/groups/mine', '/groups/requests']) {
+      mockPathname.mockReturnValue(pathname);
+      const markup = renderToStaticMarkup(
+        <DashboardClientShell sidebarContent={null} topbarContent={null} canAccessRoster={false}>
+          <p>Groups content</p>
+        </DashboardClientShell>,
+      );
+      expect(markup).toContain('href="/courses" aria-current="page"');
+      expect(markup).not.toContain('href="/" aria-current="page"');
+      if (pathname === '/groups') {
+        expect(markup).toContain('<h1>Groups</h1>');
+        expect(markup).not.toContain('Hide context bar');
+      }
+    }
   });
 
   it('enforces >= 4.5:1 WCAG AA contrast ratios across dark and light tokens and removes feTurbulence noise', () => {

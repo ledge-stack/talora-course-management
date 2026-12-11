@@ -160,7 +160,7 @@ describe('group discovery states and join-context leader contact privacy', () =>
         currentUserId="student-1"
         isRep={false}
         offeringId="off-1"
-        studentMobile
+        studentView
         minGroupSize={2}
         maxGroupSize={5}
       />,
@@ -169,12 +169,12 @@ describe('group discovery states and join-context leader contact privacy', () =>
     expect(ungroupedMarkup).not.toContain('Contact leader');
     expect(ungroupedMarkup).not.toContain('Invite only');
     expect(ungroupedMarkup).not.toContain('tel:');
-    expect(ungroupedMarkup).toContain('Closed · Request only');
+    expect(ungroupedMarkup).toContain('3 open spots');
     expect(ungroupedMarkup).toContain('Full');
     expect(ungroupedMarkup).toContain('Locked');
     expect(ungroupedMarkup).toContain('Request pending');
     expect(ungroupedMarkup).toContain('Show leader contact');
-    expect(ungroupedMarkup).toContain('Waiting for approval');
+    expect(ungroupedMarkup).not.toContain('Waiting for approval');
     expect(ungroupedMarkup).toContain('<details class="ledger-panel group-discovery-row">');
 
     const groupedMarkup = renderToStaticMarkup(
@@ -187,11 +187,11 @@ describe('group discovery states and join-context leader contact privacy', () =>
         currentUserId="student-1"
         isRep={false}
         offeringId="off-1"
-        studentMobile
+        studentView
       />,
     );
 
-    expect(groupedMarkup).toContain('Your group');
+    expect(groupedMarkup).toContain('Transfer to Group 2 — Pending');
     expect(groupedMarkup).toContain('Open my group');
     expect(groupedMarkup).toContain('/groups/mine?offering=off-1');
     expect(groupedMarkup).not.toContain('Show leader contact');

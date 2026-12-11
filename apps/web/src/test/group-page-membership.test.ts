@@ -36,7 +36,8 @@ describe('student membership on the group page', () => {
     const page = await GroupsPage({});
     const [, header, , groups] = page.props.children;
     const createButton = header.props.children[1].props.children;
-    expect(createButton.props.disabled).toBe(!canCreate);
+    expect(Boolean(createButton)).toBe(canCreate);
+    expect(Boolean(groups.props.createGroupAction)).toBe(canCreate);
     expect(groups.props).toMatchObject({ userGroupId: groupId, isUserInGroup: !!groupId, isRep: representative });
     expect(db.groupMembership.findUnique).toHaveBeenCalledWith({ where: { studentId_activeOfferingId: { studentId: 'student', activeOfferingId: 'offering' } } });
   });

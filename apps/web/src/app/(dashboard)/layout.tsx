@@ -161,8 +161,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   );
 
   const courseSwitcher = (
-    <CourseSwitcher personalOfferingIds={personalOfferingIds} availableOfferings={availableOfferings}
+    <React.Suspense fallback={null}>
+      <CourseSwitcher personalOfferingIds={personalOfferingIds} availableOfferings={availableOfferings}
       activeOfferingId={activeOfferingId} asOf={new Date().toISOString()} />
+    </React.Suspense>
   );
   const topbarContent = (
       <details className="workspace-account">
