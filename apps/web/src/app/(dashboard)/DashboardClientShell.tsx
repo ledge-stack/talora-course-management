@@ -41,6 +41,8 @@ export default function DashboardClientShell({
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
   const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
   const isHome = pathname === '/';
+  const isGroups = pathname === '/groups';
+  const isGroupsArea = isGroups || pathname.startsWith('/groups/');
   const isClassRep = pathname === '/class-rep';
   const isSchedule = pathname === '/timetable';
   const mobileTitle = pathname.startsWith('/courses/') ? 'Course details'
@@ -87,7 +89,7 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${isSchedule ? " workspace-schedule" : ""}${isClassRep ? " workspace-class-rep" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${isGroups ? " workspace-groups" : ""}${isSchedule ? " workspace-schedule" : ""}${isClassRep ? " workspace-class-rep" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -154,7 +156,7 @@ export default function DashboardClientShell({
         className="with-sidebar"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: '100dvh' }}
       >
-        <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
+        {!isGroups && <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
           <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!isHome && !contextVisible}
             onKeyDown={event => {
               const details = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
@@ -218,10 +220,23 @@ export default function DashboardClientShell({
               <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
             </svg>
           </button>}
-        </div>
+        </div>}
 
         <div className="content-wrapper" style={{ flex: 1, padding: '1.5rem 2rem' }}>
-          {needsInlineCourseSwitcher && courseSwitcher && (
+          {isGroups && (
+            <header ref={barRef} className="workspace-groups-header" onKeyDown={event => {
+              const account = event.currentTarget.querySelector<HTMLDetailsElement>('.workspace-account[open]');
+              if (event.key === 'Escape' && account) {
+                account.open = false;
+                account.querySelector('summary')?.focus();
+              }
+            }}>
+              <h1>Groups</h1>
+              {topbarContent}
+              {courseSwitcher}
+            </header>
+          )}
+          {!isGroups && needsInlineCourseSwitcher && courseSwitcher && (
             <div className="workspace-inline-course-controls">{courseSwitcher}</div>
           )}
           {children}
@@ -235,7 +250,7 @@ export default function DashboardClientShell({
           { href: '/timetable', label: 'Schedule', icon: 'M4 6h16v14H4z M8 3v6m8-6v6M4 11h16' },
           { href: '/notifications', label: 'Inbox', icon: 'M4 5h16v14H4z M4 13h5l1 2h4l1-2h5' },
         ].map(({ href, label, icon }) => (
-          <Link key={href} href={href} aria-current={(pathname === href || (href === '/courses' && (isCoursesArea || pathname === '/enroll'))) ? 'page' : undefined}>
+          <Link key={href} href={href} aria-current={(pathname === href || (href === '/courses' && (isCoursesArea || isGroupsArea || pathname === '/enroll'))) ? 'page' : undefined}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={icon}/></svg>
             {label}
           </Link>

@@ -62,7 +62,7 @@ export default function GroupsClient({
   pendingRequests = [],
   minGroupSize,
   maxGroupSize,
-  studentMobile = false,
+  studentView = false,
   createGroupAction,
 }: { 
   groups: Group[],
@@ -76,7 +76,7 @@ export default function GroupsClient({
   pendingRequests?: PendingRequest[],
   minGroupSize?: number,
   maxGroupSize?: number,
-  studentMobile?: boolean,
+  studentView?: boolean,
   createGroupAction?: React.ReactNode,
 }) {
   const router = useRouter();
@@ -94,12 +94,22 @@ export default function GroupsClient({
   const [joinError, setJoinError] = useState('');
   const [joinNotice, setJoinNotice] = useState('');
   const joinBusy = useRef(false);
-  const mobileJoinFeedback = useRef(false);
+  const scrollToJoinFeedback = useRef(false);
+  const pendingRequestHeadingRef = useRef<HTMLHeadingElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [focusPendingRequest, setFocusPendingRequest] = useState(false);
+  useEffect(() => {
+    if (focusPendingRequest) {
+      pendingRequestHeadingRef.current?.focus();
+      setFocusPendingRequest(false);
+    }
+  }, [focusPendingRequest]);
+
   const joinFeedbackRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (mobileJoinFeedback.current && (joinNotice || joinError)) {
+    if (scrollToJoinFeedback.current && (joinNotice || joinError)) {
       joinFeedbackRef.current?.focus();
-      mobileJoinFeedback.current = false;
+      scrollToJoinFeedback.current = false;
     }
   }, [joinNotice, joinError]);
   useEffect(() => { setUserGroupId(initialUserGroupId); setIsUserInGroup(!!initialUserGroupId || !!initialIsUserInGroup); }, [initialUserGroupId, initialIsUserInGroup]);
@@ -300,7 +310,8 @@ export default function GroupsClient({
       if (requesting || result.data?.status === 'PENDING') {
         setPendingGroupIds(current => Array.from(new Set([...current, group.id])));
         if (typeof result.data?.id === 'string') setOwnRequests(current => [...current.filter(item => item.groupId !== group.id), { id: result.data.id, groupId: group.id }]);
-        setJoinNotice(`Your request for ${group.name} is pending approval.`);
+        scrollToJoinFeedback.current = false;
+        setFocusPendingRequest(true);
       } else {
         setUserGroupId(group.id);
         setIsUserInGroup(true);
@@ -662,11 +673,19 @@ export default function GroupsClient({
   };
 
   const myGroup = localGroups.find(group => group.id === userGroupId);
-  const mobileGroups = filteredGroups.filter(group => group.id !== userGroupId || isRep || group.leaderId === currentUserId);
+  const browseGroups = filteredGroups.filter(group => group.id !== userGroupId || group.leaderId === currentUserId);
   const browseTitle = isUserInGroup || pendingGroupIds.length > 0 ? 'Browse groups' : 'Find a group';
   const hasOpenGroups = localGroups.some(group => groupAvailability(group) === 'open');
   const hasJoinableGroups = hasOpenGroups || localGroups.some(group => groupAvailability(group) === 'request');
-  const showMembershipActions = isUserInGroup || (pendingGroupIds.length === 0 && (hasJoinableGroups || createGroupAction));
+  const focusGroupSearch = () => {
+    const search = searchRef.current;
+    if (!search) return;
+    search.focus({ preventScroll: true });
+    search.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'nearest',
+    });
+  };
 
   return (
     <>
@@ -674,40 +693,41 @@ export default function GroupsClient({
       {archiveTarget && <ArchiveGroupDialog name={archiveTarget.name} hasMembers={archiveTarget.membersCount > 0} busy={loading} error={archiveError}
         onConfirm={() => void handleArchiveGroup()}
         onClose={() => { setArchiveTarget(null); setArchiveError(''); requestAnimationFrame(() => groupActionsRef.current?.focus()); }} />}
-      {studentMobile && currentUserId && <section className="groups-student-mobile ledger-panel p-4" aria-labelledby="group-membership-title">
-        <h2 id="group-membership-title" className="font-sans text-lg font-semibold">
-          {myGroup?.name ?? (isUserInGroup ? 'Your group' : pendingGroupIds.length > 0 ? 'Waiting for approval' : 'You haven’t joined a group')}
-        </h2>
-        <p className="mt-1 text-sm text-text-secondary">
-          {myGroup ? `${myGroup.membersCount} of ${myGroup.capacity} members`
-            : isUserInGroup ? 'You have a group in this course.'
-            : pendingGroupIds.length > 0 ? 'Check your request below.'
-            : hasJoinableGroups ? 'Join an open group or ask to join a group that reviews requests.'
-            : 'There are no groups accepting members right now.'}
-        </p>
-        {showMembershipActions && <div className="mt-3 flex flex-wrap items-center gap-2">
+      {studentView && currentUserId && (isUserInGroup || pendingGroupIds.length === 0) && <section className="groups-membership ledger-panel p-4" aria-labelledby="group-membership-title">
+        <div>
+          <h2 id="group-membership-title" className="font-sans text-lg font-semibold">
+            {myGroup?.name ?? (isUserInGroup ? 'Your group' : 'You haven’t joined a group')}
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            {myGroup ? `${myGroup.membersCount} of ${myGroup.capacity} members`
+              : isUserInGroup ? 'You have a group in this course.'
+              : hasJoinableGroups ? 'Join an open group or ask to join a group that reviews requests.'
+              : 'There are no groups accepting members right now.'}
+          </p>
+        </div>
+        <div className="groups-membership-actions">
           {isUserInGroup ? (
             <>
               <Link className="btn-primary min-h-[44px]" href={offeringId ? withOffering('/groups/mine', offeringId) : '/groups/mine'}>Open my group</Link>
-              <a className="btn-secondary min-h-[44px]" href="#browse-course-groups">Browse groups</a>
+              <button type="button" className="btn-secondary min-h-[44px]" onClick={focusGroupSearch}>Browse groups</button>
               {myGroup && !isRep && myGroup.leaderId !== currentUserId && <button type="button" className="btn-ghost min-h-[44px]" disabled={loading} onClick={() => handleLeaveGroup(myGroup.id)}>Leave group</button>}
             </>
-          ) : pendingGroupIds.length === 0 && (
+          ) : (
             <>
-              {hasJoinableGroups && <a className="btn-primary min-h-[44px]" href="#browse-course-groups">Find a group</a>}
+              {createGroupAction && <div className="groups-mobile-create">{createGroupAction}</div>}
               {hasOpenGroups && (
                 <button type="button" className="btn-secondary min-h-[44px]" disabled={loading} onClick={() => {
-                  mobileJoinFeedback.current = true;
+                  scrollToJoinFeedback.current = true;
                   void handleAutoAssign();
                 }}>{loading ? 'Working…' : 'Auto-assign me'}</button>
               )}
-              {!hasJoinableGroups && createGroupAction}
+              {!createGroupAction && hasJoinableGroups && <button type="button" className="btn-secondary min-h-[44px]" onClick={focusGroupSearch}>Find a group</button>}
             </>
           )}
-        </div>}
+        </div>
       </section>}
       {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" id="pending-group-requests" aria-label="Your pending requests">
-        <h2 className="font-sans text-lg font-semibold">Your pending group requests</h2>
+        <h2 ref={pendingRequestHeadingRef} tabIndex={-1} className="font-sans text-lg font-semibold">Your pending group requests</h2>
         <p className="mt-1 text-sm text-text-secondary">
           {isUserInGroup ? 'You stay in your current group while a request is under review.' : 'You can cancel a request while it’s under review.'}
         </p>
@@ -719,49 +739,33 @@ export default function GroupsClient({
             isUserInGroup: !!userGroupId,
             isPending: true,
           });
+          const ownRequest = ownRequests.find(item => item.groupId === groupId);
+          const contact = leaderContacts[groupId];
+          const contactLoaded = Object.prototype.hasOwnProperty.call(leaderContacts, groupId);
           return (
-            <li key={groupId} className="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-border-subtle first:border-t-0">
-              <div className="min-w-0">
-                <div className="font-medium break-words">
-                  {targetGroup ? `${requestType} ${targetGroup.name}` : 'Group request'} — Pending
-                </div>
-                {targetGroup && <div className="text-xs text-text-secondary">Leader: {targetGroup.leader}</div>}
-                {showContact && (
-                  <div style={{ marginTop: '0.35rem' }}>
-                    {Object.prototype.hasOwnProperty.call(leaderContacts, groupId) ? (
-                      leaderContacts[groupId] ? (
-                        <a href={`tel:${leaderContacts[groupId]}`} className="inline-flex items-center min-h-[44px]" style={{ fontSize: '0.875rem', color: 'var(--color-accent-teal)' }}>
-                          Call leader ({leaderContacts[groupId]})
-                        </a>
-                      ) : (
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>No verified phone number available</span>
-                      )
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        style={{ minHeight: '44px', fontSize: '0.8125rem' }}
-                        onClick={() => handleShowLeaderContact(groupId)}
-                        disabled={loadingContactFor === groupId}
-                      >
-                        {loadingContactFor === groupId ? 'Loading contact…' : 'Show leader contact'}
-                      </button>
-                    )}
-                    {contactErrors[groupId] && <div role="status" style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>{contactErrors[groupId]}</div>}
-                  </div>
+            <li key={groupId} className="py-2 border-t border-border-subtle first:border-t-0">
+              <div className="font-medium break-words">
+                {targetGroup ? `${requestType} ${targetGroup.name}` : 'Group request'} — Pending
+              </div>
+              {targetGroup && <div className="text-xs text-text-secondary">Leader: {targetGroup.leader}</div>}
+              <div className="groups-request-actions">
+                {showContact && (!contactLoaded ? (
+                  <button type="button" className="btn-secondary" onClick={() => handleShowLeaderContact(groupId)}
+                    disabled={loadingContactFor === groupId}>
+                    {loadingContactFor === groupId ? 'Loading contact…' : 'Show leader contact'}
+                  </button>
+                ) : contact && (
+                  <a href={`tel:${contact}`} className="btn-secondary">Call leader ({contact})</a>
+                ))}
+                {ownRequest && (
+                  <button type="button" className="btn-secondary" disabled={loading}
+                    onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequest.id); }}>
+                    Cancel request
+                  </button>
                 )}
               </div>
-              {ownRequests.find(item => item.groupId === groupId) && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  style={{ minHeight: '44px' }}
-                  disabled={loading}
-                  onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequests.find(item => item.groupId === groupId)!.id); }}
-                >
-                  Cancel request
-                </button>
-              )}
+              {showContact && contactLoaded && !contact && <p role="status" className="mt-2 text-xs text-text-secondary">No verified phone number available.</p>}
+              {showContact && contactErrors[groupId] && <p role="status" className="mt-2 text-xs text-text-secondary">{contactErrors[groupId]}</p>}
             </li>
           );
         })}</ul>
@@ -831,12 +835,13 @@ export default function GroupsClient({
         </form>
       )}
       <section className="ledger-panel groups-container-panel" id="browse-course-groups" aria-label="Course groups" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'visible' }} onClick={() => setOpenDropdownId(null)}>
-        {studentMobile && <h2 className="groups-student-mobile groups-browse-title font-sans text-lg font-semibold">{browseTitle}</h2>}
-        <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
-            <div style={{ position: 'relative', flex: '1 1 200px', minWidth: '150px' }}>
+        {studentView && <h2 className="groups-browse-title font-sans text-lg font-semibold">{browseTitle}</h2>}
+        <div className="toolbar groups-toolbar">
+          <div className="groups-filters">
+            <div className="relative min-w-0">
               <svg style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input 
+                ref={searchRef}
                 aria-label="Search groups"
                 type="search"
                 placeholder="Search groups" 
@@ -852,12 +857,12 @@ export default function GroupsClient({
               className="select" 
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ flex: '0 0 auto', minWidth: '150px', minHeight: '44px', fontSize: '1rem' }}
+              style={{ minHeight: '44px', fontSize: '1rem' }}
             >
               <option value="all">All statuses</option>
-              {studentMobile && <option value="open">Open for joining</option>}
+              {studentView && <option value="open">Open for joining</option>}
               <option value="FORMING">Forming</option>
-              <option value="COMPLETE">Complete</option>
+              <option value="COMPLETE">Met minimum</option>
               <option value="INCOMPLETE">Incomplete</option>
               <option value="LOCKED">Locked</option>
             </select>
@@ -892,9 +897,9 @@ export default function GroupsClient({
               </div>
             )}
 
-            {!isUserInGroup && currentUserId && (
+            {!studentView && !isUserInGroup && currentUserId && (
               <button 
-                className="btn-primary groups-toolbar-auto-assign"
+                className="btn-primary"
                 onClick={handleAutoAssign}
                 disabled={loading}
               >
@@ -905,7 +910,7 @@ export default function GroupsClient({
           </div>
         </div>
 
-        <div className="table-responsive-wrapper groups-desktop-table" style={{ marginTop: '1rem', paddingBottom: '10rem' }}>
+        {!studentView && <div className="table-responsive-wrapper groups-desktop-table" style={{ marginTop: '1rem', paddingBottom: '10rem' }}>
           <table className="data-table">
             <thead>
               <tr>
@@ -1043,7 +1048,7 @@ export default function GroupsClient({
                           </span>
                         ) : (
                           <>
-                            {group.status === 'COMPLETE' && <span className="badge badge-success">Complete</span>}
+                            {group.status === 'COMPLETE' && <span className="badge badge-success">Met minimum</span>}
                             {group.status === 'FORMING' && <span className="badge badge-primary">Forming</span>}
                             {group.status === 'INCOMPLETE' && <span className="badge badge-warning">Incomplete</span>}
                             {(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-subtle">Locked</span>}
@@ -1113,12 +1118,11 @@ export default function GroupsClient({
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
 
-        {/* ── Mobile card list — replaces table on small screens ── */}
-        <div className="groups-mobile-list" style={{ marginTop: '1rem', display: 'none', flexDirection: 'column', gap: '0.75rem' }}>
-          {(studentMobile ? mobileGroups : filteredGroups).length === 0 ? (
-            studentMobile ? (
+        <div className={studentView ? 'groups-discovery-list' : 'groups-mobile-list'}>
+          {(studentView ? browseGroups : filteredGroups).length === 0 ? (
+            studentView ? (
               <div className="ledger-panel p-4 text-sm" role="status">
                 {localGroups.length === 0 ? 'No groups in this course yet.'
                   : localGroups.every(group => group.id === userGroupId) ? 'There are no other groups in this course yet.'
@@ -1138,7 +1142,7 @@ export default function GroupsClient({
                 ) : 'No groups match your current filters.'}
               </div>
             )
-          ) : (studentMobile ? mobileGroups : filteredGroups).map((group) => {
+          ) : (studentView ? browseGroups : filteredGroups).map((group) => {
             const groupRequests = pendingRequests.filter(r => (r.targetGroupId || r.groupId) === group.id);
             const canManage = isRep || currentUserId === group.leaderId;
             const isOwnGroup = userGroupId === group.id;
@@ -1147,7 +1151,7 @@ export default function GroupsClient({
             const isOverCapacity = group.membersCount > group.capacity;
             const discoveryBadges = getGroupDiscoveryBadges(group, { isOwnGroup, isPending: isPendingRequest });
 
-            if (studentMobile && !canManage) {
+            if (studentView && currentUserId !== group.leaderId) {
               const availability = groupAvailability(group);
               const spots = group.capacity - group.membersCount - (group.reservedPlaces ?? 0);
               const availabilityLabel = {
@@ -1161,19 +1165,33 @@ export default function GroupsClient({
               return (
                 <details className="ledger-panel group-discovery-row" key={group.id}>
                   <summary>
+                    <ChevronDown size={16} aria-hidden="true" />
                     <span className="min-w-0">
                       <span className="block font-semibold break-words">{group.name}</span>
                       <span className="block text-xs text-text-secondary">{group.membersCount} of {group.capacity} members</span>
                     </span>
+                    <span className="groups-discovery-roll-call">
+                      <span className="roster-dots" aria-hidden="true">
+                        {Array.from({ length: Math.max(group.capacity, group.membersCount) }, (_, index) => {
+                          const filled = index < group.membersCount;
+                          const overLimit = filled && index >= group.capacity;
+                          const metMinimum = filled && group.membersCount >= (minGroupSize || 1);
+                          return <span key={index} className={`roster-dot${filled ? ' filled' : ''}${overLimit ? ' danger' : metMinimum ? ' complete' : ''}`} />;
+                        })}
+                      </span>
+                      {group.status === 'COMPLETE' && <span className="text-xs text-text-secondary">Met minimum</span>}
+                    </span>
                     <span className={`badge ${isPendingRequest ? 'badge-warning' : availability === 'open' ? 'badge-success' : 'badge-subtle'}`}>
                       {isPendingRequest ? 'Request pending' : availabilityLabel}
                     </span>
-                    <ChevronDown size={16} aria-hidden="true" />
                   </summary>
                   <div className="group-discovery-details flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-text-secondary break-words min-w-0">Leader: {group.leader}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm text-text-secondary break-words">Leader: {group.leader}</p>
+                      {group.status === 'COMPLETE' && <p className="groups-discovery-mobile-minimum mt-1 text-xs text-text-secondary">Met minimum</p>}
+                    </div>
                     {canRequest && <button type="button" className="btn-secondary min-h-[44px]" disabled={loading} onClick={event => {
-                      mobileJoinFeedback.current = true;
+                      scrollToJoinFeedback.current = true;
                       handleJoinGroup(group.id, event, group.isOpen);
                     }}>
                       {isUserInGroup ? 'Request transfer' : availability === 'open' ? 'Join group' : 'Request to join'}
@@ -1319,7 +1337,7 @@ export default function GroupsClient({
                       </span>
                     ) : (
                       <>
-                        {group.status === 'COMPLETE' && <span className="badge badge-success">Complete</span>}
+                        {group.status === 'COMPLETE' && <span className="badge badge-success">Met minimum</span>}
                         {group.status === 'FORMING' && <span className="badge badge-primary">Forming</span>}
                         {group.status === 'INCOMPLETE' && <span className="badge badge-warning">Incomplete</span>}
                         {(group.isLocked || group.status === 'LOCKED') && <span className="badge badge-subtle">Locked</span>}
@@ -1353,9 +1371,6 @@ export default function GroupsClient({
             );
           })}
         </div>
-        {studentMobile && !isUserInGroup && pendingGroupIds.length === 0 && hasJoinableGroups && createGroupAction && (
-          <div className="groups-student-mobile mt-3">{createGroupAction}</div>
-        )}
       </section>
 
       {/* Portal dropdown — renders outside table so it's never clipped */}

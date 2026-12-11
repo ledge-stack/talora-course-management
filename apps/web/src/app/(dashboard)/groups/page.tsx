@@ -137,13 +137,13 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
   if (!offeringId) {
     return (
       <div className="flex flex-col gap-6 h-full">
-        <header className="page-header">
+        <header className="groups-empty-heading">
           <div>
-            <h1>
+            <h2>
               {requiresSchoolEmail
                 ? 'Verify school webmail to access course groups'
                 : 'No course selected'}
-            </h1>
+            </h2>
           </div>
         </header>
 
@@ -181,7 +181,7 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
     );
   }
 
-  const studentMobile = !(params?.from === 'class-rep' && isRep);
+  const studentView = !(params?.from === 'class-rep' && isRep);
   const createGroup = (
     <CreateGroupButton
       offeringId={offeringId}
@@ -191,20 +191,20 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
     />
   );
   return (
-    <div className={`flex flex-col gap-6 h-full${studentMobile ? ' student-groups-page' : ''}`}>
+    <div className={`flex flex-col gap-6 h-full${studentView ? ' student-groups-page' : ''}`}>
       {params?.from === 'class-rep' && isRep && offeringId && (
         <Link href={classWorkspaceHref(offeringId)} className="btn-secondary" style={{ width: 'fit-content' }}>Back to class rep tools</Link>
       )}
       {/* Header */}
-      <header className="page-header">
+      <header className="groups-course-heading">
         <div>
-          <h1>{offeringName}</h1>
+          <h2>{offeringName}</h2>
         </div>
-        <div className="groups-header-actions flex items-center gap-3">{createGroup}</div>
+        <div className="groups-header-actions">{(!studentView || canCreateGroup) && createGroup}</div>
       </header>
 
       {/* KPI Row */}
-      <div className="groups-overview grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="groups-overview grid grid-cols-2 lg:grid-cols-4 gap-4" hidden={studentView}>
         {overviewStats.map((stat, i) => (
           <div key={i} className="ledger-panel kpi-card">
             <div className="kpi-label">{stat.label}</div>
@@ -217,7 +217,7 @@ export default async function GroupsPage({ searchParams }: { searchParams?: Prom
 
       <GroupsClient
         key={offeringId}
-        studentMobile={studentMobile}
+        studentView={studentView}
         createGroupAction={canCreateGroup ? createGroup : null}
         ownRequestDetails={ownRequests.map(request => ({ id: request.id, groupId: request.targetGroupId || request.groupId }))}
         ownPendingGroupIds={ownPendingGroupIds}

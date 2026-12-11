@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useTransition } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 const campusDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -28,6 +28,9 @@ export default function CourseSwitcher({
   const router = useRouter();
   const pathname = usePathname();
   const isTimetable = pathname === '/timetable';
+  const isGroups = pathname === '/groups';
+  const searchParams = useSearchParams();
+  const selectedId = (isGroups ? searchParams?.get('offering') : null) || activeOfferingId;
   const [isUpdating, setIsUpdating] = useState(false);
   const [isRefreshing, startTransition] = useTransition();
   const busy = useRef(false);
@@ -37,10 +40,11 @@ export default function CourseSwitcher({
     [offering.unit?.code, offering.unit?.title, offering.class?.name, offering.term?.name]
       .filter(Boolean)
       .join(' · ') || offering.id;
-  const selected = availableOfferings.find(offering => offering.id === activeOfferingId);
+  const selected = availableOfferings.find(offering => offering.id === selectedId);
   const terms = Array.from(new Map(availableOfferings.flatMap(({ term }) => term?.id ? [[term.id, term] as const] : [])).values())
     .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''));
   const semesterLabel = (term: NonNullable<Offering['term']>) => {
+    if (isGroups) return term.name?.replace(/^Semester (\d+) (\d{4})\/(?:\d{2})?(\d{2})$/, 'S$1 $2/$3');
     if (!asOf || !term.startDate || !term.endDate) return term.name;
     const today = campusDate.format(new Date(asOf));
     const start = campusDate.format(new Date(term.startDate));
@@ -68,7 +72,7 @@ export default function CourseSwitcher({
     : availableOfferings;
 
   const handleChange = async (newOfferingId: string) => {
-    if (!newOfferingId || newOfferingId === activeOfferingId || busy.current) return;
+    if (!newOfferingId || newOfferingId === selectedId || busy.current) return;
 
     busy.current = true;
     setIsUpdating(true);
@@ -82,7 +86,15 @@ export default function CourseSwitcher({
         body: JSON.stringify({ offeringId: newOfferingId }),
       });
       if (!response.ok) throw new Error('Unable to change course. Try again.');
-      startTransition(() => router.refresh());
+      startTransition(() => {
+        if (isGroups) {
+          const params = new URLSearchParams(searchParams?.toString());
+          params.set('offering', newOfferingId);
+          router.replace(`${pathname}?${params}`, { scroll: false });
+        } else {
+          router.refresh();
+        }
+      });
     } catch {
       setError('Unable to change course. Try again.');
     } finally {
@@ -99,7 +111,7 @@ export default function CourseSwitcher({
         <select
           className="workspace-semester timetable-select workspace-standard-semester"
           aria-label="Semester"
-          title={selected?.term ? semesterLabel(selected.term) : undefined}
+          title={selected?.term ? (isGroups ? selected.term.name : semesterLabel(selected.term)) : undefined}
           value={semesterId ?? ''}
           disabled={isUpdating || isRefreshing}
           onChange={event => {

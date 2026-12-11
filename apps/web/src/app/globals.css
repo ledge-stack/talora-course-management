@@ -1206,8 +1206,171 @@
   display: none;
 }
 
-.groups-student-mobile {
+.groups-course-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.groups-course-heading h2,
+.groups-empty-heading h2 {
+  font: 600 1rem/1.4 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+
+.groups-course-heading h2 {
+  color: var(--color-text-secondary);
+}
+
+.student-groups-page .groups-overview,
+.groups-mobile-create {
   display: none;
+}
+
+.groups-membership,
+.groups-membership-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+}
+
+.groups-membership {
+  justify-content: space-between;
+}
+
+.groups-membership-actions {
+  gap: 0.5rem;
+}
+
+.groups-request-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin-top: 0.625rem;
+}
+
+.groups-request-actions > :is(button, a) {
+  min-height: 44px;
+  min-width: 0;
+  padding-inline: 0.375rem;
+  font-size: 0.8125rem;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.groups-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.groups-filters > select {
+  width: 100%;
+  min-width: 0;
+}
+
+.groups-filters > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.student-groups-page .groups-container-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.student-groups-page .groups-container-panel > .groups-toolbar {
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.groups-browse-title {
+  margin-bottom: 0.625rem;
+}
+
+.groups-discovery-list,
+.groups-mobile-list {
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.groups-discovery-list {
+  display: flex;
+}
+
+.groups-mobile-list,
+.groups-discovery-roll-call {
+  display: none;
+}
+
+.student-groups-page :is(#browse-course-groups, #pending-group-requests, .group-action-feedback, #group-join-reason, input[type="search"]) {
+  scroll-margin-block: 1.25rem;
+}
+
+.group-discovery-row {
+  border-radius: var(--radius-md);
+}
+
+.group-discovery-row > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.75rem;
+  padding: 0.625rem 0.75rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.group-discovery-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.group-discovery-row > summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+.group-discovery-row[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.group-discovery-details {
+  border-top: 1px solid var(--border-rule);
+  padding: 0.625rem 0.75rem;
+}
+
+@media (min-width: 1025px) {
+  .group-discovery-row > summary {
+    grid-template-columns: auto minmax(0, 1fr) minmax(8rem, auto) minmax(8rem, auto);
+    padding-inline: 1rem;
+  }
+
+  .groups-discovery-roll-call {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .groups-discovery-mobile-minimum {
+    display: none;
+  }
+
+  .group-discovery-row > summary > .badge {
+    justify-self: end;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -1216,87 +1379,16 @@
     gap: 1rem;
   }
 
-  .student-groups-page > .page-header {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    padding: 0;
-    border: 0;
-  }
-
-  .student-groups-page > .groups-overview,
-  .student-groups-page .groups-header-actions,
-  .student-groups-page .groups-toolbar-auto-assign {
-    display: none !important;
-  }
-
-  .groups-student-mobile {
-    display: block;
-  }
-
-  .groups-browse-title {
-    margin-bottom: 0.625rem;
-  }
-
-  .student-groups-page .groups-container-panel > .toolbar {
-    margin-bottom: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .student-groups-page .groups-container-panel > .toolbar > div {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
-    gap: 0.5rem !important;
-  }
-
-  .student-groups-page .groups-container-panel > .toolbar > div > * {
-    min-width: 0 !important;
-  }
-
-  .student-groups-page .groups-container-panel > .toolbar > div > :not(:is(div:first-child, select)) {
-    grid-column: 1 / -1;
-  }
-
-  .student-groups-page :is(#browse-course-groups, #pending-group-requests, .group-action-feedback, #group-join-reason) {
-    scroll-margin-block: 5rem;
-  }
-
-  .group-discovery-row {
-    border-radius: var(--radius-md);
-  }
-
-  .group-discovery-row > summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 3.75rem;
-    padding: 0.625rem 0.75rem;
-    list-style: none;
-    cursor: pointer;
-  }
-
-  .group-discovery-row > summary::-webkit-details-marker {
+  .student-groups-page > .groups-course-heading {
     display: none;
   }
 
-  .group-discovery-row > summary:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: -3px;
-    border-radius: inherit;
+  .groups-mobile-create {
+    display: block;
   }
 
-  .group-discovery-row[open] > summary > svg {
-    transform: rotate(180deg);
-  }
-
-  .group-discovery-details {
-    border-top: 1px solid var(--border-rule);
-    padding: 0.625rem 0.75rem;
+  .groups-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
   }
 
   .sidebar-mobile-header {
