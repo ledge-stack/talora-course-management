@@ -54,7 +54,7 @@ export default async function Dashboard() {
             </Link>
           )}
           <section className="study-section">
-            <div className="study-heading">
+            <div className="study-heading home-courses-heading">
               <h2>Your courses</h2>
               <div className="home-course-actions">{(isRep || isAdmin) && <div className="home-management"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
               <Link href={courses.length ? '/courses' : '/enroll'} className="btn-secondary">
@@ -74,7 +74,7 @@ export default async function Dashboard() {
       db.notification.findMany({
         where: { userId: scope.userId, deliveryStatus: 'DELIVERED' },
         orderBy: { createdAt: 'desc' },
-        take: 4,
+        take: 3,
       }),
       db.groupMembership.findFirst({
         where: { offeringId: offering.id, studentId: scope.userId, archivedAt: null, group: { status: { not: 'ARCHIVED' } } },
@@ -112,7 +112,7 @@ export default async function Dashboard() {
         }
         eventsByCourse.forEach((events, id) => {
           const next = nextTimetableEvent(events, now);
-          if (next) courseDetails.set(id, `${timetableDays[next.dayOfWeek - 1]} ${next.startTime}`);
+          if (next) courseDetails.set(id, `${timetableDays[next.dayOfWeek - 1]?.slice(0, 3)} ${next.startTime}`);
         });
       }
       const enrolledIds = studentCourses.filter(course => course.status === 'ACTIVE').map(course => course.offering.id);
@@ -131,13 +131,12 @@ export default async function Dashboard() {
     return <DashboardLoadError />;
   }
 
-  const latestNotif = recentActivity[0] ?? null;
 
   return (
     <div className="student-home home-dashboard">
 
       <section className="study-section home-course-section">
-        <div className="study-heading"><h2>Your courses</h2><div className="home-course-actions">
+        <div className="study-heading home-courses-heading"><h2>Your courses</h2><div className="home-course-actions">
           {(isRep || isAdmin) && <div className="home-management"><ManagementLinks isRep={isRep} isAdmin={isAdmin} /></div>}
           <Link href="/courses" className="btn-secondary">All courses</Link>
         </div></div>
@@ -155,33 +154,26 @@ export default async function Dashboard() {
               <>
                 <p>{nextClass.title}</p>
                 <p>{timetableDays[nextClass.dayOfWeek - 1]} · {nextClass.startTime}–{nextClass.endTime} EAT{nextClass.location ? ` · ${nextClass.location}` : ''}</p>
-                <Link href={`/timetable?event=${encodeURIComponent(nextClass.id)}`}>Open timetable</Link>
+                <Link href={`/timetable?event=${encodeURIComponent(nextClass.id)}`} className="home-card-action">Open timetable <ChevronRight size={16} aria-hidden="true" /></Link>
               </>
             ) : <p>No upcoming class to show for this semester.</p>}
           </section>
           <section className="study-panel">
             <h3>Upcoming coursework</h3>
             {studentDeadline ? (
-              <><Link href={`/assignments/${studentDeadline.id}`}>{studentDeadline.title}</Link>
+              <><Link className="home-card-action" href={`/assignments/${studentDeadline.id}`}>{studentDeadline.title}<ChevronRight size={16} aria-hidden="true" /></Link>
                 <p>Due {courseDate.format(studentDeadline.dueDate)} EAT</p></>
             ) : <p>No upcoming coursework to show for this semester.</p>}
           </section>
         </div>
       </section>
 
-      {/* ── Group and update cards ──────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
-
-        {/* My Group dispatch */}
-        <div className="ledger-panel" style={{ padding: '1.375rem 1.5rem' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.875rem' }}>
-            My group
-          </div>
+      <div className="home-dispatch">
+        <div className="ledger-panel home-dispatch-card">
+          <h2>My group</h2>
           {myGroup ? (
             <>
-              <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.375rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--color-text-primary)', marginBottom: '1rem' }}>
-                {myGroup.name}
-              </div>
+              <h3>{myGroup.name}</h3>
               <div className="roster-dots" style={{ marginBottom: '1rem' }}>
                 {myGroup.memberships.map((_: any, i: number) => (
                   <span key={i} className="roster-dot filled complete" />
@@ -209,62 +201,30 @@ export default async function Dashboard() {
             </>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', color: 'var(--color-text-muted)' }}>No group yet.</div>
+              <h3>No group yet</h3>
               <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.6 }}>You haven't claimed a slot in any group for this offering.</div>
               <a href="/groups" className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: '0.8125rem', padding: '0.4rem 0.875rem' }}>Find a group →</a>
             </div>
           )}
         </div>
 
-        {/* Latest notification dispatch */}
-        <div className="ledger-panel" style={{ padding: '1.375rem 1.5rem' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--color-text-muted)', marginBottom: '0.875rem' }}>
-            Latest update
-          </div>
-          {latestNotif ? (
+        <section className="ledger-panel home-dispatch-card">
+          <h2>Latest updates</h2>
+          {recentActivity.length ? (
             <>
-              <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--color-text-primary)', marginBottom: '0.5rem', lineHeight: 1.3 }}>
-                {latestNotif.title}
-              </div>
-              {latestNotif.body && (
-                <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.6, marginBottom: '0.75rem', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as any}>
-                  {latestNotif.body}
-                </div>
-              )}
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-muted)' }}>
-                {new Date(latestNotif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-              </div>
-              <a href="/notifications" className="btn-inline" style={{ marginTop: '0.75rem', display: 'inline-flex' }}>All notifications →</a>
+              <ul className="home-updates-list">
+                {recentActivity.map(item => (
+                  <li key={item.id}>
+                    <h3>{item.title}</h3>
+                    <time dateTime={item.createdAt.toISOString()}>{courseDate.format(item.createdAt)} EAT</time>
+                  </li>
+                ))}
+              </ul>
+              <Link className="home-card-action" href="/notifications">All notifications <ChevronRight size={16} aria-hidden="true" /></Link>
             </>
-          ) : (
-            <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', color: 'var(--color-text-muted)' }}>
-              Nothing new.
-            </div>
-          )}
-        </div>
+          ) : <p>No recent updates.</p>}
+        </section>
       </div>
-
-      {/* ── Recent notifications ──────────── */}
-      {recentActivity.length > 1 && (
-        <div className="ledger-panel" style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '1rem 1.25rem 0.75rem', borderBottom: '1px solid var(--border-rule)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>Notifications</div>
-            <a href="/notifications" className="btn-inline" style={{ fontSize: '0.75rem' }}>All →</a>
-          </div>
-          <div>
-            {recentActivity.slice(1).map((item: any) => (
-              <div key={item.id} style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid var(--border-rule)', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--border-strong)', flexShrink: 0, marginTop: '0.375rem' }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '0.875rem', color: 'var(--color-text-primary)', marginBottom: '0.125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-muted)' }}>{new Date(item.createdAt).toLocaleDateString()}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }

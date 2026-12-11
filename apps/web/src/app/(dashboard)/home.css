@@ -73,3 +73,39 @@
 @media (min-width: 768px) {
   .home-course-detail { color: var(--color-text-secondary); font-size: .8125rem; }
 }
+
+.student-home .home-course-count-1 { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) {
+  .student-home .home-course-count-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.home-dispatch {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start; gap: 1rem;
+}
+.home-dispatch-card { padding: 1rem; min-inline-size: 0; }
+.home-dispatch-card h2 { margin: 0 0 .625rem; font-size: 1.125rem; }
+.home-dispatch-card h3 { margin: 0 0 .5rem; font-size: 1rem; overflow-wrap: anywhere; }
+.home-updates-list { margin: 0; padding: 0; list-style: none; }
+.home-updates-list li { padding-block: .5rem; border-block-start: 1px solid var(--border-subtle); }
+.home-updates-list h3 { margin: 0; }
+.home-updates-list time { color: var(--color-text-secondary); font-size: .8125rem; }
+.student-home .study-panel a.home-card-action:any-link,
+.student-home .home-dispatch-card a.home-card-action:any-link {
+  display: inline-flex; align-items: center; gap: .375rem; min-block-size: 44px;
+  text-decoration: none; color: var(--color-primary); font-weight: 650;
+}
+.home-card-action svg { flex: none; }
+.student-home .study-panel a.home-card-action:any-link:hover,
+.student-home .home-dispatch-card a.home-card-action:any-link:hover { text-decoration: underline; }
+
+@media (max-width: 767px) {
+  .student-home .home-courses-heading { gap: .25rem .5rem; }
+  .student-home .home-courses-heading h2 { font-size: 1rem; }
+  .home-courses-heading .home-course-actions { gap: .25rem; }
+  .home-courses-heading .home-course-actions a { padding-inline: .5rem; font-size: .75rem; min-block-size: 44px; }
+  .home-courses-heading .home-rep-link svg { inline-size: .75rem; }
+  .home-course-cards .home-course-detail { white-space: nowrap; max-inline-size: none; }
+  .workspace-home .content-wrapper::after {
+    block-size: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
