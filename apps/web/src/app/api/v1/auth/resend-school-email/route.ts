@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     if (!scopeHeader) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
     const scope = await loadCurrentScope(scopeHeader);
     if (!(await rateLimit(`school-email-resend:${scope.userId}`, 3, 60 * 60 * 1000)).success) {
-      return NextResponse.json({ code: 'TOO_MANY_REQUESTS' }, { status: 429 });
+      return NextResponse.json({ code: 'TOO_MANY_REQUESTS', message: 'Too many code requests. Try again later.' }, { status: 429 });
     }
     const user = await db.user.findUnique({ where: { id: scope.userId }, select: {
       fullName: true,
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       subject: 'Verify your school webmail for Talora',
       html: `<p>Hi ${escapeHtml(user.fullName)},</p><p>Your school webmail verification code is <strong>${otp}</strong>. It expires in 15 minutes. This verifies mailbox access only, not your student or registration numbers.</p>`,
     });
-    if (!result.success) return NextResponse.json({ code: 'EMAIL_DELIVERY_FAILED' }, { status: 503 });
+    if (!result.success) return NextResponse.json({ code: 'EMAIL_DELIVERY_FAILED', message: 'Talora could not send a code to your school webmail. Try again later.' }, { status: 503 });
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });

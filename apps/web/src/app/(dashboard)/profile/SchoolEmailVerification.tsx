@@ -25,7 +25,10 @@ export default function SchoolEmailVerification({ schoolEmail, verified, returnT
         body: JSON.stringify(schoolEmail ? {} : { schoolEmail: address }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || 'Could not send verification code');
+      if (!response.ok) {
+        if (!schoolEmail && data.code === 'EMAIL_DELIVERY_FAILED') router.refresh();
+        throw new Error(data.message || 'Could not send verification code');
+      }
       setMessage('Check your school webmail for a 6-digit code.');
       if (!schoolEmail) router.refresh();
     } catch (cause) {
