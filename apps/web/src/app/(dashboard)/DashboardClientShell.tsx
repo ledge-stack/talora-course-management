@@ -41,7 +41,7 @@ export default function DashboardClientShell({
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
   const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
   const isHome = pathname === '/';
-  const isGroups = pathname === '/groups';
+  const isGroups = pathname === '/groups' || pathname === '/groups/mine';
   const isGroupsArea = isGroups || pathname.startsWith('/groups/');
   const isClassRep = pathname === '/class-rep';
   const isSchedule = pathname === '/timetable';
@@ -231,7 +231,7 @@ export default function DashboardClientShell({
                 account.querySelector('summary')?.focus();
               }
             }}>
-              <h1>Groups</h1>
+              <h1>{breadcrumb.title}</h1>
               {topbarContent}
               {courseSwitcher}
             </header>

@@ -1,212 +1,223 @@
 import { notFound } from 'next/navigation';
 import { loadCurrentScope } from '@/lib/authorization';
-import React from 'react';
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { db } from '@talora/database';
-import type { UserScope } from '@talora/auth';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
-import { courseSectionPath } from '@/lib/student-courses';
+import { courseDate, courseSectionPath } from '@/lib/student-courses';
+import './my-group.css';
 
 export const dynamic = 'force-dynamic';
 
+type Coursework = {
+  id: string;
+  title: string;
+  dueDate: Date;
+  submissions: { submittedAt: Date; student: { fullName: string } }[];
+};
+
+function CourseworkList({ items, submitted = false }: { items: Coursework[]; submitted?: boolean }) {
+  return (
+    <ul className="my-group-list">
+      {items.map(item => {
+        const submission = item.submissions[0];
+        return (
+          <li key={item.id}>
+            <Link href={`/assignments/${encodeURIComponent(item.id)}`} className="my-group-assignment-link">
+              <span>
+                <strong>{item.title}</strong>
+                <span className="my-group-muted">
+                  {submitted && submission ? (
+                    <>Submitted <time dateTime={submission.submittedAt.toISOString()}>{courseDate.format(submission.submittedAt)}</time> by {submission.student.fullName}</>
+                  ) : (
+                    <>Due <time dateTime={item.dueDate.toISOString()}>{courseDate.format(item.dueDate)}</time></>
+                  )}
+                </span>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default async function MyGroupPage({ searchParams }: { searchParams?: Promise<{ offering?: string | string[] }> }) {
   const scopeHeader = (await headers()).get('x-user-scope');
+  if (!scopeHeader) return <p className="ledger-panel p-4">Sign in to view your group.</p>;
 
-  if (!scopeHeader) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
-        <header className="page-header">
-          <div>
-            <h1>My group</h1>
-            <p>Please log in to view your group.</p>
-          </div>
-        </header>
-      </div>
-    );
-  }
-
-  const scope = await loadCurrentScope(scopeHeader) as UserScope;
+  const scope = await loadCurrentScope(scopeHeader);
   const requested = (await searchParams)?.offering;
   const offering = await resolveAuthorizedOffering(scope, requested);
   if (requested !== undefined && !offering) notFound();
 
   if (!offering) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
-        <header className="page-header">
-          <div>
-            <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>My group</div>
-            <h1>No course selected</h1>
-            <p>Enroll in a course unit to see your group here.</p>
-          </div>
-        </header>
-        <Link href="/enroll" className="btn-primary" style={{ width: 'fit-content', textDecoration: 'none' }}>
-          Enroll in course units
-        </Link>
-      </div>
+      <section className="my-group-panel ledger-panel">
+        <h2>No course selected</h2>
+        <p className="my-group-muted">Choose a course offering or explore courses you can enroll in.</p>
+        <Link href="/enroll" className="btn-primary min-h-[44px]">Explore courses</Link>
+      </section>
     );
   }
 
-  const offeringName = `${offering.term.name} · ${offering.unit.title} · ${offering.class.name}`;
-
-  const membership = await db.groupMembership.findUnique({
-    where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } },
-    include: {
-      group: {
-        include: {
-          memberships: { where: { archivedAt: null }, include: { student: true }, orderBy: { joinedAt: 'asc' } },
+  const courseLabel = [offering.unit.code, offering.unit.title, offering.class.name].filter(Boolean).join(' · ');
+  const groupsHref = courseSectionPath('groups', offering.id);
+  const requestsHref = `${groupsHref}#pending-group-requests`;
+  const [membership, requests] = await Promise.all([
+    db.groupMembership.findUnique({
+      where: { studentId_activeOfferingId: { studentId: scope.userId, activeOfferingId: offering.id } },
+      select: {
+        archivedAt: true,
+        group: {
+          select: {
+            id: true, name: true, leaderId: true, status: true,
+            memberships: {
+              where: { archivedAt: null },
+              select: { id: true, studentId: true, student: { select: { fullName: true } } },
+              orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+            },
+          },
         },
       },
-    },
-  });
+    }),
+    db.groupChangeRequest.findMany({
+      where: { studentId: scope.userId, status: 'PENDING', group: { offeringId: offering.id } },
+      select: { id: true, groupId: true, targetGroupId: true, group: { select: { name: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
 
-  if (!membership) {
+  const group = membership && !membership.archivedAt && membership.group.status !== 'ARCHIVED' ? membership.group : null;
+  if (!group) {
+    const joins = requests.filter(request => !request.targetGroupId);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
-        <header className="page-header">
-          <div>
-            <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>My group</div>
-            <h1>{offeringName}</h1>
-          </div>
-        </header>
-        <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
-          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '1.5rem' }}>
-            You haven't claimed a slot in a group for this offering yet.
-          </p>
-          <Link href={courseSectionPath('groups', offering.id)} className="btn-primary">Find a group</Link>
-        </div>
+      <div className="my-group">
+        <p className="my-group-muted">{courseLabel}</p>
+        <section className="my-group-panel ledger-panel">
+          <h2>{joins.length > 0 ? 'Join request pending' : 'You haven’t joined a group'}</h2>
+          {joins.length > 0 ? (
+            <>
+              <ul className="my-group-list">
+                {joins.map(request => <li key={request.id}>Waiting for approval to join {request.group.name}.</li>)}
+              </ul>
+              <Link href={requestsHref} className="btn-primary min-h-[44px]">View pending requests</Link>
+            </>
+          ) : (
+            <>
+              <p className="my-group-muted">Browse open groups or request to join a group that reviews new members.</p>
+              <Link href={groupsHref} className="btn-primary min-h-[44px]">Find a group</Link>
+            </>
+          )}
+        </section>
       </div>
     );
   }
 
-  const group = membership.group;
-
-  // Every assignment for this offering, alongside whether THIS group has submitted it —
-  // this is the query the old per-student Submission model couldn't answer correctly.
-  const assignments: any[] = await db.assignment.findMany({
-    where: { offeringId: offering.id },
-    orderBy: { dueDate: 'asc' },
-    include: {
-      submissions: {
-        where: { groupId: group.id },
-        include: { student: { select: { fullName: true } } },
+  const transfers = requests.filter(request => request.groupId === group.id && request.targetGroupId);
+  const [assignments, destinations] = await Promise.all([
+    db.assignment.findMany({
+      where: { offeringId: offering.id },
+      orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true, title: true, dueDate: true,
+        submissions: { where: { groupId: group.id }, select: { submittedAt: true, student: { select: { fullName: true } } } },
       },
-    },
-  });
+    }),
+    transfers.length > 0 ? db.group.findMany({
+      where: { offeringId: offering.id, id: { in: transfers.flatMap(request => request.targetGroupId ? [request.targetGroupId] : []) } },
+      select: { id: true, name: true },
+    }) : [],
+  ]);
 
+  const names = new Map(destinations.map(destination => [destination.id, destination.name]));
   const now = new Date();
-  const todo = assignments.filter(a => a.submissions.length === 0 && new Date(a.dueDate) >= now);
-  const overdue = assignments.filter(a => a.submissions.length === 0 && new Date(a.dueDate) < now);
-  const done = assignments.filter(a => a.submissions.length > 0);
-
-  const formatDue = (d: Date) => new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const upcoming = assignments.filter(item => item.submissions.length === 0 && item.dueDate >= now);
+  const overdue = assignments.filter(item => item.submissions.length === 0 && item.dueDate < now);
+  const submitted = assignments.filter(item => item.submissions.length > 0)
+    .sort((a, b) => b.submissions[0].submittedAt.getTime() - a.submissions[0].submittedAt.getTime());
+  const featured = upcoming[0] ?? overdue[0] ?? submitted[0];
+  const otherOverdue = overdue.filter(item => item.id !== featured?.id);
+  const history = submitted.filter(item => item.id !== featured?.id);
+  const roster = [...group.memberships].sort((a, b) => Number(b.studentId === group.leaderId) - Number(a.studentId === group.leaderId));
+  const featuredSubmission = featured?.submissions[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minHeight: '100%' }}>
-      <header className="page-header">
-        <div>
-          <div className="eyebrow" style={{ marginBottom: '0.375rem' }}>My group</div>
-          <h1>{group.name}</h1>
-          <p>{offeringName}</p>
-        </div>
-        <Link href={courseSectionPath('groups', offering.id)} className="btn-secondary" style={{ textDecoration: 'none' }}>All groups</Link>
+    <div className="my-group">
+      <header className="my-group-identity">
+        <h2>{group.name}</h2>
+        <p className="my-group-muted">{courseLabel}</p>
       </header>
 
-      {/* Roll call */}
-      <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-          <div className="eyebrow">Roll call</div>
-          <div className="roster-dots">
-            {group.memberships.map((_: any, i: number) => (
-              <span key={i} className="roster-dot filled complete" />
-            ))}
-            <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', marginLeft: '0.375rem', fontFamily: 'var(--font-mono)' }}>
-              {group.memberships.length} claimed
-            </span>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {group.memberships.map((m: any) => {
-            const isLeader = m.studentId === group.leaderId;
-            return (
-              <div key={m.id} className={`roster-slot claimed ${isLeader ? 'leader' : ''}`}>
-                <span className="roster-slot-mark">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </span>
-                <span className="flex-1 min-w-0 truncate font-medium">{m.student?.fullName || 'Unknown student'}</span>
-                {isLeader && <span className="leader-tag shrink-0">Leader</span>}
+      <div className="my-group-grid">
+        <section className="my-group-panel ledger-panel" aria-labelledby="my-group-coursework">
+          <h2 id="my-group-coursework">{featuredSubmission ? 'Latest submission' : upcoming.length > 0 ? 'Next deadline' : 'Group coursework'}</h2>
+          {featured ? (
+            <>
+              <div>
+                <p className={`badge ${featuredSubmission ? 'badge-success' : featured.dueDate < now ? 'badge-danger' : 'badge-subtle'}`}>
+                  {featuredSubmission ? 'Submitted' : featured.dueDate < now ? 'Overdue' : 'Not submitted'}
+                </p>
+                <h3>{featured.title}</h3>
+                <p className="my-group-muted">
+                  {featuredSubmission ? <>Submitted <time dateTime={featuredSubmission.submittedAt.toISOString()}>{courseDate.format(featuredSubmission.submittedAt)}</time> by {featuredSubmission.student.fullName}</>
+                    : <>Due <time dateTime={featured.dueDate.toISOString()}>{courseDate.format(featured.dueDate)}</time></>}
+                </p>
               </div>
-            );
-          })}
-        </div>
+              <Link href={`/assignments/${encodeURIComponent(featured.id)}`} className="btn-primary min-h-[44px]">Open assignment</Link>
+            </>
+          ) : <p className="my-group-muted">No assignments have been posted for this course yet.</p>}
+          {upcoming.length > 1 && <>
+            <h3>Later deadlines</h3>
+            <CourseworkList items={upcoming.slice(1)} />
+          </>}
+        </section>
+
+        {(otherOverdue.length > 0 || transfers.length > 0) && (
+          <section className="my-group-panel ledger-panel" aria-labelledby="my-group-attention">
+            <h2 id="my-group-attention">Needs attention</h2>
+            {otherOverdue.length > 0 && <>
+              <h3 className="my-group-overdue">Overdue and not submitted</h3>
+              <CourseworkList items={otherOverdue} />
+            </>}
+            {transfers.length > 0 && <>
+              <h3>Pending transfers</h3>
+              <ul className="my-group-list">
+                {transfers.map(request => <li key={request.id}>Waiting for approval to transfer to {names.get(request.targetGroupId ?? '') ?? 'another group'}.</li>)}
+              </ul>
+              <p className="my-group-muted">You stay in {group.name} while your request is under review.</p>
+              <Link href={requestsHref} className="btn-secondary min-h-[44px]">Manage requests</Link>
+            </>}
+          </section>
+        )}
+
+        <section className="my-group-panel my-group-roster ledger-panel" aria-labelledby="my-group-roster">
+          <div className="my-group-roster-heading">
+            <h2 id="my-group-roster">Team members</h2>
+            <span className="my-group-muted">{roster.length} of {offering.maxGroupSize} members</span>
+          </div>
+          <ul className="my-group-list">
+            {roster.map(member => (
+              <li className="my-group-member" key={member.id}>
+                <span>{member.student.fullName}</span>
+                {member.studentId === group.leaderId && <span className="leader-tag">Leader</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
 
-      {/* To-dos */}
-      <div className="ledger-panel" style={{ padding: '1.5rem' }}>
-        <div className="eyebrow" style={{ marginBottom: '1.25rem' }}>To-dos</div>
+      {history.length > 0 && (
+        <details className="my-group-panel my-group-history ledger-panel">
+          <summary><ChevronDown size={16} aria-hidden="true" /> Submission history <span className="badge badge-subtle">{history.length}</span></summary>
+          <CourseworkList items={history} submitted />
+        </details>
+      )}
 
-        {assignments.length === 0 ? (
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>No assignments have been posted for this course yet.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {overdue.length > 0 && (
-              <div>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-danger)', marginBottom: '0.625rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Overdue — not submitted</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {overdue.map(a => (
-                    <Link key={a.id} href={`/assignments/${a.id}`} style={{ textDecoration: 'none' }}>
-                      <div className="roster-slot open" style={{ borderColor: 'var(--color-danger)', color: 'var(--color-text-primary)' }}>
-                        <span className="flex-1 min-w-0 truncate font-medium">{a.title}</span>
-                        <span className="reg-number" style={{ color: 'var(--color-danger)' }}>{formatDue(a.dueDate)}</span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {todo.length > 0 && (
-              <div>
-                <div className="eyebrow" style={{ marginBottom: '0.625rem' }}>Pending</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {todo.map(a => (
-                    <Link key={a.id} href={`/assignments/${a.id}`} style={{ textDecoration: 'none' }}>
-                      <div className="roster-slot open">
-                        <span className="flex-1 min-w-0 truncate font-medium" style={{ color: 'var(--color-text-primary)' }}>{a.title}</span>
-                        <span className="reg-number">{formatDue(a.dueDate)}</span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {done.length > 0 && (
-              <div>
-                <div className="eyebrow" style={{ marginBottom: '0.625rem' }}>Submitted</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {done.map(a => {
-                    const sub = a.submissions[0];
-                    return (
-                      <Link key={a.id} href={`/assignments/${a.id}`} style={{ textDecoration: 'none' }}>
-                        <div className="roster-slot claimed">
-                          <span className="roster-slot-mark">
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                          </span>
-                          <span className="flex-1 min-w-0 truncate font-medium">{a.title}</span>
-                          {sub?.student?.fullName && (
-                            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', flexShrink: 0 }}>by {sub.student.fullName}</span>
-                          )}
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+      <div className="my-group-footer">
+        <Link href={groupsHref} className="btn-secondary min-h-[44px]">Browse course groups</Link>
       </div>
     </div>
   );
