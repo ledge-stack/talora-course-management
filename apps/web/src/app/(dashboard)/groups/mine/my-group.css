@@ -1,0 +1,109 @@
+.my-group {
+  display: grid;
+  gap: 1rem;
+}
+
+.my-group-identity h2 {
+  font: 700 clamp(1.25rem, 3vw, 1.75rem)/1.2 var(--font-sans);
+}
+
+.my-group-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.my-group-panel {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.my-group-panel h2 {
+  font: 700 1.125rem/1.3 var(--font-sans);
+}
+
+.my-group-panel h3 {
+  font: 650 1rem/1.35 var(--font-sans);
+}
+
+.my-group-panel .badge + h3,
+.my-group-identity .my-group-muted {
+  margin-top: 0.375rem;
+}
+
+.my-group-overdue { color: var(--color-danger); }
+
+.my-group-muted {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.my-group-list,
+.my-group-roster-heading {
+  width: 100%;
+}
+
+.my-group-list > li + li {
+  border-top: 1px solid var(--border-rule);
+}
+
+.my-group-roster-heading,
+.my-group-member,
+.my-group-assignment-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+}
+
+.my-group-member {
+  min-height: 40px;
+  padding-block: 0.375rem;
+}
+
+.my-group-assignment-link {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  padding-block: 0.5rem;
+  color: var(--color-text-primary);
+}
+
+.my-group-assignment-link:hover strong {
+  text-decoration: underline;
+}
+
+.my-group-assignment-link svg,
+.my-group-history summary svg {
+  flex: none;
+}
+
+.my-group-history summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  list-style: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.my-group-history summary::-webkit-details-marker { display: none; }
+.my-group-history[open] summary svg { rotate: 180deg; }
+
+@media (min-width: 1025px) {
+  .my-group-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .my-group-roster {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

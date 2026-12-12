@@ -28,7 +28,7 @@ export default function CourseSwitcher({
   const router = useRouter();
   const pathname = usePathname();
   const isTimetable = pathname === '/timetable';
-  const isGroups = pathname === '/groups';
+  const isGroups = pathname === '/groups' || pathname === '/groups/mine';
   const searchParams = useSearchParams();
   const selectedId = (isGroups ? searchParams?.get('offering') : null) || activeOfferingId;
   const [isUpdating, setIsUpdating] = useState(false);
