@@ -1,6 +1,18 @@
-.my-group {
+.my-group,
+.my-group-column {
   display: grid;
   gap: 1rem;
+}
+
+.my-group-empty { max-width: 36rem; }
+
+.my-group-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  overflow-wrap: anywhere;
 }
 
 .my-group-identity h2 {
@@ -72,10 +84,11 @@
   min-height: 44px;
   padding-block: 0.5rem;
   color: var(--color-text-primary);
+  text-decoration: none;
 }
 
 .my-group-assignment-link:hover strong {
-  text-decoration: underline;
+  color: var(--color-primary);
 }
 
 .my-group-assignment-link svg,
@@ -102,8 +115,4 @@
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 
-  .my-group-roster {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
 }

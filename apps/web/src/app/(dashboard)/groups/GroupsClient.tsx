@@ -13,6 +13,8 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal, PromptModal } from '@/components/ui/Modals';
 import ClassSettingsModal from './ClassSettingsModal';
 import AssignUngroupedDnD from './AssignUngroupedDnD';
+import { ConfirmGroupCancellation, PendingGroupRequests } from './PendingGroupRequests';
+import { cancelPendingGroupRequest, loadPendingGroupLeaderContact } from './pending-request-actions';
 import ArchiveGroupDialog from './ArchiveGroupDialog';
 import {
   canShowLeaderContactInJoinContext,
@@ -204,12 +206,10 @@ export default function GroupsClient({
     setLoadingContactFor(groupId);
     setContactErrors(prev => ({ ...prev, [groupId]: '' }));
     try {
-      const response = await fetch(`/api/v1/groups/${groupId}/contact`);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load leader contact');
-      setLeaderContacts(prev => ({ ...prev, [groupId]: result.data?.phoneNumber || null }));
-    } catch (error: any) {
-      setContactErrors(prev => ({ ...prev, [groupId]: error.message || 'Could not load leader contact' }));
+      const phoneNumber = await loadPendingGroupLeaderContact(groupId);
+      setLeaderContacts(prev => ({ ...prev, [groupId]: phoneNumber }));
+    } catch (error) {
+      setContactErrors(prev => ({ ...prev, [groupId]: error instanceof Error ? error.message : 'Could not load leader contact.' }));
     } finally {
       setLoadingContactFor(null);
     }
@@ -473,9 +473,7 @@ export default function GroupsClient({
     setLoading(true);
     setJoinError('');
     try {
-      const response = await fetch(`/api/v1/group-change-requests/${cancelTarget}`, { method: 'DELETE' });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.status !== 'CANCELLED') throw new Error(result.error || 'Could not cancel the request. Reload and try again.');
+      await cancelPendingGroupRequest(cancelTarget);
       const cancelled = ownRequests.find(item => item.id === cancelTarget);
       setOwnRequests(current => current.filter(item => item.id !== cancelTarget));
       if (cancelled) setPendingGroupIds(current => current.filter(id => id !== cancelled.groupId));
@@ -751,55 +749,28 @@ export default function GroupsClient({
           )}
         </div>
       </section>}
-      {pendingGroupIds.length > 0 && <section className="ledger-panel p-4" id="pending-group-requests" aria-label="Your pending requests">
-        <h2 ref={pendingRequestHeadingRef} tabIndex={-1} className="font-sans text-lg font-semibold">Your pending group requests</h2>
-        <p className="mt-1 text-sm text-text-secondary">
-          {isUserInGroup ? 'You stay in your current group while a request is under review.' : 'You can cancel a request while it’s under review.'}
-        </p>
-        <ul>{pendingGroupIds.map(groupId => {
-          const targetGroup = localGroups.find(group => group.id === groupId);
-          const requestType = groupId === userGroupId ? 'Leave' : isUserInGroup ? 'Transfer to' : 'Join';
-          const showContact = !userGroupId && targetGroup && canShowLeaderContactInJoinContext(targetGroup, {
-            isOwnGroup: false,
-            isUserInGroup: !!userGroupId,
-            isPending: true,
-          });
-          const ownRequest = ownRequests.find(item => item.groupId === groupId);
-          const contact = leaderContacts[groupId];
-          const contactLoaded = Object.prototype.hasOwnProperty.call(leaderContacts, groupId);
-          return (
-            <li key={groupId} className="py-2 border-t border-border-subtle first:border-t-0">
-              <div className="font-medium break-words">
-                {targetGroup ? `${requestType} ${targetGroup.name}` : 'Group request'} — Pending
-              </div>
-              {targetGroup && <div className="text-xs text-text-secondary">Leader: {targetGroup.leader}</div>}
-              <div className="groups-request-actions">
-                {showContact && (!contactLoaded ? (
-                  <button type="button" className="btn-secondary" onClick={() => handleShowLeaderContact(groupId)}
-                    disabled={loadingContactFor === groupId}>
-                    {loadingContactFor === groupId ? 'Loading contact…' : 'Show leader contact'}
-                  </button>
-                ) : contact && (
-                  <a href={`tel:${contact}`} className="btn-secondary">Call leader ({contact})</a>
-                ))}
-                {ownRequest && (
-                  <button type="button" className="btn-ghost groups-cancel-request" disabled={loading}
-                    onClick={() => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(ownRequest.id); }}>
-                    Cancel request
-                  </button>
-                )}
-              </div>
-              {showContact && contactLoaded && !contact && <p role="status" className="mt-2 text-xs text-text-secondary">No verified phone number available.</p>}
-              {showContact && contactErrors[groupId] && <p role="status" className="mt-2 text-xs text-text-secondary">{contactErrors[groupId]}</p>}
-            </li>
-          );
-        })}</ul>
-      </section>}
-      {cancelTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm request cancellation">
-        <h2 className="text-lg font-semibold">Cancel this pending request?</h2>
-        <p>{isUserInGroup ? 'Your current membership stays the same. ' : ''}You can submit a new request later.</p>
-        <div className="flex flex-wrap gap-2 mt-3"><button type="button" className="btn-primary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => void cancelOwnRequest()}>{loading ? 'Cancelling…' : 'Confirm cancellation'}</button><button type="button" className="btn-secondary" style={{ minHeight: '44px' }} disabled={loading} onClick={() => setCancelTarget(null)}>Keep request</button></div>
-      </section>}
+      <PendingGroupRequests
+        rows={pendingGroupIds.map(groupId => {
+          const group = localGroups.find(item => item.id === groupId);
+          const type = groupId === userGroupId ? 'Leave' : isUserInGroup ? 'Transfer to' : 'Join';
+          return {
+            groupId,
+            label: group ? `${type} ${group.name}` : 'Group request',
+            leader: group?.leader,
+            requestId: ownRequests.find(item => item.groupId === groupId)?.id,
+            showContact: !!group && canShowLeaderContactInJoinContext(group, {
+              isOwnGroup: groupId === userGroupId, isUserInGroup, isPending: true,
+            }),
+          };
+        })}
+        isUserInGroup={isUserInGroup} headingRef={pendingRequestHeadingRef}
+        leaderContacts={leaderContacts} contactErrors={contactErrors} loadingContactFor={loadingContactFor}
+        loading={loading} onContact={handleShowLeaderContact}
+        onCancel={id => { setJoinError(''); setJoinNotice(''); setLeaveTarget(null); setCancelTarget(id); }}
+      />
+      <ConfirmGroupCancellation confirming={!!cancelTarget} confirmationRef={exitConfirmationRef}
+        isUserInGroup={isUserInGroup} loading={loading} onConfirm={() => void cancelOwnRequest()}
+        onKeep={() => { setCancelTarget(null); pendingRequestHeadingRef.current?.focus(); }} />
       {leaveTarget && <section ref={exitConfirmationRef} tabIndex={-1} className="ledger-panel p-4" aria-label="Confirm leaving group">
         <h2 className="text-lg font-semibold">Leave {localGroups.find(group => group.id === leaveTarget)?.name || 'this group'}?</h2>
         <p>You lose access to its member list and group submissions. Your course enrollment stays active. A leader with other members must transfer leadership first.</p>
