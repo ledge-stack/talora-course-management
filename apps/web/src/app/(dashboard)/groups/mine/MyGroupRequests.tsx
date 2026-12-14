@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Users } from 'lucide-react';
 import { ConfirmGroupCancellation, PendingGroupRequests, type PendingGroupRow } from '../PendingGroupRequests';
 import { cancelPendingGroupRequest, loadPendingGroupLeaderContact } from '../pending-request-actions';
 
@@ -65,7 +66,10 @@ export default function MyGroupRequests({ rows, groupsHref }: { rows: PendingGro
           loading={loading} onContact={id => void showContact(id)} onCancel={id => { setError(''); setTarget(id); }}
           title="Join request pending" />
       ) : (
-        <section className="my-group-panel ledger-panel">
+        <section className="my-group-panel my-group-empty-state ledger-panel">
+          <span className="my-group-empty-icon" aria-hidden="true">
+            <Users size={20} strokeWidth={1.75} />
+          </span>
           <h2 ref={heading} tabIndex={-1}>You haven’t joined a group</h2>
           <p className="my-group-muted">Browse open groups or request to join a group that reviews new members.</p>
           <Link href={groupsHref} className="btn-primary min-h-[44px]">Find a group</Link>
