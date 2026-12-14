@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ChevronDown } from 'lucide-react';
 
 const campusDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Kampala', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -103,78 +104,95 @@ export default function CourseSwitcher({
     }
   };
 
+  const personalSelectedTerm = personalTerms.find(term => term.id === personalTermId) ?? personalTerms[0];
+  const standardSemesterDisplay = selected?.term
+    ? (isGroups ? (semesterLabel(selected.term) ?? selected.term.name ?? 'Select a semester') : (semesterLabel(selected.term) ?? 'Select a semester'))
+    : 'Select a semester';
+  const personalSemesterDisplay = personalSelectedTerm
+    ? (semesterLabel(personalSelectedTerm) ?? personalSelectedTerm.name ?? 'Select a semester')
+    : 'Select a semester';
+  const offeringDisplay = selected ? displayedCourseLabel(selected) : 'Select a course offering';
+
   if (!availableOfferings || availableOfferings.length === 0) return null;
 
   return (
     <div className="workspace-switchers" style={{ position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
       {!!terms.length && (
-        <select
-          className="workspace-semester timetable-select workspace-standard-semester"
-          aria-label="Semester"
-          title={selected?.term ? (isGroups ? selected.term.name : semesterLabel(selected.term)) : undefined}
-          value={semesterId ?? ''}
-          disabled={isUpdating || isRefreshing}
-          onChange={event => {
-            const offering = availableOfferings.find(item => item.term?.id === event.target.value);
-            if (offering) void handleChange(offering.id);
+        <div
+          className="workspace-select-shell workspace-semester-shell workspace-standard-semester"
+          style={{
+            opacity: isUpdating || isRefreshing ? 0.7 : 1,
+            pointerEvents: isUpdating || isRefreshing ? 'none' : 'auto',
           }}
         >
-          {!semesterId && <option value="">Select a semester</option>}
-          {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
-        </select>
+          <span className="workspace-select-display" aria-hidden="true">
+            <span className="workspace-select-text">{standardSemesterDisplay}</span>
+            <ChevronDown size={15} strokeWidth={1.75} className="workspace-select-chevron" />
+          </span>
+          <select
+            className="workspace-select-native workspace-semester timetable-select workspace-standard-semester"
+            aria-label="Semester"
+            title={selected?.term ? (isGroups ? selected.term.name : semesterLabel(selected.term)) : undefined}
+            value={semesterId ?? ''}
+            disabled={isUpdating || isRefreshing}
+            onChange={event => {
+              const offering = availableOfferings.find(item => item.term?.id === event.target.value);
+              if (offering) void handleChange(offering.id);
+            }}
+          >
+            {!semesterId && <option value="">Select a semester</option>}
+            {terms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
+          </select>
+        </div>
       )}
       {personalTerms.length === 1 && <span className="workspace-home-semester home-term-caption">
         {personalTerms[0].name}
       </span>}
       {personalTerms.length > 1 && (
-        <select className="workspace-semester workspace-home-semester" aria-label="Semester"
-          value={personalTermId ?? ''} disabled={isUpdating || isRefreshing}
-          onChange={event => {
-            const offering = personalOfferings.find(item => item.term?.id === event.target.value);
-            if (offering) void handleChange(offering.id);
-          }}>
-          {personalTerms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
-        </select>
+        <div
+          className="workspace-select-shell workspace-semester-shell workspace-home-semester"
+          style={{
+            opacity: isUpdating || isRefreshing ? 0.7 : 1,
+            pointerEvents: isUpdating || isRefreshing ? 'none' : 'auto',
+          }}
+        >
+          <span className="workspace-select-display" aria-hidden="true">
+            <span className="workspace-select-text">{personalSemesterDisplay}</span>
+            <ChevronDown size={15} strokeWidth={1.75} className="workspace-select-chevron" />
+          </span>
+          <select
+            className="workspace-select-native workspace-semester workspace-home-semester"
+            aria-label="Semester"
+            value={personalTermId ?? ''}
+            disabled={isUpdating || isRefreshing}
+            onChange={event => {
+              const offering = personalOfferings.find(item => item.term?.id === event.target.value);
+              if (offering) void handleChange(offering.id);
+            }}
+          >
+            {personalTerms.map(term => <option key={term.id} value={term.id}>{semesterLabel(term)}</option>)}
+          </select>
+        </div>
       )}
-      {!isTimetable && <div className="workspace-offering-picker"
+      {!isTimetable && <div className="workspace-offering-picker workspace-select-shell workspace-offering-shell"
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          minHeight: '44px',
-          padding: '0 0.625rem',
-          background: 'var(--color-bg-surface)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: '6px',
           transition: 'opacity 0.2s',
           opacity: isUpdating || isRefreshing ? 0.7 : 1,
           pointerEvents: isUpdating || isRefreshing ? 'none' : 'auto',
-          position: 'relative',
         }}
       >
+        <span className="workspace-select-display" aria-hidden="true">
+          <span className="workspace-select-text">{offeringDisplay}</span>
+          <ChevronDown size={15} strokeWidth={1.75} className="workspace-select-chevron" />
+        </span>
         <select
+          className="workspace-select-native workspace-offering-select"
           aria-label="Current course offering"
           aria-busy={isUpdating || isRefreshing}
           title={selected ? label(selected) : 'Select a course offering'}
           disabled={isUpdating || isRefreshing}
           value={selected?.id || ''}
           onChange={e => handleChange(e.target.value)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--color-text-primary)',
-            fontSize: '1rem',
-            fontWeight: 600,
-            minHeight: '44px',
-            cursor: 'pointer',
-            appearance: 'none',
-            minWidth: 0,
-            paddingRight: '1.25rem',
-            maxWidth: 'min(100%, 19rem)',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-          }}
         >
           {!selected && <option value="">Select a course offering</option>}
           {visibleOfferings.map(o => (
@@ -183,14 +201,6 @@ export default function CourseSwitcher({
             </option>
           ))}
         </select>
-        <div
-          aria-hidden="true"
-          style={{ position: 'absolute', right: '0.5rem', pointerEvents: 'none', display: 'flex', color: 'var(--color-text-secondary)' }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </div>
       </div>}
       {(isUpdating || isRefreshing) && (
         <span role="status" aria-live="polite" style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
