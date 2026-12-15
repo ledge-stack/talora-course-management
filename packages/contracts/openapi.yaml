@@ -1374,3 +1374,81 @@ paths:
         '400': { description: Invalid role payload }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: User not found }
+  /admin/rep-invites:
+    get:
+      summary: List institution-scoped class representative invite links and cohorts (platform admins only)
+      responses:
+        '200': { description: Safe invite summaries without token hashes and institution class cohorts }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Generate a single-use, expiring, class-scoped Class Representative invite link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classId]
+              properties:
+                classId: { type: string }
+                expiresInHours: { type: integer, minimum: 1, maximum: 168 }
+                note: { type: string, maxLength: 120, nullable: true }
+      responses:
+        '201': { description: Invite created and single-use URL returned once }
+        '400': { description: Invalid invite request }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Target class not found in institution }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /admin/rep-invites/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Revoke an active unclaimed Class Representative invite link
+      responses:
+        '200': { description: Invite revoked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Invite not found }
+        '409': { description: Invite has already been claimed or changed state }
+  /rep-invites/preview:
+    post:
+      security: []
+      summary: Preview non-PII class and expiry context for an active representative invite token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: Safe class, institution, and expiry metadata }
+        '404': { description: Invite link is invalid, expired, revoked, or claimed }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /rep-invites/claim:
+    post:
+      summary: Atomically claim a single-use Class Representative invite for a verified student in the same institution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: Invite claimed and CLASS_REPRESENTATIVE role granted for the invite class }
+        '400': { description: Missing or malformed invite token }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Institution mismatch or phone/school-webmail verification required }
+        '404': { description: Invite link is invalid, expired, revoked, or claimed }
+        '409': { description: Already a representative for this class or invite no longer available }
+        '429': { $ref: '#/components/responses/RateLimited' }
