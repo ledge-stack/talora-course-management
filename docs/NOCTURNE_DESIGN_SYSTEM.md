@@ -198,6 +198,14 @@ Every `NavIconKey` in [`apps/web/src/lib/navigation.ts`](../apps/web/src/lib/nav
 
 ---
 
+## 5.4 Reusable Web Primitives (`shadcn/ui` + Nocturne Tokens)
+
+On `apps/web`, reusable UI primitives (buttons, badges, cards, inputs, textareas, labels, native selects, dialogs/bottom sheets, dropdown menus, alerts, command palette, and toasts) live in [`apps/web/src/components/ui/`](../apps/web/src/components/ui/) using **shadcn/ui** themed strictly with Nocturne Plum-Slate & Tangerine tokens, Home typography, and `>= 44×44px` touch / mobile bottom-sheet ergonomics. See **[`docs/SHADCN_UI_GUIDE.md`](SHADCN_UI_GUIDE.md)** for component APIs, token mappings, and the checklist for adding new components.
+
+- Never import `@radix-ui/react-dialog` or `@radix-ui/react-dropdown-menu` directly in page or feature components; compose `@/components/ui/dialog`, `@/components/ui/dropdown-menu`, `Modal`, or `ConfirmModal` instead.
+
+---
+
 ## 6. Live Visual Audit Baseline (Synthetic Summary of Current Drift)
 
 An authenticated inspection of the web app across desktop (`1280×800`) and mobile (`390×844`) in light and dark modes identified the following remaining gaps to fix in follow-up UI work (repeating sidebar icons are resolved alongside this guide):
@@ -220,5 +228,6 @@ Before opening or approving any UI/UX change in Talora:
 - [ ] **Typography discipline:** `Ubuntu Sans` upright for all UI copy, tables, forms, cards, modals, and `h1`–`h6` headings; `Ubuntu Sans Mono` strictly for IDs, course codes, times, and micro-labels; `Newsreader` italic strictly for the `T` / `Talora` brand mark.
 - [ ] **Uniform radii:** Only `0px`, `6px`, `8px`, `12px`, `16px`, or `9999px` (avatars/dots/filter chips only).
 - [ ] **1:1 Icons:** Every sidebar and command palette item uses a unique `NavIconKey` from Section 5.2 (no duplicated icons, no raw emojis).
+- [ ] **shadcn/ui reuse:** Reusable buttons, cards, badges, form controls, alerts, dialogs, and menus use Nocturne-themed primitives from `apps/web/src/components/ui/` per [`docs/SHADCN_UI_GUIDE.md`](SHADCN_UI_GUIDE.md) (no raw `@radix-ui/*` imports in feature code).
 - [ ] **Both themes & viewports:** Checked in Dark and Light modes, Desktop (`1280px+`) and Mobile (`390px`), `44×44px` minimum touch targets, single `<select>` carets, and clean bottom-nav clearance.
 - [ ] **Automated gates:** `npm run lint`, `npm test` (including WCAG AA contrast & unique-icon checks), `npm run build`, and `impeccable detect` pass with `0` UI errors.

@@ -3,6 +3,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, ExternalLink, Share2 } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface ClassEnrollmentLinkCardProps {
   classId: string;
@@ -59,87 +62,70 @@ export function ClassEnrollmentLinkCard({ classId, className }: ClassEnrollmentL
   };
 
   return (
-    <section
-      className="study-panel"
-      aria-labelledby="class-enroll-link-heading"
-      style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem', padding: '1.25rem' }}
-    >
-      <div>
-        <div
-          className="eyebrow"
-          style={{ marginBottom: '0.25rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-        >
-          <Share2 size={14} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-info)' }} />
-          Student enrollment link
+    <Card aria-labelledby="class-enroll-link-heading">
+      <CardContent className="flex flex-col gap-3.5 p-4 sm:p-5">
+        <div>
+          <div className="eyebrow mb-1 inline-flex items-center gap-1.5">
+            <Share2 size={14} strokeWidth={1.75} aria-hidden="true" className="text-info" />
+            Student enrollment link
+          </div>
+          <h2
+            id="class-enroll-link-heading"
+            className="m-0 font-bold text-xl text-text-primary"
+          >
+            Share {className} courses
+          </h2>
+          <p className="mt-1 mb-0 text-[0.85rem] text-text-secondary">
+            Share this direct link in your class group chat so students see only {className} offerings right after signing in.
+          </p>
         </div>
-        <h2
-          id="class-enroll-link-heading"
-          style={{
-            margin: 0,
-            fontWeight: 700,
-            fontSize: '1.25rem',
-            color: 'var(--color-text-primary)',
-          }}
-        >
-          Share {className} courses
-        </h2>
-        <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-          Share this direct link in your class group chat so students see only {className} offerings right after signing in.
-        </p>
-      </div>
 
-      <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <input
-          id={urlInputId}
-          type="text"
-          readOnly
-          aria-label={`Class enrollment share link for ${className}`}
-          value={enrollUrl}
-          className="input"
-          onFocus={(e) => e.currentTarget.select()}
-          style={{
-            flex: '1 1 260px',
-            minWidth: 0,
-            minHeight: '44px',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.8125rem',
-          }}
-        />
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={handleCopy}
-            data-copied={copyState === 'copied' ? '' : undefined}
-            data-failed={copyState === 'failed' ? '' : undefined}
-            style={{ minHeight: '44px', gap: '0.45rem' }}
-          >
-            {copyState === 'copied' ? (
-              <Check size={16} strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
-            )}
-            Copy link
-          </button>
-          <Link href={enrollPath} className="btn-secondary" style={{ minHeight: '44px', gap: '0.4rem' }}>
-            <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
-            Preview link
-          </Link>
-          <span
-            role="status"
-            style={{
-              fontSize: '0.78rem',
-              fontFamily: 'var(--font-mono)',
-              color: copyState === 'failed' ? 'var(--color-danger)' : 'var(--color-success)',
-              opacity: copyAnnouncement ? 1 : 0,
-              transition: 'opacity 0.15s ease',
-              minWidth: '4.25rem',
-            }}
-          >
-            {copyAnnouncement}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Input
+            id={urlInputId}
+            type="text"
+            readOnly
+            aria-label={`Class enrollment share link for ${className}`}
+            value={enrollUrl}
+            onFocus={e => e.currentTarget.select()}
+            className="min-w-0 flex-[1_1_260px] font-mono text-[0.8125rem]"
+          />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              onClick={handleCopy}
+              data-copied={copyState === 'copied' ? '' : undefined}
+              data-failed={copyState === 'failed' ? '' : undefined}
+            >
+              {copyState === 'copied' ? (
+                <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
+              )}
+              Copy link
+            </Button>
+            <Button variant="secondary" asChild>
+              <Link href={enrollPath}>
+                <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
+                Preview link
+              </Link>
+            </Button>
+            <span
+              role="status"
+              style={{
+                fontSize: '0.78rem',
+                fontFamily: 'var(--font-mono)',
+                color: copyState === 'failed' ? 'var(--color-danger)' : 'var(--color-success)',
+                opacity: copyAnnouncement ? 1 : 0,
+                transition: 'opacity 0.15s ease',
+                minWidth: '4.25rem',
+              }}
+            >
+              {copyAnnouncement}
+            </span>
           </span>
-        </span>
-      </div>
-    </section>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

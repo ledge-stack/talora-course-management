@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   DndContext,
   closestCenter,
@@ -374,98 +383,90 @@ export default function AssignUngroupedDnD({
   };
 
   return (
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/60 z-[90] backdrop-blur-sm" />
-        <Dialog.Content className="fixed inset-2 sm:inset-4 lg:inset-8 z-[100] bg-bg-base border border-border-strong rounded-2xl flex flex-col shadow-2xl overflow-hidden">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 border-b border-border-subtle bg-bg-surface gap-3 shrink-0">
-            <div className="flex items-center justify-between sm:justify-start gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Dialog.Title className="text-base sm:text-lg font-sans font-bold text-text-primary">
-                    Assign ungrouped students
-                  </Dialog.Title>
-                  <span className="text-xs px-2 py-0.5 rounded-full font-mono font-medium bg-primary-transparent text-primary">
-                    {localUngrouped.length} remaining
-                  </span>
-                </div>
-                <Dialog.Description className="text-xs text-text-secondary mt-0.5">
-                  {viewMode === 'list'
-                    ? 'Assign students directly or use Auto-assign all.'
-                    : 'Drag students by their grip handle into open groups, or use Auto-assign all.'}
-                </Dialog.Description>
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent size="fullscreen" hideCloseButton>
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 border-b border-border-subtle bg-bg-surface gap-3 shrink-0">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle className="text-base sm:text-lg">
+                  Assign ungrouped students
+                </DialogTitle>
+                <Badge variant="primary">
+                  {localUngrouped.length} remaining
+                </Badge>
               </div>
-
-              {/* Mobile close button */}
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="sm:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-text-muted hover:text-text-primary rounded-lg"
-                  aria-label="Close"
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-              </Dialog.Close>
+              <DialogDescription className="text-xs mt-0.5">
+                {viewMode === 'list'
+                  ? 'Assign students directly or use Auto-assign all.'
+                  : 'Drag students by their grip handle into open groups, or use Auto-assign all.'}
+              </DialogDescription>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 justify-between sm:justify-end">
-              {/* View Mode Switcher */}
-              <div className="flex items-center bg-bg-base p-0.5 rounded-lg border border-border-subtle" role="group" aria-label="Assignment view">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('list')}
-                  aria-pressed={viewMode === 'list'}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                    viewMode === 'list'
-                      ? 'bg-bg-surface text-text-primary shadow-sm font-semibold'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  List
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('board')}
-                  aria-pressed={viewMode === 'board'}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                    viewMode === 'board'
-                      ? 'bg-bg-surface text-text-primary shadow-sm font-semibold'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  Board
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {localUngrouped.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onBulkAssign}
-                    disabled={loading}
-                    className="btn-primary text-xs sm:text-sm py-1.5 px-3 sm:py-2 sm:px-4"
-                  >
-                    Auto-assign all
-                  </button>
-                )}
-                <Dialog.Close asChild>
-                  <button
-                    type="button"
-                    className="hidden sm:inline-flex btn-secondary text-xs sm:text-sm py-1.5 px-3 sm:py-2 sm:px-4"
-                  >
-                    Close
-                  </button>
-                </Dialog.Close>
-              </div>
-            </div>
+            {/* Mobile close button */}
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="sm:hidden text-text-muted hover:text-text-primary"
+                aria-label="Close"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </Button>
+            </DialogClose>
           </div>
 
-          {assignError && (
-            <div role="alert" className="mx-4 mt-3 p-3 rounded-lg bg-danger/10 text-danger text-sm border border-danger/20 shrink-0">
-              {assignError}
+          <div className="flex items-center gap-2 sm:gap-3 justify-between sm:justify-end">
+            {/* View Mode Switcher */}
+            <div className="flex items-center bg-bg-base p-0.5 rounded-[var(--radius-sm)] border border-border-subtle" role="group" aria-label="Assignment view">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-pressed={viewMode === 'list'}
+                className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-[var(--radius-xs)] transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-bg-surface text-text-primary font-semibold'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('board')}
+                aria-pressed={viewMode === 'board'}
+                className={`min-h-[36px] px-3 py-1 text-xs font-medium rounded-[var(--radius-xs)] transition-colors ${
+                  viewMode === 'board'
+                    ? 'bg-bg-surface text-text-primary font-semibold'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                Board
+              </button>
             </div>
-          )}
+
+            <div className="flex items-center gap-2">
+              {localUngrouped.length > 0 && (
+                <Button type="button" size="sm" onClick={onBulkAssign} disabled={loading}>
+                  Auto-assign all
+                </Button>
+              )}
+              <DialogClose asChild>
+                <Button type="button" variant="secondary" size="sm" className="hidden sm:inline-flex">
+                  Close
+                </Button>
+              </DialogClose>
+            </div>
+          </div>
+        </div>
+
+        {assignError && (
+          <Alert role="alert" variant="destructive" className="mx-4 mt-3 w-auto shrink-0">
+            <AlertDescription>{assignError}</AlertDescription>
+          </Alert>
+        )}
 
           {/* Content Body */}
           {viewMode === 'list' ? (
@@ -507,8 +508,7 @@ export default function AssignUngroupedDnD({
               </DndContext>
             </div>
           )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </DialogContent>
+    </Dialog>
   );
 }

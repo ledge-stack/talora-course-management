@@ -4,6 +4,10 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookOpenCheck, CalendarDays, ExternalLink, Info, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmModal } from '@/components/ui/Modals';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { CocisCatalogPreview, CocisProvisionResult } from '@/lib/cocis-catalog-provisioning';
 
 interface CocisCatalogProvisionCardProps {
@@ -77,215 +81,147 @@ export function CocisCatalogProvisionCard({ onProvisioned }: CocisCatalogProvisi
   };
 
   return (
-    <section
-      aria-labelledby="cocis-catalog-heading"
-      style={{
-        padding: '1.125rem',
-        borderRadius: '12px',
-        border: '1px solid var(--color-info)',
-        background: 'var(--color-bg-surface-hover)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1rem',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <div>
-          <div
-            className="eyebrow"
-            style={{
-              color: 'var(--color-info)',
-              marginBottom: '0.25rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}
-          >
-            <BookOpenCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-            Makerere CoCIS · Official Catalog
-          </div>
-          <h3
-            id="cocis-catalog-heading"
-            style={{
-              margin: 0,
-              fontWeight: 700,
-              fontSize: '1.2rem',
-              color: 'var(--color-text-primary)',
-            }}
-          >
-            SCIT &amp; EASLIS Semester 2 (2026/2027) catalog
-          </h3>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-            Idempotently provisions official SCIT programs, unit codes, active cohorts, and Semester 2 offerings from{' '}
-            <a
-              href="https://cocis.mak.ac.ug/academics/academic-programs/undergraduate-programs/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'var(--color-info)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+    <Card aria-labelledby="cocis-catalog-heading" className="border-info bg-bg-surface-hover">
+      <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="eyebrow text-info mb-1 inline-flex items-center gap-1.5">
+              <BookOpenCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+              Makerere CoCIS · Official Catalog
+            </div>
+            <h3
+              id="cocis-catalog-heading"
+              className="m-0 font-bold text-[1.2rem] text-text-primary"
             >
-              cocis.mak.ac.ug
-              <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-            </a>
-            .
-          </p>
-        </div>
-
-        <span
-          className="badge"
-          style={{
-            background: 'var(--color-info-bg)',
-            color: 'var(--color-info)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.75rem',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-          }}
-        >
-          <CalendarDays size={13} strokeWidth={1.75} aria-hidden="true" />
-          Semester 2: 16 Jan 2027 – 16 May 2027
-        </span>
-      </div>
-
-      {loadError && (
-        <div role="alert" style={{ padding: '0.75rem', borderRadius: '8px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.85rem' }}>
-          {loadError}
-        </div>
-      )}
-
-      {loading ? (
-        <div role="status" aria-live="polite" style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-          Inspecting official CoCIS catalog state…
-        </div>
-      ) : preview ? (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr))', gap: '0.75rem' }}>
-            {[
-              { label: 'Programs', total: preview.counts.programsTotal, toCreate: preview.counts.programsToCreate },
-              { label: 'Verified SCIT Units', total: preview.counts.courseUnitsTotal, toCreate: preview.counts.courseUnitsToCreate },
-              { label: 'Active Cohorts', total: preview.counts.classCohortsTotal, toCreate: preview.counts.classCohortsToCreate },
-              { label: 'Semester 2 Offerings', total: preview.counts.semester2OfferingsTotal, toCreate: preview.counts.semester2OfferingsToCreate },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                style={{
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  background: 'var(--color-bg-surface)',
-                  border: '1px solid var(--border-subtle)',
-                }}
+              SCIT &amp; EASLIS Semester 2 (2026/2027) catalog
+            </h3>
+            <p className="mt-1 mb-0 text-[0.85rem] text-text-secondary">
+              Idempotently provisions official SCIT programs, unit codes, active cohorts, and Semester 2 offerings from{' '}
+              <a
+                href="https://cocis.mak.ac.ug/academics/academic-programs/undergraduate-programs/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-info underline inline-flex items-center gap-1"
               >
-                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', fontFamily: 'var(--font-mono)' }}>
-                  {stat.label}
-                </div>
-                <div style={{ marginTop: '0.25rem', fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: 'var(--color-text-primary)' }}>
-                  {stat.total}
-                </div>
-                <div style={{ marginTop: '0.125rem', fontSize: '0.78rem', color: stat.toCreate > 0 ? 'var(--color-info)' : 'var(--color-success)' }}>
-                  {stat.toCreate > 0 ? `${stat.toCreate} to create` : 'All provisioned'}
-                </div>
-              </div>
-            ))}
+                cocis.mak.ac.ug
+                <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+              .
+            </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {preview.programs.map((program) => {
-              const verified = program.curriculumStatus === 'VERIFIED_OFFICIAL';
-              return (
-                <span
-                  key={program.code}
-                  className="badge"
-                  style={{
-                    background: verified ? 'var(--color-info-bg)' : 'var(--color-warning-bg)',
-                    color: verified ? 'var(--color-info)' : 'var(--color-warning)',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.72rem',
-                  }}
+          <Badge variant="info" className="text-xs px-2.5 py-1">
+            <CalendarDays size={13} strokeWidth={1.75} aria-hidden="true" />
+            Semester 2: 16 Jan 2027 – 16 May 2027
+          </Badge>
+        </div>
+
+        {loadError && (
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{loadError}</AlertDescription>
+          </Alert>
+        )}
+
+        {loading ? (
+          <div role="status" aria-live="polite" className="text-sm text-text-secondary">
+            Inspecting official CoCIS catalog state…
+          </div>
+        ) : preview ? (
+          <>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-3">
+              {[
+                { label: 'Programs', total: preview.counts.programsTotal, toCreate: preview.counts.programsToCreate },
+                { label: 'Verified SCIT Units', total: preview.counts.courseUnitsTotal, toCreate: preview.counts.courseUnitsToCreate },
+                { label: 'Active Cohorts', total: preview.counts.classCohortsTotal, toCreate: preview.counts.classCohortsToCreate },
+                { label: 'Semester 2 Offerings', total: preview.counts.semester2OfferingsTotal, toCreate: preview.counts.semester2OfferingsToCreate },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-[var(--radius-md)] border border-border-subtle bg-bg-surface p-3"
                 >
-                  {program.code} · {program.durationYears}y · {verified ? `${program.semester2UnitCount} Sem 2 units` : 'Cohorts only'}
-                </span>
-              );
-            })}
-          </div>
-
-          <div
-            style={{
-              padding: '0.75rem 0.875rem',
-              borderRadius: '8px',
-              background: 'var(--color-warning-bg)',
-              border: '1px solid var(--color-warning)',
-              color: 'var(--color-text-primary)',
-              fontSize: '0.8125rem',
-              lineHeight: 1.5,
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.5rem',
-            }}
-          >
-            <Info size={16} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px', color: 'var(--color-warning)' }} />
-            <div>
-              <strong>EASLIS transparency note (BLIS &amp; BRAM):</strong>{' '}
-              <code>cocis.mak.ac.ug</code> currently lists <em>&ldquo;details coming soon..&rdquo;</em> for BLIS and BRAM without official unit tables. Their programs and Year 1–3 cohorts are created cleanly without inventing unit codes so EASLIS reps or admins can add verified units manually.
+                  <div className="font-mono text-xs uppercase tracking-[0.06em] text-text-muted">
+                    {stat.label}
+                  </div>
+                  <div className="mt-1 font-mono text-xl font-bold tabular-nums text-text-primary">
+                    {stat.total}
+                  </div>
+                  <div className={`mt-0.5 text-[0.78rem] ${stat.toCreate > 0 ? 'text-info' : 'text-success'}`}>
+                    {stat.toCreate > 0 ? `${stat.toCreate} to create` : 'All provisioned'}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.875rem', flexWrap: 'wrap' }}>
-            <label
-              htmlFor={checkboxId}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                minHeight: '44px',
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-                color: 'var(--color-text-primary)',
-              }}
-            >
-              <input
-                id={checkboxId}
-                type="checkbox"
-                checked={markSemester2Current}
-                onChange={(e) => setMarkSemester2Current(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: 'var(--color-primary)' }}
-              />
-              Set Semester 2 2026/2027 as the current active term
-            </label>
-
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={applying}
-              onClick={() => setConfirmOpen(true)}
-              style={{ minHeight: '44px', gap: '0.45rem' }}
-            >
-              <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
-              {applying ? 'Provisioning…' : 'Provision CoCIS Semester 2 catalog'}
-            </button>
-          </div>
-
-          {applyError && (
-            <div role="alert" style={{ padding: '0.75rem', borderRadius: '8px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.85rem' }}>
-              {applyError}
+            <div className="flex flex-wrap gap-2">
+              {preview.programs.map((program) => {
+                const verified = program.curriculumStatus === 'VERIFIED_OFFICIAL';
+                return (
+                  <Badge key={program.code} variant={verified ? 'info' : 'warning'} className="text-[0.72rem]">
+                    {program.code} · {program.durationYears}y · {verified ? `${program.semester2UnitCount} Sem 2 units` : 'Cohorts only'}
+                  </Badge>
+                );
+              })}
             </div>
-          )}
 
-          {result && (
-            <div role="status" aria-live="polite" style={{ padding: '0.75rem 0.875rem', borderRadius: '8px', background: 'var(--color-success-bg)', border: '1px solid var(--color-success)', color: 'var(--color-text-primary)', fontSize: '0.84rem', lineHeight: 1.5 }}>
-              <strong>{result.semester2TermName}</strong> provisioned: {result.created.programs} programs created ({result.alreadyExisting.programs} existing), {result.created.courseUnits} official SCIT units added ({result.alreadyExisting.courseUnits} existing), {result.created.classCohorts} class cohorts added ({result.alreadyExisting.classCohorts} existing), and <strong>{result.created.semester2Offerings} Semester 2 offerings created</strong> ({result.alreadyExisting.semester2Offerings} existing).
+            <Alert variant="warning" className="text-[0.8125rem] text-text-primary">
+              <Info size={16} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+              <AlertDescription>
+                <strong>EASLIS transparency note (BLIS &amp; BRAM):</strong>{' '}
+                <code>cocis.mak.ac.ug</code> currently lists <em>&ldquo;details coming soon..&rdquo;</em> for BLIS and BRAM without official unit tables. Their programs and Year 1–3 cohorts are created cleanly without inventing unit codes so EASLIS reps or admins can add verified units manually.
+              </AlertDescription>
+            </Alert>
+
+            <div className="flex flex-wrap items-center justify-between gap-3.5">
+              <label
+                htmlFor={checkboxId}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-text-primary"
+              >
+                <input
+                  id={checkboxId}
+                  type="checkbox"
+                  checked={markSemester2Current}
+                  onChange={(e) => setMarkSemester2Current(e.target.checked)}
+                  className="h-[18px] w-[18px] accent-[var(--color-primary)]"
+                />
+                Set Semester 2 2026/2027 as the current active term
+              </label>
+
+              <Button
+                type="button"
+                disabled={applying}
+                onClick={() => setConfirmOpen(true)}
+                className="w-full sm:w-auto"
+              >
+                <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                {applying ? 'Provisioning…' : 'Provision CoCIS Semester 2 catalog'}
+              </Button>
             </div>
-          )}
-        </>
-      ) : null}
 
-      <ConfirmModal
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => void handleProvision()}
-        title="Provision Makerere CoCIS Semester 2 catalog?"
-        description="Creates missing SCIT/EASLIS programs, official SCIT unit codes, 16 active 2026/2027 cohorts, and Semester 2 (2027-01-16 – 2027-05-16) offerings. Existing records are never overwritten."
-        confirmText="Provision catalog"
-      />
-    </section>
+            {applyError && (
+              <Alert role="alert" variant="destructive">
+                <AlertDescription>{applyError}</AlertDescription>
+              </Alert>
+            )}
+
+            {result && (
+              <Alert role="status" aria-live="polite" variant="success" className="text-[0.84rem] text-text-primary">
+                <AlertDescription>
+                  <strong>{result.semester2TermName}</strong> provisioned: {result.created.programs} programs created ({result.alreadyExisting.programs} existing), {result.created.courseUnits} official SCIT units added ({result.alreadyExisting.courseUnits} existing), {result.created.classCohorts} class cohorts added ({result.alreadyExisting.classCohorts} existing), and <strong>{result.created.semester2Offerings} Semester 2 offerings created</strong> ({result.alreadyExisting.semester2Offerings} existing).
+                </AlertDescription>
+              </Alert>
+            )}
+          </>
+        ) : null}
+
+        <ConfirmModal
+          isOpen={confirmOpen}
+          onClose={() => setConfirmOpen(false)}
+          onConfirm={() => void handleProvision()}
+          title="Provision Makerere CoCIS Semester 2 catalog?"
+          description="Creates missing SCIT/EASLIS programs, official SCIT unit codes, 16 active 2026/2027 cohorts, and Semester 2 (2027-01-16 – 2027-05-16) offerings. Existing records are never overwritten."
+          confirmText="Provision catalog"
+        />
+      </CardContent>
+    </Card>
   );
 }

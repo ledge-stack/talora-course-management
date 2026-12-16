@@ -6,6 +6,18 @@ import {
   describeEnrollmentState,
   type EnrollmentParticipationStatus,
 } from '@/lib/activation-state';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+
+const enrollmentBadgeVariant: Record<string, BadgeProps['variant']> = {
+  'badge-success': 'success',
+  'badge-warning': 'warning',
+  'badge-danger': 'danger',
+  'badge-subtle': 'default',
+};
 
 type Offering = {
   id: string;
@@ -244,50 +256,53 @@ export default function EnrollPage() {
       </header>
 
       {error && (
-        <div className="p-4 bg-danger-bg text-danger rounded-md text-sm border border-danger/20" role="alert">
-          {error}
-        </div>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {loadError && (
-        <div className="p-4 bg-danger-bg text-danger rounded-md text-sm border border-danger/20" role="alert">
-          <p>{loadError}</p>
-          <button
+        <Alert variant="destructive" role="alert" className="flex-col gap-3">
+          <AlertDescription>{loadError}</AlertDescription>
+          <Button
             type="button"
-            className="btn-secondary mt-3 min-h-[44px] w-full sm:w-auto"
+            variant="secondary"
+            className="w-full sm:w-auto"
             onClick={() => void loadPageData()}
             disabled={loading}
           >
             {loading ? 'Retrying…' : 'Try again'}
-          </button>
-        </div>
+          </Button>
+        </Alert>
       )}
       {withdrawalNotice && (
-        <p className="text-sm text-success ledger-panel p-4" role="status" aria-live="polite">
-          {withdrawalNotice}
-        </p>
+        <Alert variant="success" role="status" aria-live="polite">
+          <AlertDescription>{withdrawalNotice}</AlertDescription>
+        </Alert>
       )}
 
       {enrolledOffering && (
-        <section className="ledger-panel p-5" role="status" aria-live="polite">
-          <h2 className="text-lg font-semibold text-text-primary">
-            {enrolledOffering.status === 'PENDING' ? 'Request sent' : 'You’re enrolled'}
-          </h2>
-          <p className="mt-1 text-sm text-text-secondary">
-            {enrolledOffering.status === 'PENDING'
-              ? 'Your class representative or institution administrator must approve this request. Private course information also requires verified school email and phone.'
-              : `${enrolledOffering.unit.code} — ${enrolledOffering.unit.title} has been added to your courses.${
-                  schoolEmailVerified && phoneVerified
-                    ? ''
-                    : ' Private course information stays locked until you verify your school email and phone in your profile.'
-                }`}
-          </p>
-          {enrolledOffering.status === 'ACTIVE' && (
-            <button type="button" className="btn-primary mt-4 min-h-[44px] w-full sm:w-auto" onClick={() => router.push('/')}>
-              Go to my courses
-            </button>
-          )}
-          {activeOfferingNotice && <p className="mt-3 text-sm text-text-secondary">{activeOfferingNotice}</p>}
-        </section>
+        <Card role="status" aria-live="polite">
+          <CardContent className="p-5">
+            <h2 className="text-lg font-bold text-text-primary m-0">
+              {enrolledOffering.status === 'PENDING' ? 'Request sent' : 'You’re enrolled'}
+            </h2>
+            <p className="mt-1 mb-0 text-sm text-text-secondary">
+              {enrolledOffering.status === 'PENDING'
+                ? 'Your class representative or institution administrator must approve this request. Private course information also requires verified school email and phone.'
+                : `${enrolledOffering.unit.code} — ${enrolledOffering.unit.title} has been added to your courses.${
+                    schoolEmailVerified && phoneVerified
+                      ? ''
+                      : ' Private course information stays locked until you verify your school email and phone in your profile.'
+                  }`}
+            </p>
+            {enrolledOffering.status === 'ACTIVE' && (
+              <Button type="button" className="mt-4 w-full sm:w-auto" onClick={() => router.push('/')}>
+                Go to my courses
+              </Button>
+            )}
+            {activeOfferingNotice && <p className="mt-3 mb-0 text-sm text-text-secondary">{activeOfferingNotice}</p>}
+          </CardContent>
+        </Card>
       )}
 
       {loading ? (
@@ -297,64 +312,57 @@ export default function EnrollPage() {
       ) : hasFreshList ? (
         <div className="flex flex-col gap-6">
           {classFilterId && filteredClass && (
-            <div
-              className="ledger-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              style={{ borderColor: 'var(--color-info)' }}
-            >
-              <div>
-                <div
-                  className="eyebrow"
-                  style={{ color: 'var(--color-info)', marginBottom: '0.25rem' }}
-                >
-                  Class enrollment link · Cohort {filteredClass.year}
+            <Card className="border-info">
+              <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="eyebrow text-info mb-1">
+                    Class enrollment link · Cohort {filteredClass.year}
+                  </div>
+                  <h2 className="text-lg font-bold m-0 text-text-primary">
+                    {filteredClass.name}
+                  </h2>
+                  <p className="text-sm text-text-secondary mt-1 mb-0">
+                    Showing course offerings for this class cohort only.
+                  </p>
                 </div>
-                <h2
-                  className="text-lg font-semibold m-0 text-text-primary"
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  onClick={handleClearClassFilter}
                 >
-                  {filteredClass.name}
-                </h2>
-                <p className="text-sm text-text-secondary mt-1 mb-0">
-                  Showing course offerings for this class cohort only.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary min-h-[44px] w-full sm:w-auto"
-                onClick={handleClearClassFilter}
-              >
-                Show all institution courses
-              </button>
-            </div>
+                  Show all institution courses
+                </Button>
+              </CardContent>
+            </Card>
           )}
 
           {classFilterId && !filteredClass && (
-            <div
-              className="ledger-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              role="status"
-              style={{ borderColor: 'var(--color-warning)' }}
-            >
-              <div>
-                <p className="text-sm font-medium text-text-primary m-0">
-                  This class enrollment link does not match an available class in your institution.
-                </p>
-                <p className="text-sm text-text-secondary mt-1 mb-0">
-                  Browse the full course catalog for your institution below instead.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary min-h-[44px] w-full sm:w-auto"
-                onClick={handleClearClassFilter}
-              >
-                Browse all available courses
-              </button>
-            </div>
+            <Card className="border-warning" role="status">
+              <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-text-primary m-0">
+                    This class enrollment link does not match an available class in your institution.
+                  </p>
+                  <p className="text-sm text-text-secondary mt-1 mb-0">
+                    Browse the full course catalog for your institution below instead.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  onClick={handleClearClassFilter}
+                >
+                  Browse all available courses
+                </Button>
+              </CardContent>
+            </Card>
           )}
 
           <label className="flex flex-col gap-2">
             <span className="text-sm font-medium text-text-secondary">Find a course</span>
-            <input
-              className="input min-h-[44px] text-base"
+            <Input
               type="search"
               value={search}
               onChange={event => setSearch(event.target.value)}
@@ -362,160 +370,168 @@ export default function EnrollPage() {
             />
           </label>
           <section aria-labelledby="available-offerings-title" className="flex flex-col gap-4">
-            <h2 id="available-offerings-title" className="text-lg font-semibold">
+            <h2 id="available-offerings-title" className="text-lg font-bold m-0">
               Available offerings
             </h2>
             {availableOfferings.map(offering => (
-              <div key={offering.id} className="ledger-panel p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <h3
-                    className="text-lg font-semibold text-text-primary mb-1 break-words"
+              <Card key={offering.id}>
+                <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-text-primary mb-1 break-words m-0">
+                      <span className="font-mono text-sm font-medium text-text-secondary">{offering.unit.code}</span> — {offering.unit.title}
+                    </h3>
+                    <p className="text-sm text-text-secondary m-0">
+                      {offering.class.name} · {offering.term.name}
+                    </p>
+                    <p className="mt-2 mb-0 text-sm text-text-secondary">
+                      {offering.requiresEnrollmentApproval
+                        ? 'Representative approval required before joining this offering.'
+                        : 'Enrollment is accepted automatically.'}
+                    </p>
+                    {offering.unit.lecturerName && <p className="reg-number mt-2 mb-0">Lecturer: {offering.unit.lecturerName}</p>}
+                  </div>
+                  <Button
+                    type="button"
+                    className="w-full sm:w-auto"
+                    onClick={() => void handleEnroll(offering.id)}
+                    disabled={enrollingId !== null || withdrawingId !== null}
                   >
-                    <span className="font-mono text-sm font-medium text-text-secondary">{offering.unit.code}</span> — {offering.unit.title}
-                  </h3>
-                  <p className="text-sm text-text-secondary">
-                    {offering.class.name} · {offering.term.name}
-                  </p>
-                  <p className="mt-2 text-sm text-text-secondary">
-                    {offering.requiresEnrollmentApproval
-                      ? 'Representative approval required before joining this offering.'
-                      : 'Enrollment is accepted automatically.'}
-                  </p>
-                  {offering.unit.lecturerName && <p className="reg-number mt-2">Lecturer: {offering.unit.lecturerName}</p>}
-                </div>
-                <button
-                  type="button"
-                  className="btn-primary min-h-[44px] w-full sm:w-auto"
-                  onClick={() => void handleEnroll(offering.id)}
-                  disabled={enrollingId !== null || withdrawingId !== null}
-                >
-                  {enrollingId === offering.id
-                    ? 'Saving…'
-                    : offering.requiresEnrollmentApproval
-                      ? 'Request to enroll'
-                      : 'Enroll'}
-                </button>
-              </div>
+                    {enrollingId === offering.id
+                      ? 'Saving…'
+                      : offering.requiresEnrollmentApproval
+                        ? 'Request to enroll'
+                        : 'Enroll'}
+                  </Button>
+                </CardContent>
+              </Card>
             ))}
             {availableOfferings.length === 0 && (
-              <div className="text-center p-8 ledger-panel text-text-muted">
-                {search
-                  ? 'No available offerings match that search.'
-                  : classFilterId && !filteredClass
-                    ? 'Use “Browse all available courses” above to view institution offerings.'
-                    : classFilterId && filteredClass && myEnrollments.length === 0
-                      ? `No open offerings are listed for ${filteredClass.name} right now.`
-                      : 'No more offerings are available. Your saved courses and requests appear below.'}
-              </div>
+              <Card>
+                <CardContent className="text-center p-8 text-text-muted">
+                  {search
+                    ? 'No available offerings match that search.'
+                    : classFilterId && !filteredClass
+                      ? 'Use “Browse all available courses” above to view institution offerings.'
+                      : classFilterId && filteredClass && myEnrollments.length === 0
+                        ? `No open offerings are listed for ${filteredClass.name} right now.`
+                        : 'No more offerings are available. Your saved courses and requests appear below.'}
+                </CardContent>
+              </Card>
             )}
           </section>
           {myEnrollments.length > 0 && (
-            <section className="ledger-panel p-4 sm:p-5" aria-labelledby="my-enrollments-title">
-              <h2 id="my-enrollments-title" className="text-lg font-semibold mb-2">
-                Your courses and requests
-              </h2>
-              <ul className="divide-y divide-border-subtle">
-                {myEnrollments.map(offering => {
-                  const enrollment = offering.enrollment!;
-                  const state = describeEnrollmentState(
-                    enrollment.status,
-                    enrollment.decisionReason,
-                    offering.reapplicationRequiresApproval,
-                    offering.requiresEnrollmentApproval,
-                  );
-                  const active = enrollment.status === 'ACTIVE';
-                  const pending = enrollment.status === 'PENDING';
-                  const reapplyingAfterBlock = !active && !pending && offering.reapplicationRequiresApproval;
+            <Card aria-labelledby="my-enrollments-title">
+              <CardContent className="p-4 sm:p-5">
+                <h2 id="my-enrollments-title" className="text-lg font-bold mb-2 m-0">
+                  Your courses and requests
+                </h2>
+                <ul className="divide-y divide-border-subtle list-none p-0 m-0">
+                  {myEnrollments.map(offering => {
+                    const enrollment = offering.enrollment!;
+                    const state = describeEnrollmentState(
+                      enrollment.status,
+                      enrollment.decisionReason,
+                      offering.reapplicationRequiresApproval,
+                      offering.requiresEnrollmentApproval,
+                    );
+                    const active = enrollment.status === 'ACTIVE';
+                    const pending = enrollment.status === 'PENDING';
+                    const reapplyingAfterBlock = !active && !pending && offering.reapplicationRequiresApproval;
 
-                  return (
-                    <li key={offering.id} className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h3 className="font-semibold break-words m-0">
-                            {offering.unit.code} — {offering.unit.title}
-                          </h3>
-                          <span className={`badge ${state.badgeClass}`}>{state.label}</span>
+                    return (
+                      <li key={offering.id} className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <h3 className="font-bold text-base break-words m-0">
+                              <span className="font-mono text-sm font-medium text-text-secondary">{offering.unit.code}</span> — {offering.unit.title}
+                            </h3>
+                            <Badge variant={enrollmentBadgeVariant[state.badgeClass] ?? 'default'}>{state.label}</Badge>
+                          </div>
+                          <p className="text-sm text-text-secondary m-0">
+                            {offering.class.name} · {offering.term.name}
+                          </p>
+                          <p className="text-sm mt-1 mb-0" role={pending ? 'status' : undefined}>
+                            {state.detail}
+                          </p>
+                          {!active && !pending && (
+                            <p className="text-sm text-text-secondary mt-1 mb-0">{state.nextRule}</p>
+                          )}
                         </div>
-                        <p className="text-sm text-text-secondary">
-                          {offering.class.name} · {offering.term.name}
-                        </p>
-                        <p className="text-sm mt-1" role={pending ? 'status' : undefined}>
-                          {state.detail}
-                        </p>
-                        {!active && !pending && (
-                          <p className="text-sm text-text-secondary mt-1">{state.nextRule}</p>
-                        )}
-                      </div>
 
-                      {active || pending ? (
-                        confirmWithdrawId === offering.id ? (
-                          <div
-                            ref={confirmHeadingRef}
-                            tabIndex={-1}
-                            role="group"
-                            aria-label={`Confirm withdrawal from ${offering.unit.code}`}
-                            className="flex flex-col gap-2 w-full sm:w-auto sm:max-w-xs"
-                          >
-                            <span className="text-sm text-text-secondary">{state.withdrawConsequence}</span>
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                className="btn-secondary min-h-[44px] flex-1 sm:flex-initial"
-                                onClick={() => setConfirmWithdrawId(null)}
-                                disabled={withdrawingId === offering.id}
-                              >
-                                Keep {pending ? 'request' : 'course'}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-primary min-h-[44px] flex-1 sm:flex-initial"
-                                onClick={() => void withdraw(offering.id)}
-                                disabled={withdrawingId === offering.id}
-                              >
-                                {withdrawingId === offering.id ? 'Withdrawing…' : 'Confirm withdrawal'}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                            {active && (
-                              <button
-                                type="button"
-                                className="btn-secondary min-h-[44px] flex-1 sm:flex-initial"
-                                onClick={() => router.push('/')}
-                              >
-                                Go to my courses
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn-secondary min-h-[44px] flex-1 sm:flex-initial"
-                              onClick={() => setConfirmWithdrawId(offering.id)}
-                              disabled={enrollingId !== null || withdrawingId !== null}
+                        {active || pending ? (
+                          confirmWithdrawId === offering.id ? (
+                            <div
+                              ref={confirmHeadingRef}
+                              tabIndex={-1}
+                              role="group"
+                              aria-label={`Confirm withdrawal from ${offering.unit.code}`}
+                              className="flex flex-col gap-2 w-full sm:w-auto sm:max-w-xs"
                             >
-                              {pending ? 'Withdraw request' : 'Withdraw'}
-                            </button>
-                          </div>
-                        )
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-secondary min-h-[44px] w-full sm:w-auto"
-                          onClick={() => void handleEnroll(offering.id)}
-                          disabled={enrollingId !== null || withdrawingId !== null}
-                        >
-                          {enrollingId === offering.id
-                            ? 'Saving…'
-                            : reapplyingAfterBlock || offering.requiresEnrollmentApproval
-                              ? 'Request enrollment again'
-                              : 'Enroll again'}
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+                              <span className="text-sm text-text-secondary">{state.withdrawConsequence}</span>
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  className="flex-1 sm:flex-initial"
+                                  onClick={() => setConfirmWithdrawId(null)}
+                                  disabled={withdrawingId === offering.id}
+                                >
+                                  Keep {pending ? 'request' : 'course'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  className="flex-1 sm:flex-initial"
+                                  onClick={() => void withdraw(offering.id)}
+                                  disabled={withdrawingId === offering.id}
+                                >
+                                  {withdrawingId === offering.id ? 'Withdrawing…' : 'Confirm withdrawal'}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                              {active && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  className="flex-1 sm:flex-initial"
+                                  onClick={() => router.push('/')}
+                                >
+                                  Go to my courses
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                className="flex-1 sm:flex-initial"
+                                onClick={() => setConfirmWithdrawId(offering.id)}
+                                disabled={enrollingId !== null || withdrawingId !== null}
+                              >
+                                {pending ? 'Withdraw request' : 'Withdraw'}
+                              </Button>
+                            </div>
+                          )
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="w-full sm:w-auto"
+                            onClick={() => void handleEnroll(offering.id)}
+                            disabled={enrollingId !== null || withdrawingId !== null}
+                          >
+                            {enrollingId === offering.id
+                              ? 'Saving…'
+                              : reapplyingAfterBlock || offering.requiresEnrollmentApproval
+                                ? 'Request enrollment again'
+                                : 'Enroll again'}
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
           )}
         </div>
       ) : null}

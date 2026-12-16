@@ -5,7 +5,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
 import { withOffering } from '@/lib/workspace-links';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -834,24 +840,24 @@ export default function GroupsClient({
         <div className="groups-section-header">
           <h2 className="font-sans text-lg font-semibold">Browse groups</h2>
           {isRep && (
-            <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger className="btn-secondary groups-manage-trigger">
-                Manage <ChevronDown size={14} aria-hidden="true" />
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content className="groups-manage-menu" align="end" sideOffset={6}>
-                  <DropdownMenu.Item disabled={loading} onSelect={() => void handleExportExcel()}>
-                    Export Excel
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item disabled={loading} onSelect={() => void handleFetchUngrouped()}>
-                    Assign ungrouped
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item disabled={loading} onSelect={() => setShowSettingsModal(true)}>
-                    Group settings
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary" size="sm" className="groups-manage-trigger">
+                  Manage <ChevronDown size={14} aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="groups-manage-menu" align="end" sideOffset={6}>
+                <DropdownMenuItem disabled={loading} onSelect={() => void handleExportExcel()}>
+                  Export Excel
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={loading} onSelect={() => void handleFetchUngrouped()}>
+                  Assign ungrouped
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={loading} onSelect={() => setShowSettingsModal(true)}>
+                  Group settings
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
         <div className="toolbar groups-toolbar">
