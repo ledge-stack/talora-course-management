@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
 import { Bell, LogOut, Moon, Settings2, ShieldCheck, Sun, User } from 'lucide-react';
@@ -11,6 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+
+/** Submits the persistent logout form outside the unmounting Radix menu portal. */
+export function submitAccountLogout(form: Pick<HTMLFormElement, 'submit'> | null): boolean {
+  if (!form) return false;
+  form.submit();
+  return true;
+}
 
 export default function AccountMenu({
   userName,
@@ -29,13 +36,16 @@ export default function AccountMenu({
 }) {
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logoutFormRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => setMounted(true), []);
 
   const isLight = mounted && resolvedTheme === 'light';
 
   return (
-    <DropdownMenu>
+    <>
+      <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -106,18 +116,21 @@ export default function AccountMenu({
           <span>{!mounted ? 'Switch theme' : isLight ? 'Switch to dark theme' : 'Switch to light theme'}</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <form action="/api/v1/auth/logout" method="POST">
-          <DropdownMenuItem asChild>
-            <button
-              type="submit"
-              className="w-full justify-start text-danger hover:text-danger data-[highlighted]:bg-danger-bg data-[highlighted]:text-danger"
-            >
-              <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
-              <span>Log out</span>
-            </button>
-          </DropdownMenuItem>
-        </form>
+        <DropdownMenuItem
+          disabled={loggingOut}
+          onSelect={() => {
+            if (loggingOut) return;
+            setLoggingOut(true);
+            submitAccountLogout(logoutFormRef.current);
+          }}
+          className="text-danger focus:text-danger data-[highlighted]:bg-danger-bg data-[highlighted]:text-danger"
+        >
+          <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span>{loggingOut ? 'Logging out…' : 'Log out'}</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+      <form ref={logoutFormRef} action="/api/v1/auth/logout" method="POST" hidden aria-hidden="true" />
+    </>
   );
 }
