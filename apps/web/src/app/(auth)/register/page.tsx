@@ -257,7 +257,7 @@ export default function RegisterPage() {
         <div style={{ width: '100%', maxWidth: '400px' }}>
 
           <div style={{ marginBottom: '2rem' }}>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.625rem', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.15, margin: 0 }}>
+            <h1 style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal', fontSize: '1.625rem', fontWeight: 750, letterSpacing: '-0.025em', color: 'var(--color-text-primary)', lineHeight: 1.15, margin: 0 }}>
               {phoneConfirmed ? 'Finish your account.' : otpSent ? 'Verify your phone number.' : 'Join the register.'}
             </h1>
             <p style={{ margin: '0.5rem 0 0', fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>

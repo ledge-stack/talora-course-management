@@ -179,7 +179,7 @@ export default function ImportsPage() {
         {jobStatus && (
           <div style={{ marginTop: '2rem', padding: '1.5rem', background: 'var(--color-bg-base)', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-              <strong style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>Import status: <span style={{ textTransform: 'capitalize' }}>{jobStatus.state}</span></strong>
+              <strong style={{ color: 'var(--color-text-primary)', fontWeight: 700 }}>Import status: <span style={{ textTransform: 'capitalize' }}>{jobStatus.state}</span></strong>
               <span className="reg-number">{jobStatus.progress ?? 0}%</span>
             </div>
             

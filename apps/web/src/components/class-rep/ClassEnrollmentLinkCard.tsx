@@ -76,8 +76,6 @@ export function ClassEnrollmentLinkCard({ classId, className }: ClassEnrollmentL
           id="class-enroll-link-heading"
           style={{
             margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontStyle: 'italic',
             fontWeight: 700,
             fontSize: '1.25rem',
             color: 'var(--color-text-primary)',

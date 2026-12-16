@@ -41,10 +41,9 @@ export default function TermsPage() {
           }}
         >
           <h1
-            className="font-display"
             style={{
-              fontSize: 'clamp(1.85rem, 3.5vw, 2.35rem)',
-              fontWeight: 700,
+              fontSize: 'clamp(1.85rem, 1.25rem + 1.5vw, 2.35rem)',
+              fontWeight: 750,
               color: 'var(--color-text-primary)',
               marginBottom: '0.75rem',
             }}
@@ -86,7 +85,7 @@ export default function TermsPage() {
           }}
         >
           <section aria-labelledby="terms-intro">
-            <h2 id="terms-intro" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-intro" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Purpose and scope
             </h2>
             <p style={{ margin: 0 }}>
@@ -95,7 +94,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-privacy">
-            <h2 id="terms-privacy" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-privacy" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Data usage, contact privacy, and access limits
             </h2>
             <p style={{ margin: 0 }}>
@@ -108,7 +107,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-integrity">
-            <h2 id="terms-integrity" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-integrity" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Academic integrity and acceptable use
             </h2>
             <p style={{ margin: 0 }}>
@@ -117,7 +116,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-security">
-            <h2 id="terms-security" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-security" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Account credentials and separate proofs
             </h2>
             <p style={{ margin: 0 }}>
@@ -126,7 +125,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-continuity">
-            <h2 id="terms-continuity" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-continuity" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Academic continuity and data retention
             </h2>
             <p style={{ margin: 0 }}>
@@ -139,7 +138,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-moderation">
-            <h2 id="terms-moderation" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-moderation" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Moderation, policy updates, and contact
             </h2>
             <p style={{ margin: 0 }}>
@@ -149,7 +148,7 @@ export default function TermsPage() {
           </section>
 
           <section aria-labelledby="terms-liability">
-            <h2 id="terms-liability" className="font-display" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
+            <h2 id="terms-liability" style={{ fontSize: '1.2rem', color: 'var(--color-text-primary)', marginBottom: '0.5rem' }}>
               Service availability
             </h2>
             <p style={{ margin: 0 }}>

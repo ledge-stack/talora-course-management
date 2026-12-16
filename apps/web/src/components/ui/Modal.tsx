@@ -27,7 +27,7 @@ export function Modal({ open, onOpenChange, trigger, title, description, childre
           ${className}`}
         >
           <div className="flex flex-col gap-1 mb-5 pr-10">
-            <Dialog.Title className="text-xl font-display font-semibold text-text-primary">
+            <Dialog.Title className="text-xl font-sans font-bold text-text-primary">
               {title}
             </Dialog.Title>
             {description && (

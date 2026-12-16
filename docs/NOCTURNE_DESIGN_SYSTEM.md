@@ -10,7 +10,7 @@ Talora is an operational university class- and course-coordination platform. Use
 
 1. **One palette everywhere:** Every web route, auth view, modal, email template, and native screen uses the **Nocturne Plum-Slate & Tangerine** tokens in [`apps/web/src/app/globals.css`](../apps/web/src/app/globals.css) and [`apps/native/theme.ts`](../apps/native/theme.ts). Never introduce per-route color overrides (e.g. slate-blue timetables or rose shells).
 2. **Strict accent separation:** **Tangerine Orange** signals *action and the current moment*; **Blueprint Cerulean** signals *orientation and identity*. Never swap their jobs between desktop and mobile or between sections, and **never use Wisteria/purple as a UI highlight**.
-3. **Strict radius & font discipline:** Every component draws from six named radii (`0px`, `6px`, `8px`, `12px`, `16px`, `9999px`) and three self-hosted academic typefaces (`Ubuntu Sans`, `Newsreader`, `Ubuntu Sans Mono`).
+3. **Strict radius & font discipline:** Every component draws from six named radii (`0px`, `6px`, `8px`, `12px`, `16px`, `9999px`) and three self-hosted typefaces (`Ubuntu Sans` for all UI and headings, `Ubuntu Sans Mono` for identifiers/codes/timestamps/micro-labels, and `Newsreader` italic strictly for the `T` / `Talora` brand mark).
 4. **1:1 Iconography:** Every route in the desktop sidebar, command palette, and mobile navigation has its own unique icon. Repeating icons across adjacent routes are forbidden and enforced by automated tests.
 
 Platform behavior remains `adaptive` per [`PRODUCT.md`](../PRODUCT.md): web follows web conventions, while Android follows Material 3 and iOS follows Apple HIG—using the same Nocturne color, semantic, and typographic hierarchy.
@@ -92,20 +92,21 @@ All web fonts are self-hosted via `next/font/google` in [`apps/web/src/app/layou
 
 | Face | CSS Variable | Strict Role | Allowed Contexts | Forbidden Contexts |
 | :--- | :--- | :--- | :--- | :--- |
-| **`Ubuntu Sans`** | `--font-sans` | **Operational UI & Body** | Navigation labels, buttons, form labels/inputs, register tables, card body copy, course card titles, KPI numbers, empty-state titles, operational subheadings (`h2`–`h4`). | Student/registration numbers, course codes, raw timestamps. |
-| **`Newsreader`** | `--font-display` | **Academic & Editorial Voice** | **Italic `700`:** Brand mark `T` / `Talora`, auth hero titles (`Welcome back.`), and primary page `<h1>` mastheads.<br>**Upright `600–700`:** Legal/policy document headings (`/privacy`, `/terms`) and modal/panel feature titles where editorial warmth is intended. | Form inputs, dense table headers, KPI counters (use `Ubuntu Sans` with `tabular-nums`), or mixing italic vs upright arbitrarily on sibling pages. |
-| **`Ubuntu Sans Mono`** | `--font-mono` | **Measured Data & Identifiers** | Student numbers (`2400712345`), registration numbers (`24/U/12345/PS`), course codes (`CSC 2118`), timetable hours (`09:00–11:00`), timestamps (`Aug 25, 03:48 PM`), uppercase micro-labels (`.eyebrow`, `.badge`, `.stamp-text`). | Multi-sentence prose, buttons, or navigation item labels. |
+| **`Ubuntu Sans`** | `--font-sans` | **Unified UI, Copy & All Headings** | All headings (`h1`–`h6`), page mastheads, section headings, course/group/assignment card titles (`h3`), modal titles, policy headings, navigation labels, buttons, form labels/inputs, register tables, card body copy, KPI numbers (`tabular-nums`), and empty-state titles. | Student/registration numbers, course codes, raw timestamps. |
+| **`Ubuntu Sans Mono`** | `--font-mono` | **Measured Data & Identifiers** | Student numbers (`2400712345`), registration numbers (`24/U/12345/PS`), course codes (`CSC 2118`), timetable hours (`09:00–11:00`), timestamps (`Aug 25, 03:48 PM`), breadcrumb prefixes, uppercase micro-labels (`.eyebrow`, `.badge`, `.stamp-text`), and table column headers (`<th>`). | Multi-sentence prose, buttons, or navigation item labels. |
+| **`Newsreader`** | `--font-display` | **Brand Mark & Wordmark Only** | **Italic `700–800`:** Strictly the `T` square brand stamp, sidebar `Talora` wordmark, auth hero `Talora` poster wordmark, invite card `Talora` mark, and favicon (`icon.tsx`). | Page `<h1>`–`<h6>` mastheads, course cards, modal titles, table captions, KPI numbers, policy headings, or empty states. |
 
-> **Consistency Rule for Sibling Pages:** All primary `.page-header h1` page titles (`Home`, `Your courses`, `Timetable`, `Groups`, `Assignments`, `Materials`, `Announcements`, `Profile`, `Class rep tools`, `Admin tools`) must share **one consistent treatment** (`Newsreader` italic `clamp(1.5rem, 3vw, 1.875rem)`, `-0.025em` tracking), while all `<h2>` section headings and course card `<h3>` titles use **`Ubuntu Sans` `600–700` upright**. Never make `/courses` use serif `h3` cards while `/` uses sans-serif `h3` cards.
+> **System-Wide Home Font Consistency Rule:** Every page and component across Talora uses **`Ubuntu Sans`** upright (`--font-sans`) for all headings (`h1`–`h6`), cards, modals, and UI copy, paired with **`Ubuntu Sans Mono`** (`--font-mono`) for course codes, identifiers, timestamps, and micro-labels—matching the Home page exactly. Never apply `var(--font-display)` or italic serif styling to non-brand UI headings or cards.
 
 ### 3.2 Type Scale & Layout Rules
 
 | Token / Element | Font & Weight | Size / Line-Height | Tracking |
 | :--- | :--- | :--- | :--- |
-| **Brand Wordmark (`Talora`)** | `Newsreader` italic `700` | `1.5rem–1.75rem` / `1.0` | `-0.03em` (keep `T` and `alora` tightly kerned, no gap) |
-| **Page Title (`h1`)** | `Newsreader` italic `700` | `clamp(1.5rem, 3vw, 1.875rem)` / `1.15` | `-0.025em` |
-| **Section Heading (`h2`)** | `Ubuntu Sans` `700` | `1.125rem–1.25rem` / `1.25` | `-0.015em` |
-| **Card Title (`h3`)** | `Ubuntu Sans` `600–700` | `1rem` / `1.3` | `-0.01em` |
+| **Brand Wordmark (`T` / `Talora`)** | `Newsreader` italic `700–800` | `1.25rem–1.75rem` / `1.0` (auth poster `clamp(4rem, 12vw, 10rem)`) | `-0.03em` (keep `T` and `alora` tightly kerned, no gap) |
+| **Page Title (`h1`)** | `Ubuntu Sans` upright `750` | `clamp(1.375rem, 1rem + 1.5vw, 1.875rem)` / `1.15` (`text-wrap: balance`) | `-0.025em` |
+| **Section Heading (`h2`)** | `Ubuntu Sans` upright `700` | `1.125rem–1.25rem` / `1.25` | `-0.015em` |
+| **Card Title (`h3`)** | `Ubuntu Sans` upright `650–700` | `1rem` / `1.3` | `-0.01em` |
+| **Modal Title (`Dialog.Title`)** | `Ubuntu Sans` upright `700` | `1.125rem–1.25rem` / `1.25` | `-0.02em` |
 | **Body & Table Cells** | `Ubuntu Sans` `400` | `0.9375rem` (`15px`) / `1.55` | `0` |
 | **Controls & Form Inputs** | `Ubuntu Sans` `500–600` | `0.875rem` buttons; **`1rem` (`16px`) min on mobile inputs** (prevents iOS Safari zoom) | `-0.01em` buttons |
 | **Metadata / Identifiers** | `Ubuntu Sans Mono` `400–500` | `0.75rem–0.8125rem` / `1.4` (`font-variant-numeric: tabular-nums`) | `0.02em` |
@@ -201,7 +202,7 @@ Every `NavIconKey` in [`apps/web/src/lib/navigation.ts`](../apps/web/src/lib/nav
 
 An authenticated inspection of the web app across desktop (`1280×800`) and mobile (`390×844`) in light and dark modes identified the following remaining gaps to fix in follow-up UI work (repeating sidebar icons are resolved alongside this guide):
 
-1. **Heading & card typography drift:** `/` and `/timetable` render `h1` in `Ubuntu Sans`, `/courses` and `/profile` render upright `Newsreader`, and `/groups`, `/assignments`, `/materials`, and `/announcements` render italic `Newsreader`. `/` and `/courses` also disagree on course card heading fonts (`Ubuntu Sans` vs `Newsreader`). Standardize all `<h1>` mastheads and all `<h2>`/`<h3>` cards per Section 3.
+1. **Heading & card typography drift (Resolved):** All pages (`/`, `/courses`, `/courses/[id]`, `/enroll`, `/timetable`, `/groups`, `/assignments`, `/materials`, `/announcements`, `/roster`, `/profile`, `/admin/*`, `/privacy`, `/terms`, and auth `<h1>` headings) are now standardized onto Home's **`Ubuntu Sans`** upright heading and UI hierarchy + **`Ubuntu Sans Mono`** codes/identifiers/micro-labels, with **`Newsreader` italic** reserved strictly for the `T` / `Talora` brand mark. Enforced by automated tests in `apps/web/src/test/navigation-and-ux.test.tsx`.
 2. **Active nav accent split:** Desktop sidebar previously used Tangerine active indicators on most pages while `/timetable` and mobile bottom navigation used a secondary tint. Both desktop and mobile active navigation states are now unified onto **Blueprint Cerulean** (`--accent-secondary`: `#38BDF8` dark / `#0369A1` light).
 3. **Mixed radii & chrome:** `+ New assignment` uses `rounded-full` instead of `--radius-md` (`12px`), `/profile`'s monogram uses `16px` square while header/sidebar avatars use `50%` circles, and the top context bar varies across routes.
 4. **Disabled CTA & zero-count colors:** Disabled `+ Create group` uses low-contrast peach/rust in light mode, and `0` counts on Home rep cards render in amber/red instead of `--color-text-muted`.
@@ -216,7 +217,7 @@ Before opening or approving any UI/UX change in Talora:
 - [ ] **Tokens only:** All colors reference CSS variables from `apps/web/src/app/globals.css` or `getNocturneTheme()` from `apps/native/theme.ts` (no hardcoded `#4F46E5`, slate-blue, or rose hexes).
 - [ ] **Strict accent split:** Tangerine is used only for the single primary CTA, brand mark `T`, `Today`, and live time line; Blueprint Cerulean (`--accent-secondary`) is used for active navigation, selected scope, and role/identity orientation (never Wisteria/purple).
 - [ ] **Zero counts & disabled states:** `0` counts use `--color-text-muted`; disabled primary buttons stay legible (`>= 4.5:1` base contrast at `0.5` opacity).
-- [ ] **Typography discipline:** `Ubuntu Sans` for UI/body/tables/subheadings; `Newsreader` for `h1`/brand/policy display; `Ubuntu Sans Mono` strictly for IDs, course codes, times, and micro-labels.
+- [ ] **Typography discipline:** `Ubuntu Sans` upright for all UI copy, tables, forms, cards, modals, and `h1`–`h6` headings; `Ubuntu Sans Mono` strictly for IDs, course codes, times, and micro-labels; `Newsreader` italic strictly for the `T` / `Talora` brand mark.
 - [ ] **Uniform radii:** Only `0px`, `6px`, `8px`, `12px`, `16px`, or `9999px` (avatars/dots/filter chips only).
 - [ ] **1:1 Icons:** Every sidebar and command palette item uses a unique `NavIconKey` from Section 5.2 (no duplicated icons, no raw emojis).
 - [ ] **Both themes & viewports:** Checked in Dark and Light modes, Desktop (`1280px+`) and Mobile (`390px`), `44×44px` minimum touch targets, single `<select>` carets, and clean bottom-nav clearance.

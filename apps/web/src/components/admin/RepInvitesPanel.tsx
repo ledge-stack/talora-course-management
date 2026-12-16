@@ -217,7 +217,7 @@ export function RepInvitesPanel({ onClassesLoaded }: RepInvitesPanelProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
         <div>
           <div className="eyebrow" style={{ marginBottom: '0.25rem' }}>Class representative onboarding</div>
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.25rem', color: 'var(--color-text-primary)' }}>
+          <h2 style={{ margin: 0, fontWeight: 700, fontSize: '1.25rem', color: 'var(--color-text-primary)' }}>
             Single-use class rep invite links
           </h2>
           <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>

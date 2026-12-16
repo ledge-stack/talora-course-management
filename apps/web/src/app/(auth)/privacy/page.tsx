@@ -43,10 +43,9 @@ export default function PrivacyNoticePage() {
           }}
         >
           <h1
-            className="font-display"
             style={{
-              fontSize: 'clamp(1.85rem, 3.5vw, 2.35rem)',
-              fontWeight: 700,
+              fontSize: 'clamp(1.85rem, 1.25rem + 1.5vw, 2.35rem)',
+              fontWeight: 750,
               color: 'var(--color-text-primary)',
               marginBottom: '0.75rem',
             }}
@@ -74,7 +73,6 @@ export default function PrivacyNoticePage() {
           <section aria-labelledby="visibility-rules-heading">
             <h2
               id="visibility-rules-heading"
-              className="font-display"
               style={{
                 fontSize: '1.35rem',
                 color: 'var(--color-text-primary)',
@@ -113,7 +111,6 @@ export default function PrivacyNoticePage() {
           <section aria-labelledby="data-categories-heading">
             <h2
               id="data-categories-heading"
-              className="font-display"
               style={{
                 fontSize: '1.35rem',
                 color: 'var(--color-text-primary)',
@@ -169,7 +166,6 @@ export default function PrivacyNoticePage() {
           <section aria-labelledby="processors-heading">
             <h2
               id="processors-heading"
-              className="font-display"
               style={{
                 fontSize: '1.35rem',
                 color: 'var(--color-text-primary)',
@@ -223,7 +219,6 @@ export default function PrivacyNoticePage() {
           <section aria-labelledby="rights-heading">
             <h2
               id="rights-heading"
-              className="font-display"
               style={{
                 fontSize: '1.35rem',
                 color: 'var(--color-text-primary)',
@@ -262,7 +257,6 @@ export default function PrivacyNoticePage() {
           <section aria-labelledby="consent-updates-heading">
             <h2
               id="consent-updates-heading"
-              className="font-display"
               style={{
                 fontSize: '1.35rem',
                 color: 'var(--color-text-primary)',

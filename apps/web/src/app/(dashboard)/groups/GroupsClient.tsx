@@ -940,7 +940,7 @@ export default function GroupsClient({
                     <tr key={group.id} className={isOwnGroup ? 'highlight-row' : ''}>
                       <td data-label="Group" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span className="font-display" style={{ overflowWrap: 'break-word' }}>{group.name}</span>
+                          <span className="font-sans font-semibold" style={{ overflowWrap: 'break-word' }}>{group.name}</span>
                           {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span className="text-xs text-text-muted">Group {group.sequenceNumber}</span>}
                           {isOwnGroup && (
                             <a href={offeringId ? `/groups/mine?offering=${encodeURIComponent(offeringId)}` : '/groups/mine'} className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none' }}>
@@ -1228,7 +1228,7 @@ export default function GroupsClient({
                 {/* Card header row */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-rule)', gap: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
-                    <span className="font-display" style={{ fontWeight: 600, fontSize: '0.9375rem', overflowWrap: 'break-word' }}>{group.name}</span>
+                    <span className="font-sans" style={{ fontWeight: 600, fontSize: '0.9375rem', overflowWrap: 'break-word' }}>{group.name}</span>
                     {group.sequenceNumber && group.name !== `Group ${group.sequenceNumber}` && <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Group {group.sequenceNumber}</span>}
                     {isOwnGroup && (
                       <a href={offeringId ? `/groups/mine?offering=${encodeURIComponent(offeringId)}` : '/groups/mine'} className="leader-tag" style={{ color: 'var(--color-accent-teal)', background: 'var(--color-accent-teal-bg)', textDecoration: 'none', fontSize: '0.6875rem' }}>

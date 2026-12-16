@@ -86,7 +86,7 @@ export default function AnnouncementListClient({ announcements, canEdit }: { ann
           <div key={announcement.id} className="ledger-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 700, fontSize: '1.125rem', color: 'var(--color-text-primary)', margin: 0 }}>{announcement.title}</h2>
+                <h2 style={{ fontWeight: 700, fontSize: '1.125rem', color: 'var(--color-text-primary)', margin: 0 }}>{announcement.title}</h2>
                 {announcement.tag && (
                   <span className={`badge ${getTagBadgeClass(announcement.tag)}`}>{announcement.tag}</span>
                 )}

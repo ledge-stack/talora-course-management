@@ -193,12 +193,12 @@ export default function RosterImportWizard() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))', gap: '1rem' }}>
               <label style={{ border: `2px solid ${importType === 'CLASS_ROSTER' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'CLASS_ROSTER' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
                 <input type="radio" name="importType" value="CLASS_ROSTER" checked={importType === 'CLASS_ROSTER'} onChange={() => { resetWizardProgress(); setImportType('CLASS_ROSTER'); }} />
-                <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>🏫 Class roster</span>
+                <span style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>🏫 Class roster</span>
                 <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>The definitive list of students in this cohort. Creates accounts and adds them to the class record. Retakers will be flagged as errors.</span>
               </label>
               <label style={{ border: `2px solid ${importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary)' : 'var(--border-subtle)'}`, padding: '1.5rem', borderRadius: '12px', cursor: 'pointer', background: importType === 'COURSE_ENROLLMENT' ? 'var(--color-primary-transparent)' : 'var(--color-bg-surface)' }}>
                 <input type="radio" name="importType" value="COURSE_ENROLLMENT" checked={importType === 'COURSE_ENROLLMENT'} onChange={() => { resetWizardProgress(); setImportType('COURSE_ENROLLMENT'); }} />
-                <span style={{ display: 'block', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>📝 Course enrollment list</span>
+                <span style={{ display: 'block', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>📝 Course enrollment list</span>
                 <span style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Registrar list for a specific course. Allows and flags retakers correctly. Only affects enrollment, not the core cohort record.</span>
               </label>
             </div>
@@ -255,7 +255,7 @@ export default function RosterImportWizard() {
       {step === 2 && previewData?.structureType === 'FLAT' && (
         <div className="ledger-panel" style={{ padding: '2rem' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 2</div>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Map columns</h3>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Map columns</h3>
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem', fontSize: '0.875rem' }}>
             We've auto-detected some columns based on your headers. Verify and map the rest.
           </p>
@@ -310,7 +310,7 @@ export default function RosterImportWizard() {
       {step === 3 && (
         <div className="ledger-panel" style={{ padding: '2rem' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 3</div>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Review extracted data</h3>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Review extracted data</h3>
           {selectedOffering && <p>Importing to <strong>{offeringLabel(selectedOffering)}</strong> · {importType === 'CLASS_ROSTER' ? 'Class roster' : 'Course enrollment list'}</p>}
           
           {previewData.structureType === 'SECTION_BASED' && (
@@ -360,7 +360,7 @@ export default function RosterImportWizard() {
       {step === 4 && results && (
         <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
           <div className="eyebrow" style={{ marginBottom: '0.5rem' }}>Step 4</div>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Simulation complete</h3>
+          <h3 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--color-text-primary)' }}>Simulation complete</h3>
           {selectedOffering && <p>Importing to <strong>{offeringLabel(selectedOffering)}</strong> · {importType === 'CLASS_ROSTER' ? 'Class roster' : 'Course enrollment list'}</p>}
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>{commitUncertain ? 'These are the simulation results; the final import outcome could not be confirmed.' : 'Review the proposed changes below — nothing has been written to the database yet.'}</p>
           
@@ -428,7 +428,7 @@ export default function RosterImportWizard() {
       {/* STEP 5: FINAL RESULTS */}
       {step === 5 && results && (
         <div className="ledger-panel" style={{ padding: '3rem', textAlign: 'center' }}>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--color-text-primary)' }}>{results.errors > 0 ? 'Import completed with errors' : 'Import complete'}</h3>
+          <h3 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--color-text-primary)' }}>{results.errors > 0 ? 'Import completed with errors' : 'Import complete'}</h3>
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '2rem' }}>{results.errors > 0 ? 'Some rows could not be processed. Review the details and check the roster before another import.' : 'The server confirmed the import results.'}</p>
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>

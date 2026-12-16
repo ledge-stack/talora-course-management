@@ -276,10 +276,12 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-family: var(--font-sans);
+    font-style: normal;
+    font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.2;
+    text-wrap: balance;
   }
 
   a {
@@ -687,13 +689,13 @@
 }
 
 .page-header h1 {
-  font-family: var(--font-display);
-  font-size: 1.875rem;
-  font-weight: 700;
-  font-style: italic;
+  font-family: var(--font-sans);
+  font-size: clamp(1.375rem, 1rem + 1.5vw, 1.875rem);
+  font-weight: 750;
+  font-style: normal;
   letter-spacing: -0.025em;
   color: var(--color-text-primary);
-  line-height: 1.1;
+  line-height: 1.15;
   margin-bottom: 0.25rem;
 }
 
@@ -1047,10 +1049,10 @@
 }
 
 .modal-title {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 1.25rem;
-  font-weight: 600;
-  font-style: italic;
+  font-weight: 700;
+  font-style: normal;
   letter-spacing: -0.02em;
 }
 
@@ -1085,9 +1087,10 @@
 }
 
 .kpi-value {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: 2.25rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
   line-height: 1;
   color: var(--color-text-primary);
@@ -1756,7 +1759,7 @@ button.group-discovery-action,
 .policy-table caption {
   padding: 0.875rem 1rem;
   text-align: left;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-weight: 600;
   font-size: 0.95rem;
   color: var(--color-text-primary);

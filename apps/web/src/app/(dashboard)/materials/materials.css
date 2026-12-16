@@ -88,7 +88,9 @@
 .materials-form h2,
 .materials-review h2,
 .materials-empty h2 {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 700;
   font-size: 1.25rem;
   margin: 0 0 0.35rem;
   color: var(--color-text-primary);
