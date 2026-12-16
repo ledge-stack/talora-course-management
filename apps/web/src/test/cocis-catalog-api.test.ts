@@ -99,5 +99,19 @@ describe('CoCIS Semester 2 catalog provisioning API', () => {
     expect(applyCocisCatalogProvisioning).toHaveBeenCalledWith('inst-1', 'admin-1', {
       markSemester2Current: true,
     });
+
+    vi.mocked(applyCocisCatalogProvisioning).mockRejectedValueOnce(
+      Object.assign(new Error('Transaction already closed'), { code: 'P2028' }),
+    );
+    const timeoutRes = await POST(
+      new NextRequest('https://talora.test/api/v1/admin/academic-planning/catalogs/cocis', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ markSemester2Current: false }),
+      }),
+    );
+    expect(timeoutRes.status).toBe(503);
+    const timeoutPayload = await timeoutRes.json();
+    expect(timeoutPayload.error).toContain('timed out');
   });
 });

@@ -221,109 +221,130 @@ export async function applyCocisCatalogProvisioning(
 
   return db.$transaction(
     async (tx) => {
+      const existingPrograms = await tx.academicProgram.findMany({
+        where: { institutionId, code: { in: MAK_COCIS_PROGRAMS.map((p) => p.code) } },
+        select: { id: true, code: true },
+      });
+      const programByCode = new Map(existingPrograms.map((p) => [p.code, { id: p.id }]));
+      const missingPrograms = MAK_COCIS_PROGRAMS.filter((p) => !programByCode.has(p.code));
       let programsCreated = 0;
-      let programsExisting = 0;
-      const programByCode = new Map<string, { id: string }>();
 
-      for (const prog of MAK_COCIS_PROGRAMS) {
-        const existing = await tx.academicProgram.findUnique({
-          where: { institutionId_code: { institutionId, code: prog.code } },
-          select: { id: true },
+      if (missingPrograms.length > 0) {
+        const res = await tx.academicProgram.createMany({
+          data: missingPrograms.map((prog) => ({
+            institutionId,
+            code: prog.code,
+            name: prog.name,
+            durationYears: prog.durationYears,
+            acceptsNewIntake: true,
+            isActive: true,
+          })),
+          skipDuplicates: true,
         });
-        if (existing) {
-          programByCode.set(prog.code, existing);
-          programsExisting += 1;
-        } else {
-          const created = await tx.academicProgram.create({
-            data: {
-              institutionId,
-              code: prog.code,
-              name: prog.name,
-              durationYears: prog.durationYears,
-              acceptsNewIntake: true,
-              isActive: true,
-            },
-            select: { id: true },
-          });
-          programByCode.set(prog.code, created);
-          programsCreated += 1;
+        programsCreated = res.count;
+        const createdPrograms = await tx.academicProgram.findMany({
+          where: { institutionId, code: { in: missingPrograms.map((p) => p.code) } },
+          select: { id: true, code: true },
+        });
+        for (const p of createdPrograms) {
+          programByCode.set(p.code, { id: p.id });
         }
       }
+      const programsExisting = MAK_COCIS_PROGRAMS.length - programsCreated;
 
+      const existingUnits = await tx.courseUnit.findMany({
+        where: { institutionId, code: { in: uniqueUnits.map((u) => u.code) } },
+        select: { id: true, code: true },
+      });
+      const unitByCode = new Map(existingUnits.map((u) => [u.code, { id: u.id }]));
+      const missingUnits = uniqueUnits.filter((u) => !unitByCode.has(u.code));
       let unitsCreated = 0;
-      let unitsExisting = 0;
-      const unitByCode = new Map<string, { id: string }>();
 
-      for (const unit of uniqueUnits) {
-        const existing = await tx.courseUnit.findUnique({
-          where: { institutionId_code: { institutionId, code: unit.code } },
-          select: { id: true },
+      if (missingUnits.length > 0) {
+        const res = await tx.courseUnit.createMany({
+          data: missingUnits.map((unit) => ({
+            institutionId,
+            code: unit.code,
+            title: unit.title,
+          })),
+          skipDuplicates: true,
         });
-        if (existing) {
-          unitByCode.set(unit.code, existing);
-          unitsExisting += 1;
-        } else {
-          const created = await tx.courseUnit.create({
-            data: {
-              institutionId,
-              code: unit.code,
-              title: unit.title,
-            },
-            select: { id: true },
-          });
-          unitByCode.set(unit.code, created);
-          unitsCreated += 1;
+        unitsCreated = res.count;
+        const createdUnits = await tx.courseUnit.findMany({
+          where: { institutionId, code: { in: missingUnits.map((u) => u.code) } },
+          select: { id: true, code: true },
+        });
+        for (const u of createdUnits) {
+          unitByCode.set(u.code, { id: u.id });
         }
       }
+      const unitsExisting = uniqueUnits.length - unitsCreated;
+
+      const planSeeds = MAK_COCIS_PROGRAMS.flatMap((prog) => {
+        const programRecord = programByCode.get(prog.code);
+        return programRecord
+          ? [{ institutionId, programId: programRecord.id, name: prog.planName }]
+          : [];
+      });
+      if (planSeeds.length > 0) {
+        await tx.curriculumPlan.createMany({ data: planSeeds, skipDuplicates: true });
+      }
+
+      const programIds = Array.from(programByCode.values()).map((p) => p.id);
+      const plans = programIds.length
+        ? await tx.curriculumPlan.findMany({
+            where: { programId: { in: programIds } },
+            select: { id: true, programId: true, versions: { select: { id: true }, take: 1 } },
+          })
+        : [];
+      const planByProgramId = new Map(plans.map((plan) => [plan.programId, plan]));
 
       let curriculumVersionsCreated = 0;
+      const allNewEntries: Array<{
+        planVersionId: string;
+        courseUnitId: string;
+        studyYear: number;
+        semesterNumber: number;
+        minGroupSize: number;
+        maxGroupSize: number;
+      }> = [];
+
       for (const prog of MAK_COCIS_PROGRAMS) {
-        const programRecord = programByCode.get(prog.code);
-        if (!programRecord) continue;
-
-        const plan = await tx.curriculumPlan.upsert({
-          where: { programId: programRecord.id },
-          update: {},
-          create: {
-            institutionId,
-            programId: programRecord.id,
-            name: prog.planName,
-          },
-          select: { id: true },
-        });
-
         if (prog.curriculumStatus !== 'VERIFIED_OFFICIAL' || prog.entries.length === 0) {
           continue;
         }
+        const programRecord = programByCode.get(prog.code);
+        if (!programRecord) continue;
+        const plan = planByProgramId.get(programRecord.id);
+        if (!plan || plan.versions.length > 0) continue;
 
-        const existingVersions = await tx.curriculumPlanVersion.count({
-          where: { planId: plan.id },
+        const version = await tx.curriculumPlanVersion.create({
+          data: {
+            planId: plan.id,
+            version: 1,
+            effectiveFromYear: MAK_2026_2027_CALENDAR.startYear,
+            createdById: actorId,
+          },
+          select: { id: true },
         });
-
-        if (existingVersions === 0) {
-          const version = await tx.curriculumPlanVersion.create({
-            data: {
-              planId: plan.id,
-              version: 1,
-              effectiveFromYear: MAK_2026_2027_CALENDAR.startYear,
-              createdById: actorId,
-            },
-            select: { id: true },
+        for (const entry of prog.entries) {
+          allNewEntries.push({
+            planVersionId: version.id,
+            courseUnitId: unitByCode.get(entry.code)!.id,
+            studyYear: entry.studyYear,
+            semesterNumber: entry.semesterNumber,
+            minGroupSize: 5,
+            maxGroupSize: 10,
           });
-
-          await tx.curriculumPlanEntry.createMany({
-            data: prog.entries.map((entry) => ({
-              planVersionId: version.id,
-              courseUnitId: unitByCode.get(entry.code)!.id,
-              studyYear: entry.studyYear,
-              semesterNumber: entry.semesterNumber,
-              minGroupSize: 5,
-              maxGroupSize: 10,
-            })),
-            skipDuplicates: true,
-          });
-          curriculumVersionsCreated += 1;
         }
+        curriculumVersionsCreated += 1;
+      }
+
+      if (allNewEntries.length > 0) {
+        await tx.curriculumPlanEntry.createMany({
+          data: allNewEntries,
+          skipDuplicates: true,
+        });
       }
 
       if (markSemester2Current) {
@@ -400,110 +421,165 @@ export async function applyCocisCatalogProvisioning(
         select: { id: true, name: true },
       });
 
-      let cohortsCreated = 0;
-      let cohortsExisting = 0;
-      let classCohortsCreated = 0;
-      let classCohortsExisting = 0;
-
       const cohortByKey = new Map<string, { id: string }>();
+      const existingCohorts = programIds.length
+        ? await tx.cohort.findMany({
+            where: { programId: { in: programIds } },
+            select: { id: true, programId: true, intakeYear: true },
+          })
+        : [];
+      const cohortByProgramIntake = new Map(
+        existingCohorts.map((c) => [`${c.programId}:${c.intakeYear}`, { id: c.id }]),
+      );
+
+      const missingCohorts = activeCohorts.filter((spec) => {
+        const programRecord = programByCode.get(spec.programCode)!;
+        const found = cohortByProgramIntake.get(`${programRecord.id}:${spec.intakeYear}`);
+        if (found) {
+          cohortByKey.set(`${spec.programCode}:${spec.intakeYear}`, found);
+          return false;
+        }
+        return true;
+      });
+
+      let cohortsCreated = 0;
+      if (missingCohorts.length > 0) {
+        const res = await tx.cohort.createMany({
+          data: missingCohorts.map((spec) => ({
+            programId: programByCode.get(spec.programCode)!.id,
+            name: spec.cohortName,
+            intakeYear: spec.intakeYear,
+            durationYears: spec.durationYears,
+            isActive: true,
+          })),
+          skipDuplicates: true,
+        });
+        cohortsCreated = res.count;
+        const reloadedCohorts = await tx.cohort.findMany({
+          where: { programId: { in: programIds } },
+          select: { id: true, programId: true, intakeYear: true },
+        });
+        const reloadedMap = new Map(
+          reloadedCohorts.map((c) => [`${c.programId}:${c.intakeYear}`, { id: c.id }]),
+        );
+        for (const spec of missingCohorts) {
+          const programRecord = programByCode.get(spec.programCode)!;
+          const cohort = reloadedMap.get(`${programRecord.id}:${spec.intakeYear}`);
+          if (cohort) cohortByKey.set(`${spec.programCode}:${spec.intakeYear}`, cohort);
+        }
+      }
+      const cohortsExisting = activeCohorts.length - cohortsCreated;
+
+      const allCohortIds = Array.from(cohortByKey.values()).map((c) => c.id);
+      const existingClasses = allCohortIds.length
+        ? await tx.classCohort.findMany({
+            where: { academicYearId: academicYear.id, cohortId: { in: allCohortIds } },
+            select: { id: true, cohortId: true },
+          })
+        : [];
+      const classByCohortId = new Map(
+        existingClasses.filter((c) => c.cohortId).map((c) => [c.cohortId!, { id: c.id }]),
+      );
       const classByCohortKey = new Map<string, { id: string }>();
 
-      for (const spec of activeCohorts) {
-        const programRecord = programByCode.get(spec.programCode)!;
-        const cohortKey = `${spec.programCode}:${spec.intakeYear}`;
-
-        let cohort = await tx.cohort.findUnique({
-          where: { programId_intakeYear: { programId: programRecord.id, intakeYear: spec.intakeYear } },
-          select: { id: true },
-        });
-        if (cohort) {
-          cohortsExisting += 1;
-        } else {
-          cohort = await tx.cohort.create({
-            data: {
-              programId: programRecord.id,
-              name: spec.cohortName,
-              intakeYear: spec.intakeYear,
-              durationYears: spec.durationYears,
-              isActive: true,
-            },
-            select: { id: true },
-          });
-          cohortsCreated += 1;
+      const missingClassCohorts = activeCohorts.filter((spec) => {
+        const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`);
+        const found = cohort ? classByCohortId.get(cohort.id) : undefined;
+        if (found) {
+          classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}`, found);
+          return false;
         }
-        cohortByKey.set(cohortKey, cohort);
+        return Boolean(cohort);
+      });
 
-        let classCohort = await tx.classCohort.findUnique({
-          where: { cohortId_academicYearId: { cohortId: cohort.id, academicYearId: academicYear.id } },
-          select: { id: true },
+      let classCohortsCreated = 0;
+      if (missingClassCohorts.length > 0) {
+        const res = await tx.classCohort.createMany({
+          data: missingClassCohorts.map((spec) => ({
+            name: spec.classCohortName,
+            year: spec.intakeYear,
+            institutionId,
+            cohortId: cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`)!.id,
+            academicYearId: academicYear.id,
+            studyYear: spec.studyYear,
+          })),
+          skipDuplicates: true,
         });
-        if (classCohort) {
-          classCohortsExisting += 1;
-        } else {
-          classCohort = await tx.classCohort.create({
-            data: {
-              name: spec.classCohortName,
-              year: spec.intakeYear,
-              institutionId,
-              cohortId: cohort.id,
-              academicYearId: academicYear.id,
-              studyYear: spec.studyYear,
-            },
-            select: { id: true },
-          });
-          classCohortsCreated += 1;
+        classCohortsCreated = res.count;
+        const reloadedClasses = await tx.classCohort.findMany({
+          where: { academicYearId: academicYear.id, cohortId: { in: allCohortIds } },
+          select: { id: true, cohortId: true },
+        });
+        const reloadedClassMap = new Map(
+          reloadedClasses.filter((c) => c.cohortId).map((c) => [c.cohortId!, { id: c.id }]),
+        );
+        for (const spec of missingClassCohorts) {
+          const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`)!;
+          const classCohort = reloadedClassMap.get(cohort.id);
+          if (classCohort) classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}`, classCohort);
         }
-        classByCohortKey.set(cohortKey, classCohort);
       }
+      const classCohortsExisting = activeCohorts.length - classCohortsCreated;
 
-      let semester2OfferingsCreated = 0;
-      let semester2OfferingsExisting = 0;
-
-      for (const spec of sem2Specs) {
+      const allClassIds = Array.from(new Set(Array.from(classByCohortKey.values()).map((c) => c.id)));
+      const candidateOfferings = sem2Specs.map((spec) => {
         const cohortKey = `${spec.programCode}:${spec.intakeYear}`;
         const cohort = cohortByKey.get(cohortKey)!;
         const classCohort = classByCohortKey.get(cohortKey)!;
         const unitRecord = unitByCode.get(spec.unitCode)!;
+        return {
+          unitId: unitRecord.id,
+          termId: semester2Term.id,
+          classId: classCohort.id,
+          minGroupSize: 5,
+          maxGroupSize: 10,
+          studyYear: spec.studyYear,
+          creationKey: offeringCreationKey(unitRecord.id, semester2Term.id, classCohort.id),
+          generationKey: offeringGenerationKey(
+            academicYear.id,
+            cohort.id,
+            unitRecord.id,
+            semester2Term.id,
+          ),
+        };
+      });
 
-        const existingOffer = await tx.courseOffering.findFirst({
-          where: {
-            unitId: unitRecord.id,
-            termId: semester2Term.id,
-            classId: classCohort.id,
-          },
-          select: { id: true },
+      const existingOffers = allClassIds.length
+        ? await tx.courseOffering.findMany({
+            where: {
+              OR: [
+                { termId: semester2Term.id, classId: { in: allClassIds } },
+                { creationKey: { in: candidateOfferings.map((o) => o.creationKey) } },
+                { generationKey: { in: candidateOfferings.map((o) => o.generationKey) } },
+              ],
+            },
+            select: { unitId: true, classId: true, creationKey: true, generationKey: true },
+          })
+        : [];
+      const existingPairSet = new Set(existingOffers.map((o) => `${o.unitId}:${o.classId}`));
+      const existingCreationKeys = new Set(
+        existingOffers.map((o) => o.creationKey).filter((key): key is string => Boolean(key)),
+      );
+      const existingGenerationKeys = new Set(
+        existingOffers.map((o) => o.generationKey).filter((key): key is string => Boolean(key)),
+      );
+
+      const missingOfferings = candidateOfferings.filter(
+        (offer) =>
+          !existingPairSet.has(`${offer.unitId}:${offer.classId}`) &&
+          !existingCreationKeys.has(offer.creationKey) &&
+          !existingGenerationKeys.has(offer.generationKey),
+      );
+
+      let semester2OfferingsCreated = 0;
+      if (missingOfferings.length > 0) {
+        const res = await tx.courseOffering.createMany({
+          data: missingOfferings,
+          skipDuplicates: true,
         });
-
-        if (existingOffer) {
-          semester2OfferingsExisting += 1;
-          continue;
-        }
-
-        const creationKey = offeringCreationKey(unitRecord.id, semester2Term.id, classCohort.id);
-        const generationKey = offeringGenerationKey(
-          academicYear.id,
-          cohort.id,
-          unitRecord.id,
-          semester2Term.id,
-        );
-
-        await tx.courseOffering.upsert({
-          where: { creationKey },
-          update: {},
-          create: {
-            unitId: unitRecord.id,
-            termId: semester2Term.id,
-            classId: classCohort.id,
-            minGroupSize: 5,
-            maxGroupSize: 10,
-            studyYear: spec.studyYear,
-            creationKey,
-            generationKey,
-          },
-          select: { id: true },
-        });
-        semester2OfferingsCreated += 1;
+        semester2OfferingsCreated = res.count;
       }
+      const semester2OfferingsExisting = sem2Specs.length - semester2OfferingsCreated;
 
       if (actorId && tx.auditLog?.create) {
         await tx.auditLog.create({
@@ -555,6 +631,6 @@ export async function applyCocisCatalogProvisioning(
         pendingPrograms,
       };
     },
-    { timeout: 30_000 },
+    { maxWait: 10_000, timeout: 45_000 },
   );
 }
