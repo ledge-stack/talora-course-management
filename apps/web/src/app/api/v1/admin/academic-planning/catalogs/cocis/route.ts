@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAcademicActor, isInstitutionAdmin, respondAcademicError } from '@/lib/academic-planning';
+import { logApiError } from '@/lib/api-logging';
 import {
   applyCocisCatalogProvisioning,
   previewCocisCatalogProvisioning,
@@ -7,6 +8,7 @@ import {
 import { rateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   try {
@@ -65,6 +67,19 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ data: result }, { status: 200 });
   } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error ? (error as { code?: unknown }).code : null;
+    if (code === 'P2024' || code === 'P2028') {
+      logApiError('Academic planning catalog provisioning timed out', error, {
+        request,
+        module: 'AcademicPlanning',
+        action: 'COCIS_CATALOG_APPLY',
+      });
+      return NextResponse.json(
+        { error: 'Database connection or transaction timed out while provisioning the catalog. Please retry.' },
+        { status: 503 },
+      );
+    }
     return respondAcademicError(error, request, 'COCIS_CATALOG_APPLY');
   }
 }
