@@ -243,12 +243,20 @@ export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boole
   const items: NavLinkItem[] = [];
   if (roles.isRep) items.push({ href: '/class-rep', label: 'Class rep tools', iconKey: 'class-rep' });
   if (roles.isAdmin) items.push({ href: '/admin', label: 'Admin tools', iconKey: 'admin' });
-  if (roles.isAdmin && pathname.startsWith('/admin/')) {
-    const institution = getNavigationSections({ isAdmin: true, isRep: false }).find(section => section.id === 'institution');
-    const current = institution?.items.find(item => pathname === item.href);
-    if (current) items.push(current);
+  const result = items.length ? [...sections, { id: 'workspaces', label: 'Management', items }] : sections;
+
+  const inAdminWorkspace =
+    pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/curriculum-suggestions';
+  if (roles.isAdmin && inAdminWorkspace) {
+    const institution = getNavigationSections({ isAdmin: true, isRep: false }).find(
+      section => section.id === 'institution',
+    );
+    if (institution?.items.length) {
+      result.push({ id: 'administration', label: 'Administration', items: institution.items });
+    }
   }
-  return items.length ? [...sections, { id: 'workspaces', label: 'Management', items }] : sections;
+
+  return result;
 }
 
 export type TopbarScopeMode = 'home' | 'offering' | 'semester' | 'global';
