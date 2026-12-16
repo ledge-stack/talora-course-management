@@ -3,6 +3,12 @@
 import React, { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Card, CardContent } from '@/components/ui/card';
 
 export default function CreateGroupModal({
   offeringId,
@@ -70,49 +76,34 @@ export default function CreateGroupModal({
           ? `Create a group in ${offeringLabel}.`
           : 'Create a group in the active course offering.'
       }
-      className="max-w-md"
+      className="sm:max-w-md"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {error && (
-          <div
-            role="alert"
-            style={{
-              padding: '0.75rem',
-              background: 'var(--color-danger-bg)',
-              color: 'var(--color-danger)',
-              borderRadius: '8px',
-              fontSize: '0.875rem',
-            }}
-          >
-            {error}
-          </div>
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
-        <div
-          style={{
-            padding: '0.75rem 0.875rem',
-            border: '1px solid var(--border-strong)',
-            borderRadius: '8px',
-            background: 'var(--color-bg-surface)',
-          }}
-        >
-          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-            Assigned number: {assignedNumberLabel}
-          </div>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-            Group numbers are assigned sequentially for this offering and are never reused, even if a group is archived.
-          </p>
-        </div>
+        <Card className="border-border-strong rounded-[var(--radius-md)]">
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="text-sm font-semibold text-text-primary">
+              Assigned number: {assignedNumberLabel}
+            </div>
+            <p className="mt-1 mb-0 text-[0.8125rem] text-text-secondary leading-relaxed">
+              Group numbers are assigned sequentially for this offering and are never reused, even if a group is archived.
+            </p>
+          </CardContent>
+        </Card>
 
-        <label htmlFor={displayNameId} style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-primary)' }}>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={displayNameId} className="text-text-primary">
             Display name (optional)
-          </span>
-          <input
+          </Label>
+          <Input
             id={displayNameId}
             type="text"
             maxLength={60}
-            className="input"
             value={displayName}
             onChange={event => setDisplayName(event.target.value)}
             placeholder={
@@ -121,37 +112,34 @@ export default function CreateGroupModal({
                 : 'Optional group name'
             }
             disabled={loading}
-            style={{ minHeight: '44px', fontSize: '1rem' }}
           />
-          <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
+          <span className="text-xs text-text-secondary">
             Leave blank to keep {assignedNumberLabel} as the display name.
           </span>
-        </label>
+        </div>
 
-        <label htmlFor={visibilityId} style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--color-text-primary)' }}>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={visibilityId} className="text-text-primary">
             Join access
-          </span>
-          <select
+          </Label>
+          <NativeSelect
             id={visibilityId}
-            className="input"
             value={joinAccess}
             onChange={event => setJoinAccess(event.target.value as 'open' | 'closed')}
             disabled={loading}
-            style={{ minHeight: '44px', fontSize: '1rem' }}
           >
             <option value="open">Open — students can join without approval</option>
             <option value="closed">Closed · Request only — approval required</option>
-          </select>
-        </label>
+          </NativeSelect>
+        </div>
 
-        <div className="flex flex-wrap justify-end gap-2.5 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary" style={{ minHeight: '44px' }} disabled={loading}>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+          <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={onClose} disabled={loading}>
             Cancel
-          </button>
-          <button type="submit" className="btn-primary" style={{ minHeight: '44px' }} disabled={loading}>
+          </Button>
+          <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
             {loading ? 'Creating…' : 'Create group'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

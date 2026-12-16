@@ -5,7 +5,7 @@ import './globals.css';
 
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { Analytics } from '@vercel/analytics/next';
-import { Toaster } from '@/components/ui/Toast';
+import { Toaster } from '@/components/ui/sonner';
 
 const ubuntuSans = Ubuntu_Sans({
   subsets: ['latin'],

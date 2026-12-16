@@ -1,17 +1,40 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import * as Dialog from '@radix-ui/react-dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
-export default function EditContactModal({ 
-  unit, 
-  onClose 
-}: { 
-  unit: any, 
-  onClose: () => void 
+interface CourseUnitInfo {
+  id: string;
+  title: string;
+  lecturerName?: string | null;
+  lecturerEmail?: string | null;
+  lecturerPhone?: string | null;
+}
+
+export default function EditContactModal({
+  unit,
+  onClose,
+}: {
+  unit: CourseUnitInfo;
+  onClose: () => void;
 }) {
   const router = useRouter();
+  const titleId = useId();
+  const nameId = useId();
+  const emailId = useId();
+  const phoneId = useId();
   const [title, setTitle] = useState(unit.title || '');
   const [lecturerName, setLecturerName] = useState(unit.lecturerName || '');
   const [lecturerEmail, setLecturerEmail] = useState(unit.lecturerEmail || '');
@@ -28,103 +51,95 @@ export default function EditContactModal({
       const res = await fetch(`/api/v1/course-units/${unit.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          title, 
-          lecturerName, 
-          lecturerEmail, 
-          lecturerPhone 
-        })
+        body: JSON.stringify({
+          title,
+          lecturerName: lecturerName || null,
+          lecturerEmail: lecturerEmail || null,
+          lecturerPhone: lecturerPhone || null,
+        }),
       });
 
       const data = await res.json();
-      
       if (!res.ok) {
-        throw new Error(data.message || data.error || 'Failed to update course contact');
+        throw new Error(data.message || 'Failed to update course details');
       }
 
       router.refresh();
       onClose();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update course details');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Dialog.Root open={true} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 border border-border-subtle bg-bg-surface p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-xl">
-          <div className="flex justify-between items-center mb-2">
-            <Dialog.Title className="text-xl font-sans font-bold text-text-primary">Edit Course Information</Dialog.Title>
-            <Dialog.Close asChild>
-              <button className="btn-ghost p-1.5 text-text-muted hover:text-text-primary rounded-full">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </Dialog.Close>
+    <Dialog open onOpenChange={open => { if (!open && !loading) onClose(); }}>
+      <DialogContent size="md" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>Edit course information</DialogTitle>
+        </DialogHeader>
+
+        {error && (
+          <Alert role="alert" variant="destructive" className="mb-4">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={titleId}>Course Title</Label>
+            <Input
+              id={titleId}
+              type="text"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              required
+            />
           </div>
 
-          {error && (
-            <div className="p-3 bg-danger/10 text-danger rounded-lg text-sm border border-danger/20">
-              {error}
-            </div>
-          )}
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={nameId}>Lecturer Name (Optional)</Label>
+            <Input
+              id={nameId}
+              type="text"
+              value={lecturerName}
+              onChange={e => setLecturerName(e.target.value)}
+            />
+          </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            
-            <div>
-              <label className="label">Course Title</label>
-              <input 
-                type="text" 
-                className="input w-full" 
-                value={title} 
-                onChange={(e) => setTitle(e.target.value)}
-                required 
-              />
-            </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={emailId}>Lecturer Email (Optional)</Label>
+            <Input
+              id={emailId}
+              type="email"
+              value={lecturerEmail}
+              onChange={e => setLecturerEmail(e.target.value)}
+            />
+          </div>
 
-            <div>
-              <label className="label">Lecturer Name (Optional)</label>
-              <input 
-                type="text" 
-                className="input w-full" 
-                value={lecturerName} 
-                onChange={(e) => setLecturerName(e.target.value)}
-              />
-            </div>
-            
-            <div>
-              <label className="label">Lecturer Email (Optional)</label>
-              <input 
-                type="email" 
-                className="input w-full" 
-                value={lecturerEmail} 
-                onChange={(e) => setLecturerEmail(e.target.value)}
-              />
-            </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={phoneId}>Lecturer Phone (Optional)</Label>
+            <Input
+              id={phoneId}
+              type="text"
+              value={lecturerPhone}
+              onChange={e => setLecturerPhone(e.target.value)}
+            />
+          </div>
 
-            <div>
-              <label className="label">Lecturer Phone (Optional)</label>
-              <input 
-                type="text" 
-                className="input w-full" 
-                value={lecturerPhone} 
-                onChange={(e) => setLecturerPhone(e.target.value)}
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 mt-4">
-              <Dialog.Close asChild>
-                <button type="button" className="btn-secondary" disabled={loading}>Cancel</button>
-              </Dialog.Close>
-              <button type="submit" className="btn-primary" disabled={loading}>
-                {loading ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={loading}>
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
+              {loading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

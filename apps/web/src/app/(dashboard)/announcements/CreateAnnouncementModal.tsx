@@ -3,6 +3,11 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export default function CreateAnnouncementModal({ offeringId, onClose }: { offeringId: string; onClose: () => void }) {
   const router = useRouter();
@@ -42,18 +47,15 @@ export default function CreateAnnouncementModal({ offeringId, onClose }: { offer
     <Modal open onOpenChange={open => { if (!open && !loading) onClose(); }} title="Post announcement">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {error && (
-          <div role="alert" style={{ padding: '0.75rem', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', borderRadius: '8px', fontSize: '0.875rem' }}>
-            {error}
-          </div>
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
-        <div>
-          <label htmlFor="create-announcement-title" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
-            Title
-          </label>
-          <input
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="create-announcement-title">Title</Label>
+          <Input
             id="create-announcement-title"
             type="text"
-            className="input"
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder="e.g. Midterm rescheduled"
@@ -61,26 +63,24 @@ export default function CreateAnnouncementModal({ offeringId, onClose }: { offer
             autoFocus
           />
         </div>
-        <div>
-          <label htmlFor="create-announcement-content" style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-text-secondary)' }}>
-            Message
-          </label>
-          <textarea
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="create-announcement-content">Message</Label>
+          <Textarea
             id="create-announcement-content"
-            className="input"
             value={content}
             onChange={e => setContent(e.target.value)}
             placeholder="Write your announcement here"
             required
             rows={5}
-            style={{ resize: 'vertical' }}
           />
         </div>
-        <div className="flex justify-end gap-2.5 pt-2">
-          <button type="button" onClick={onClose} className="btn-secondary" disabled={loading}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={loading}>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+          <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={onClose} disabled={loading}>
+            Cancel
+          </Button>
+          <Button type="submit" className="w-full sm:w-auto" disabled={loading}>
             {loading ? 'Posting…' : 'Post announcement'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

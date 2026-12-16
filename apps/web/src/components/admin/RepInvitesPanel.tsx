@@ -4,6 +4,13 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, Link2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmModal } from '@/components/ui/Modals';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export interface RepInviteClassCohort {
   id: string;
@@ -198,283 +205,264 @@ export function RepInvitesPanel({ onClassesLoaded }: RepInvitesPanelProps) {
     }
   };
 
-  const statusBadgeStyle = (status: RepInviteItem['status']): React.CSSProperties => {
+  const statusBadgeVariant = (status: RepInviteItem['status']): BadgeProps['variant'] => {
     switch (status) {
       case 'ACTIVE':
-        return { background: 'var(--color-info-bg)', color: 'var(--color-info)' };
+        return 'info';
       case 'CLAIMED':
-        return { background: 'var(--color-success-bg)', color: 'var(--color-success)' };
+        return 'success';
       case 'REVOKED':
-        return { background: 'var(--color-danger-bg)', color: 'var(--color-danger)' };
+        return 'danger';
       case 'EXPIRED':
       default:
-        return { background: 'var(--color-bg-surface-hover)', color: 'var(--color-text-muted)' };
+        return 'default';
     }
   };
 
   return (
-    <section className="ledger-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
-        <div>
-          <div className="eyebrow" style={{ marginBottom: '0.25rem' }}>Class representative onboarding</div>
-          <h2 style={{ margin: 0, fontWeight: 700, fontSize: '1.25rem', color: 'var(--color-text-primary)' }}>
-            Single-use class rep invite links
-          </h2>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--color-text-secondary)' }}>
-            Generate an expiring link bound to one class cohort. Only one verified student in this institution can claim it.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleGenerate} noValidate style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '0.875rem', alignItems: 'end' }}>
-        <div>
-          <label htmlFor={classSelectId} className="label">Class cohort</label>
-          <select
-            ref={classSelectRef}
-            id={classSelectId}
-            className="select"
-            value={selectedClassId}
-            aria-invalid={classError ? 'true' : 'false'}
-            aria-describedby={classError ? classErrorId : undefined}
-            onChange={(e) => {
-              setSelectedClassId(e.target.value);
-              if (e.target.value) setClassError('');
-            }}
-            style={{ width: '100%', minHeight: '44px', borderColor: classError ? 'var(--color-danger)' : undefined }}
-          >
-            <option value="">— Select class cohort —</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.year})
-              </option>
-            ))}
-          </select>
-          {classError && (
-            <p id={classErrorId} style={{ margin: '0.35rem 0 0', fontSize: '0.78rem', color: 'var(--color-danger)' }}>
-              {classError}
+    <Card>
+      <CardContent className="flex flex-col gap-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="eyebrow mb-1">Class representative onboarding</div>
+            <h2 className="m-0 font-bold text-xl text-text-primary">
+              Single-use class rep invite links
+            </h2>
+            <p className="mt-1 mb-0 text-[0.85rem] text-text-secondary">
+              Generate an expiring link bound to one class cohort. Only one verified student in this institution can claim it.
             </p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor={expirySelectId} className="label">Link expires in</label>
-          <select
-            id={expirySelectId}
-            className="select"
-            value={expiresInHours}
-            onChange={(e) => setExpiresInHours(Number(e.target.value))}
-            style={{ width: '100%', minHeight: '44px' }}
-          >
-            {EXPIRY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor={noteInputId} className="label">Note (optional)</label>
-          <input
-            id={noteInputId}
-            type="text"
-            className="input"
-            maxLength={120}
-            placeholder="e.g. BSSE Y2 elected rep"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            style={{ width: '100%', minHeight: '44px' }}
-          />
-        </div>
-
-        <div>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={creating}
-            style={{ width: '100%', minHeight: '44px', justifyContent: 'center', gap: '0.5rem' }}
-          >
-            <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
-            {creating ? 'Generating…' : 'Generate invite link'}
-          </button>
-        </div>
-      </form>
-
-      {submitError && (
-        <div role="alert" style={{ padding: '0.75rem 1rem', borderRadius: '8px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.85rem' }}>
-          {submitError}
-        </div>
-      )}
-
-      {generatedInvite && (
-        <div
-          style={{
-            padding: '1rem',
-            borderRadius: '8px',
-            background: 'var(--color-bg-surface-hover)',
-            border: '1px solid var(--color-info)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.625rem',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '0.9rem', color: 'var(--color-text-primary)' }}>
-              One-time link ready for {generatedInvite.className}
-            </strong>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-              Expires {new Date(generatedInvite.expiresAt).toLocaleString()}
-            </span>
           </div>
-          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-            Copy and share this link now. For security, the full link is shown only once and cannot be retrieved again after leaving this view.
-          </p>
-          <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <input
-              id={generatedLinkId}
+        </div>
+
+        <form onSubmit={handleGenerate} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] items-end gap-3.5">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={classSelectId}>Class cohort</Label>
+            <NativeSelect
+              ref={classSelectRef}
+              id={classSelectId}
+              value={selectedClassId}
+              aria-invalid={classError ? 'true' : 'false'}
+              aria-describedby={classError ? classErrorId : undefined}
+              onChange={(e) => {
+                setSelectedClassId(e.target.value);
+                if (e.target.value) setClassError('');
+              }}
+              className={classError ? 'border-danger' : undefined}
+            >
+              <option value="">— Select class cohort —</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.year})
+                </option>
+              ))}
+            </NativeSelect>
+            {classError && (
+              <p id={classErrorId} className="mt-1 mb-0 text-[0.78rem] text-danger">
+                {classError}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={expirySelectId}>Link expires in</Label>
+            <NativeSelect
+              id={expirySelectId}
+              value={expiresInHours}
+              onChange={(e) => setExpiresInHours(Number(e.target.value))}
+            >
+              {EXPIRY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={noteInputId}>Note (optional)</Label>
+            <Input
+              id={noteInputId}
               type="text"
-              readOnly
-              aria-label="Generated class representative invite URL"
-              value={generatedInvite.inviteUrl}
-              className="input"
-              style={{ flex: '1 1 260px', minHeight: '44px', fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}
-              onFocus={(e) => e.currentTarget.select()}
+              maxLength={120}
+              placeholder="e.g. BSSE Y2 elected rep"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
             />
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleCopyLink}
-                data-copied={copyState === 'copied' ? '' : undefined}
-                data-failed={copyState === 'failed' ? '' : undefined}
-                style={{
-                  minHeight: '44px',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  borderColor:
-                    copyState === 'copied'
-                      ? 'var(--color-success)'
-                      : copyState === 'failed'
-                        ? 'var(--color-danger)'
-                        : undefined,
-                }}
-              >
-                {copyState === 'copied' ? (
-                  <Check size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: 'var(--color-success)' }} />
-                ) : (
-                  <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
-                )}
-                Copy link
-              </button>
-              <span
-                role="status"
-                style={{
-                  fontSize: '0.78rem',
-                  fontFamily: 'var(--font-mono)',
-                  color: copyState === 'failed' ? 'var(--color-danger)' : 'var(--color-success)',
-                  opacity: copyAnnouncement ? 1 : 0,
-                  transition: 'opacity 0.15s ease',
-                  minWidth: '4.5rem',
-                }}
-              >
-                {copyAnnouncement}
-              </span>
-            </span>
           </div>
-        </div>
-      )}
 
-      {loadError && (
-        <div role="alert" style={{ padding: '0.75rem 1rem', borderRadius: '8px', background: 'var(--color-danger-bg)', color: 'var(--color-danger)', fontSize: '0.85rem' }}>
-          {loadError}
-        </div>
-      )}
+          <div>
+            <Button
+              type="submit"
+              disabled={creating}
+              className="w-full"
+            >
+              <Link2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              {creating ? 'Generating…' : 'Generate invite link'}
+            </Button>
+          </div>
+        </form>
 
-      <div style={{ overflowX: 'auto' }}>
-        <table className="data-table" style={{ width: '100%' }}>
-          <thead>
-            <tr>
-              <th>Class</th>
-              <th>Status</th>
-              <th>Note / Claimed by</th>
-              <th>Expires</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
+        {submitError && (
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{submitError}</AlertDescription>
+          </Alert>
+        )}
+
+        {generatedInvite && (
+          <div className="flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-info bg-bg-surface-hover p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-[0.9rem] text-text-primary">
+                One-time link ready for {generatedInvite.className}
+              </strong>
+              <span className="font-mono text-xs text-text-secondary">
+                Expires {new Date(generatedInvite.expiresAt).toLocaleString()}
+              </span>
+            </div>
+            <p className="m-0 text-[0.8125rem] text-text-secondary">
+              Copy and share this link now. For security, the full link is shown only once and cannot be retrieved again after leaving this view.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Input
+                id={generatedLinkId}
+                type="text"
+                readOnly
+                aria-label="Generated class representative invite URL"
+                value={generatedInvite.inviteUrl}
+                className="flex-[1_1_260px] font-mono text-[0.8125rem]"
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <span className="inline-flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleCopyLink}
+                  data-copied={copyState === 'copied' ? '' : undefined}
+                  data-failed={copyState === 'failed' ? '' : undefined}
+                  className={
+                    copyState === 'copied'
+                      ? 'border-success'
+                      : copyState === 'failed'
+                        ? 'border-danger'
+                        : undefined
+                  }
+                >
+                  {copyState === 'copied' ? (
+                    <Check size={16} strokeWidth={1.75} aria-hidden="true" className="text-success" />
+                  ) : (
+                    <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  Copy link
+                </Button>
+                <span
+                  role="status"
+                  style={{
+                    fontSize: '0.78rem',
+                    fontFamily: 'var(--font-mono)',
+                    color: copyState === 'failed' ? 'var(--color-danger)' : 'var(--color-success)',
+                    opacity: copyAnnouncement ? 1 : 0,
+                    transition: 'opacity 0.15s ease',
+                    minWidth: '4.5rem',
+                  }}
+                >
+                  {copyAnnouncement}
+                </span>
+              </span>
+            </div>
+          </div>
+        )}
+
+        {loadError && (
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{loadError}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="data-table w-full">
+            <thead>
               <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: 'var(--color-text-secondary)' }}>
-                  Loading representative invites…
-                </td>
+                <th>Class</th>
+                <th>Status</th>
+                <th>Note / Claimed by</th>
+                <th>Expires</th>
+                <th className="text-right">Actions</th>
               </tr>
-            ) : invites.length === 0 ? (
-              <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '1.25rem', color: 'var(--color-text-secondary)' }}>
-                  No representative invite links generated yet.
-                </td>
-              </tr>
-            ) : (
-              invites.map((invite) => (
-                <tr key={invite.id}>
-                  <td data-label="Class" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
-                    {invite.className}{' '}
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                      ({invite.classYear})
-                    </span>
-                  </td>
-                  <td data-label="Status">
-                    <span className="badge" style={statusBadgeStyle(invite.status)}>
-                      {invite.status}
-                    </span>
-                  </td>
-                  <td data-label="Note / Claimed by" style={{ color: 'var(--color-text-secondary)', fontSize: '0.85rem' }}>
-                    {invite.claimedByName ? (
-                      <span>Claimed by <strong>{invite.claimedByName}</strong></span>
-                    ) : invite.note ? (
-                      invite.note
-                    ) : (
-                      <span style={{ color: 'var(--color-text-muted)' }}>—</span>
-                    )}
-                  </td>
-                  <td data-label="Expires" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
-                    {new Date(invite.expiresAt).toLocaleString()}
-                  </td>
-                  <td data-label="Actions" style={{ textAlign: 'right' }}>
-                    {invite.status === 'ACTIVE' ? (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => setPendingRevoke(invite)}
-                        style={{ minHeight: '44px', color: 'var(--color-danger)', gap: '0.35rem', fontSize: '0.8rem' }}
-                      >
-                        <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                        Revoke
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>—</span>
-                    )}
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="p-5 text-center text-text-secondary">
+                    Loading representative invites…
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : invites.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="p-5 text-center text-text-secondary">
+                    No representative invite links generated yet.
+                  </td>
+                </tr>
+              ) : (
+                invites.map((invite) => (
+                  <tr key={invite.id}>
+                    <td data-label="Class" className="font-medium text-text-primary">
+                      {invite.className}{' '}
+                      <span className="font-mono text-xs text-text-muted">
+                        ({invite.classYear})
+                      </span>
+                    </td>
+                    <td data-label="Status">
+                      <Badge variant={statusBadgeVariant(invite.status)}>
+                        {invite.status}
+                      </Badge>
+                    </td>
+                    <td data-label="Note / Claimed by" className="text-[0.85rem] text-text-secondary">
+                      {invite.claimedByName ? (
+                        <span>Claimed by <strong>{invite.claimedByName}</strong></span>
+                      ) : invite.note ? (
+                        invite.note
+                      ) : (
+                        <span className="text-text-muted">—</span>
+                      )}
+                    </td>
+                    <td data-label="Expires" className="font-mono text-xs text-text-secondary">
+                      {new Date(invite.expiresAt).toLocaleString()}
+                    </td>
+                    <td data-label="Actions" className="text-right">
+                      {invite.status === 'ACTIVE' ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setPendingRevoke(invite)}
+                          className="text-danger text-xs hover:bg-danger-bg"
+                        >
+                          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                          Revoke
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-text-muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      <ConfirmModal
-        isOpen={pendingRevoke !== null}
-        onClose={() => setPendingRevoke(null)}
-        onConfirm={() => {
-          if (pendingRevoke) {
-            void handleRevoke(pendingRevoke);
-          }
-        }}
-        title={pendingRevoke ? `Revoke invite for ${pendingRevoke.className}?` : 'Revoke invite?'}
-        description="Anyone opening this link will no longer be able to claim the Class Representative role."
-        confirmText="Revoke invite"
-        destructive
-      />
-    </section>
+        <ConfirmModal
+          isOpen={pendingRevoke !== null}
+          onClose={() => setPendingRevoke(null)}
+          onConfirm={() => {
+            if (pendingRevoke) {
+              void handleRevoke(pendingRevoke);
+            }
+          }}
+          title={pendingRevoke ? `Revoke invite for ${pendingRevoke.className}?` : 'Revoke invite?'}
+          description="Anyone opening this link will no longer be able to claim the Class Representative role."
+          confirmText="Revoke invite"
+          destructive
+        />
+      </CardContent>
+    </Card>
   );
 }
