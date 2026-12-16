@@ -61,4 +61,21 @@ describe('program duration updates', () => {
     expect(response.status).toBe(403);
     expect(db.academicProgram.updateMany).not.toHaveBeenCalled();
   });
+
+  it('updates program defaultStreams while keeping validation strict', async () => {
+    const response = await PATCH(request({ defaultStreams: 'Day A, Day B, day a, Evening' }), {
+      params: Promise.resolve({ id: 'program-1' }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(db.academicProgram.updateMany).toHaveBeenCalledWith({
+      where: { id: 'program-1', institutionId: 'institution-1' },
+      data: { defaultStreams: ['Day A', 'Day B', 'Evening'] },
+    });
+
+    const invalid = await PATCH(request({ defaultStreams: ['Day', 'Invalid<>!'] }), {
+      params: Promise.resolve({ id: 'program-1' }),
+    });
+    expect(invalid.status).toBe(400);
+  });
 });

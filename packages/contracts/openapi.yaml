@@ -736,7 +736,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: Institution administrator role required }
     post:
-      summary: Idempotently provision verified SCIT course units, curriculum plans, 16 active cohorts, EASLIS pending cohorts, and Semester 2 offerings
+      summary: Idempotently provision verified SCIT course units, curriculum plans, 32 active Day/Evening cohorts, EASLIS pending cohorts, and Semester 2 offerings
       requestBody:
         required: false
         content:
@@ -1112,7 +1112,7 @@ paths:
         required: true
         schema: { type: string }
     patch:
-      summary: Update academic program duration or new-intake acceptance
+      summary: Update academic program duration, new-intake acceptance, or default streams
       requestBody:
         required: true
         content:
@@ -1122,12 +1122,62 @@ paths:
               properties:
                 durationYears: { type: integer, minimum: 1, maximum: 12 }
                 acceptsNewIntake: { type: boolean }
+                defaultStreams:
+                  type: array
+                  items: { type: string }
       responses:
         '200': { description: Academic program updated }
         '400': { description: Invalid update payload }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Program not found }
+  /admin/cohorts:
+    post:
+      summary: Create a dedicated stream cohort (e.g. Day, Evening, Day A, Day B) for a program intake and sync active-year class offerings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [programId, intakeYear, stream]
+              properties:
+                programId: { type: string }
+                intakeYear: { type: integer, minimum: 2000, maximum: 2100 }
+                stream: { type: string }
+                syncCurrentAcademicYear: { type: boolean }
+      responses:
+        '201': { description: Stream cohort created }
+        '400': { description: Invalid cohort stream details }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Institution administrator role required }
+        '404': { description: Program not found }
+        '409': { description: Duplicate stream for program intake }
+  /admin/cohorts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      summary: Label or rename a cohort stream while preserving isolated class rosters and enrollments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stream]
+              properties:
+                stream: { type: string }
+                syncClassNames: { type: boolean }
+      responses:
+        '200': { description: Cohort stream updated }
+        '400': { description: Invalid stream label }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Institution administrator role required }
+        '404': { description: Cohort not found }
+        '409': { description: Duplicate stream for program intake }
   /announcements/{id}:
     parameters:
       - name: id

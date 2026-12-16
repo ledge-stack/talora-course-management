@@ -122,6 +122,7 @@ async function main() {
               code: prog.code,
               name: prog.name,
               durationYears: prog.durationYears,
+              defaultStreams: [...prog.defaultStreams],
               acceptsNewIntake: true,
               isActive: true,
             },
@@ -247,14 +248,21 @@ async function main() {
         const classByKey = new Map();
         for (const c of cohorts) {
           const programRecord = programByCode.get(c.programCode);
-          const key = `${c.programCode}:${c.intakeYear}`;
+          const key = `${c.programCode}:${c.intakeYear}:${c.stream}`;
           const cohortRecord = await tx.cohort.upsert({
-            where: { programId_intakeYear: { programId: programRecord.id, intakeYear: c.intakeYear } },
+            where: {
+              programId_intakeYear_stream: {
+                programId: programRecord.id,
+                intakeYear: c.intakeYear,
+                stream: c.stream,
+              },
+            },
             update: {},
             create: {
               programId: programRecord.id,
               name: c.cohortName,
               intakeYear: c.intakeYear,
+              stream: c.stream,
               durationYears: c.durationYears,
               isActive: true,
             },
@@ -280,7 +288,7 @@ async function main() {
         let createdOfferings = 0;
         let existingOfferings = 0;
         for (const spec of sem2Specs) {
-          const key = `${spec.programCode}:${spec.intakeYear}`;
+          const key = `${spec.programCode}:${spec.intakeYear}:${spec.stream}`;
           const unitRecord = unitByCode.get(spec.unitCode);
           const cohortRecord = cohortByKey.get(key);
           const classRecord = classByKey.get(key);

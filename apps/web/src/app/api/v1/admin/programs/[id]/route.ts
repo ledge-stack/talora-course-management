@@ -1,5 +1,6 @@
 import { db } from '@talora/database';
 import { getAcademicActor, isInstitutionAdmin, respondAcademicError } from '@/lib/academic-planning';
+import { normalizeStreamList } from '@talora/domain/academic-planning';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +15,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = raw as Record<string, unknown>;
     const hasDuration = Object.prototype.hasOwnProperty.call(body, 'durationYears');
     const hasIntakeState = Object.prototype.hasOwnProperty.call(body, 'acceptsNewIntake');
-    if ((!hasDuration && !hasIntakeState) ||
+    const hasDefaultStreams = Object.prototype.hasOwnProperty.call(body, 'defaultStreams');
+    const parsedStreams = hasDefaultStreams ? normalizeStreamList(body.defaultStreams) : { ok: true as const, streams: [] };
+    if (!parsedStreams.ok) {
+      return NextResponse.json({ error: parsedStreams.error }, { status: 400 });
+    }
+    if ((!hasDuration && !hasIntakeState && !hasDefaultStreams) ||
       (hasDuration && (!Number.isInteger(body.durationYears) || Number(body.durationYears) < 1 || Number(body.durationYears) > 12)) ||
       (hasIntakeState && typeof body.acceptsNewIntake !== 'boolean')) {
-      return NextResponse.json({ error: 'Provide a duration from 1 to 12 years and/or a valid new-intake setting.' }, { status: 400 });
+      return NextResponse.json({ error: 'Provide a duration from 1 to 12 years, a new-intake setting, or valid default streams.' }, { status: 400 });
     }
     const { id } = await params;
     const program = await db.$transaction(async tx => {
@@ -26,6 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         data: {
           ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
           ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
+          ...(hasDefaultStreams ? { defaultStreams: parsedStreams.streams } : {}),
         },
       });
       if (result.count !== 1) return null;
@@ -37,6 +44,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             programId: id,
             ...(hasDuration ? { durationYears: Number(body.durationYears) } : {}),
             ...(hasIntakeState ? { acceptsNewIntake: body.acceptsNewIntake as boolean } : {}),
+            ...(hasDefaultStreams ? { defaultStreams: parsedStreams.streams } : {}),
           }),
         },
       });

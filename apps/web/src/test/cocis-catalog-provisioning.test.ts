@@ -9,7 +9,7 @@ import {
 import { offeringCreationKey, offeringGenerationKey } from '@talora/domain/academic-planning';
 
 const mockTx = {
-  academicProgram: { findMany: vi.fn(), createMany: vi.fn() },
+  academicProgram: { findMany: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
   courseUnit: { findMany: vi.fn(), createMany: vi.fn() },
   curriculumPlan: { createMany: vi.fn(), findMany: vi.fn() },
   curriculumPlanVersion: { create: vi.fn() },
@@ -44,19 +44,25 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
     mockTx.academicTerm.upsert
       .mockResolvedValueOnce({ id: 'term-1' })
       .mockResolvedValueOnce({ id: 'term-2', name: 'Semester 2 2026/2027' });
+    mockTx.academicProgram.updateMany.mockResolvedValue({ count: 0 });
     mockTx.curriculumPlan.createMany.mockResolvedValue({ count: 5 });
     mockTx.curriculumPlanEntry.createMany.mockResolvedValue({ count: 1 });
     mockTx.auditLog.create.mockResolvedValue({ id: 'audit-1' });
   });
 
   it('provisions a fresh institution using single batched createMany calls per entity', async () => {
-    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({ id: `prog-${i}`, code: p.code }));
+    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({
+      id: `prog-${i}`,
+      code: p.code,
+      defaultStreams: [...p.defaultStreams],
+    }));
     const allUnits = uniqueUnits.map((u, i) => ({ id: `unit-${i}`, code: u.code }));
     const programIdByCode = new Map(allPrograms.map((p) => [p.code, p.id]));
     const allCohorts = activeCohorts.map((c, i) => ({
       id: `cohort-${i}`,
       programId: programIdByCode.get(c.programCode)!,
       intakeYear: c.intakeYear,
+      stream: c.stream,
     }));
     const allClasses = allCohorts.map((c, i) => ({ id: `class-${i}`, cohortId: c.id }));
 
@@ -125,7 +131,11 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
   });
 
   it('creates only missing units when some course units already exist', async () => {
-    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({ id: `prog-${i}`, code: p.code }));
+    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({
+      id: `prog-${i}`,
+      code: p.code,
+      defaultStreams: [...p.defaultStreams],
+    }));
     const existingFiveUnits = uniqueUnits.slice(0, 5).map((u, i) => ({ id: `unit-${i}`, code: u.code }));
     const missingUnits = uniqueUnits.slice(5).map((u, i) => ({ id: `unit-${i + 5}`, code: u.code }));
     const programIdByCode = new Map(allPrograms.map((p) => [p.code, p.id]));
@@ -133,6 +143,7 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
       id: `cohort-${i}`,
       programId: programIdByCode.get(c.programCode)!,
       intakeYear: c.intakeYear,
+      stream: c.stream,
     }));
     const allClasses = allCohorts.map((c, i) => ({ id: `class-${i}`, cohortId: c.id }));
 
@@ -176,7 +187,11 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
   });
 
   it('is cleanly idempotent when all programs, units, cohorts, classes, and offerings exist', async () => {
-    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({ id: `prog-${i}`, code: p.code }));
+    const allPrograms = MAK_COCIS_PROGRAMS.map((p, i) => ({
+      id: `prog-${i}`,
+      code: p.code,
+      defaultStreams: [...p.defaultStreams],
+    }));
     const allUnits = uniqueUnits.map((u, i) => ({ id: `unit-${i}`, code: u.code }));
     const programIdByCode = new Map(allPrograms.map((p) => [p.code, p.id]));
     const unitIdByCode = new Map(allUnits.map((u) => [u.code, u.id]));
@@ -184,9 +199,10 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
       id: `cohort-${i}`,
       programId: programIdByCode.get(c.programCode)!,
       intakeYear: c.intakeYear,
+      stream: c.stream,
     }));
     const cohortBySpecKey = new Map(
-      activeCohorts.map((c, i) => [`${c.programCode}:${c.intakeYear}`, allCohorts[i]]),
+      activeCohorts.map((c, i) => [`${c.programCode}:${c.intakeYear}:${c.stream}`, allCohorts[i]]),
     );
     const allClasses = allCohorts.map((c, i) => ({ id: `class-${i}`, cohortId: c.id }));
     const classByCohortId = new Map(allClasses.map((cl) => [cl.cohortId, cl]));
@@ -200,7 +216,7 @@ describe('applyCocisCatalogProvisioning (batched bulk transactions)', () => {
     mockTx.classCohort.findMany.mockResolvedValueOnce(allClasses);
     mockTx.courseOffering.findMany.mockResolvedValueOnce(
       sem2Specs.map((spec) => {
-        const cohort = cohortBySpecKey.get(`${spec.programCode}:${spec.intakeYear}`)!;
+        const cohort = cohortBySpecKey.get(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`)!;
         const classCohort = classByCohortId.get(cohort.id)!;
         const unitId = unitIdByCode.get(spec.unitCode)!;
         return {

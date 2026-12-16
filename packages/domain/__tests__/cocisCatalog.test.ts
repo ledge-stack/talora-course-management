@@ -8,13 +8,21 @@ import {
 } from '../src/catalogs/mak-cocis-undergraduate';
 
 describe('Makerere CoCIS undergraduate catalog', () => {
-  it('defines all 5 active SCIT and EASLIS programs with valid 2026/2027 cohorts', () => {
+  it('defines all 5 active SCIT and EASLIS programs with valid Day and Evening 2026/2027 cohorts', () => {
     expect(MAK_COCIS_PROGRAMS.map((p) => p.code)).toEqual(['BSCS', 'BIST', 'BSSE', 'BLIS', 'BRAM']);
     const cohorts = buildCocisActiveCohorts(2026);
-    expect(cohorts).toHaveLength(16); // 3+3+4+3+3
-    expect(cohorts.filter((c) => c.programCode === 'BSSE').map((c) => c.studyYear)).toEqual([1, 2, 3, 4]);
-    expect(cohorts.filter((c) => c.programCode === 'BLIS').map((c) => c.studyYear)).toEqual([1, 2, 3]);
-    expect(cohorts.filter((c) => c.programCode === 'BRAM').map((c) => c.studyYear)).toEqual([1, 2, 3]);
+    expect(cohorts).toHaveLength(32); // (3+3+4+3+3) * 2 streams (Day, Evening)
+    expect(cohorts.filter((c) => c.programCode === 'BSSE' && c.stream === 'Day').map((c) => c.studyYear)).toEqual([1, 2, 3, 4]);
+    expect(cohorts.filter((c) => c.programCode === 'BSSE' && c.stream === 'Evening').map((c) => c.studyYear)).toEqual([1, 2, 3, 4]);
+    expect(cohorts.filter((c) => c.programCode === 'BLIS').map((c) => `${c.studyYear}:${c.stream}`)).toEqual([
+      '1:Day',
+      '1:Evening',
+      '2:Day',
+      '2:Evening',
+      '3:Day',
+      '3:Evening',
+    ]);
+    expect(cohorts.filter((c) => c.programCode === 'BRAM' && c.stream === 'Day').map((c) => c.studyYear)).toEqual([1, 2, 3]);
   });
 
   it('uses normalized official unit codes and has zero duplicate (year, semester, code) entries per program', () => {
@@ -44,9 +52,9 @@ describe('Makerere CoCIS undergraduate catalog', () => {
     const summary = summarizeCocisCatalog();
     expect(summary.programCount).toBe(5);
     expect(summary.unitCount).toBe(collectUniqueCocisCourseUnits().length);
-    expect(summary.cohortCount).toBe(16);
+    expect(summary.cohortCount).toBe(32);
+    expect(summary.semester2OfferingCount).toBe(114);
     expect(summary.semester2OfferingCount).toBe(collectSemester2OfferingSpecs().length);
-    expect(summary.semester2OfferingCount).toBeGreaterThan(40);
     expect(summary.pendingPrograms.map((p) => p.code)).toEqual(['BLIS', 'BRAM']);
   });
 });

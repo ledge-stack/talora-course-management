@@ -284,4 +284,60 @@ describe('academic year curriculum generation and preview', () => {
     );
     expect(concurrentRes.status).toBe(409);
   });
+
+  it('previews and generates separate cohorts & classes per stream when defaultStreams are configured', async () => {
+    vi.mocked(db.academicProgram.findMany).mockResolvedValueOnce([
+      {
+        id: 'program-1',
+        code: 'BSCS',
+        name: 'Computer Science',
+        durationYears: 3,
+        defaultStreams: ['Day', 'Evening'],
+        acceptsNewIntake: true,
+        cohorts: [
+          { id: 'c-day-2025', name: 'BSCS 2025 intake · Day', intakeYear: 2025, stream: 'Day', durationYears: 3, isActive: true },
+          { id: 'c-eve-2025', name: 'BSCS 2025 intake · Evening', intakeYear: 2025, stream: 'Evening', durationYears: 3, isActive: true },
+        ],
+        plans: [
+          {
+            id: 'plan-1',
+            name: 'BSCS Plan',
+            versions: [
+              {
+                id: 'ver-1',
+                version: 1,
+                effectiveFromYear: 2025,
+                entries: [
+                  { courseUnitId: 'unit-1', studyYear: 1, semesterNumber: 1, minGroupSize: 5, maxGroupSize: 10, courseUnit: { id: 'unit-1', code: 'CSC 1100', title: 'Foundations', institutionId: 'inst-1' } },
+                  { courseUnitId: 'unit-2', studyYear: 2, semesterNumber: 1, minGroupSize: 5, maxGroupSize: 10, courseUnit: { id: 'unit-2', code: 'CSC 2100', title: 'Systems', institutionId: 'inst-1' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ] as never);
+    vi.mocked(db.academicYear.findFirst).mockResolvedValueOnce(null);
+
+    const preview = await previewAcademicYear('inst-1', 2026, [1, 2]);
+    expect(preview.rows.map(row => `${row.cohort}:${row.stream}:${row.isNewIntake}`)).toEqual([
+      'BSCS 2025 intake · Day:Day:false',
+      'BSCS 2025 intake · Evening:Evening:false',
+      'BSCS 2026 intake · Day:Day:true',
+      'BSCS 2026 intake · Evening:Evening:true',
+    ]);
+
+    const tx = transactionClient();
+    const programs = await tx.academicProgram.findMany();
+    programs[0].defaultStreams = ['Day A', 'Day B'];
+    await generateAcademicYear(tx as never, 'year-2026', 'admin-1');
+    expect(tx.cohort.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { programId_intakeYear_stream: { programId: 'program-1', intakeYear: 2026, stream: 'Day A' } },
+      create: expect.objectContaining({ stream: 'Day A', name: 'CS 2026 intake · Day A' }),
+    }));
+    expect(tx.cohort.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { programId_intakeYear_stream: { programId: 'program-1', intakeYear: 2026, stream: 'Day B' } },
+      create: expect.objectContaining({ stream: 'Day B', name: 'CS 2026 intake · Day B' }),
+    }));
+  });
 });

@@ -1,7 +1,11 @@
+import { formatClassCohortName, formatCohortName } from '../rules/academicPlanning';
+
 export const MAK_COCIS_SOURCE_URL =
   'https://cocis.mak.ac.ug/academics/academic-programs/undergraduate-programs/';
 
 export const MAK_COCIS_VERIFIED_DATE = '2026-12-16';
+
+export const DEFAULT_COCIS_STREAMS = ['Day', 'Evening'] as const;
 
 export interface CocisTermDefinition {
   semesterNumber: 1 | 2;
@@ -49,6 +53,7 @@ export interface CocisProgramDefinition {
   name: string;
   school: CocisSchoolCode;
   durationYears: number;
+  defaultStreams: readonly string[];
   planName: string;
   curriculumStatus: CocisCurriculumStatus;
   pendingReason?: string;
@@ -58,6 +63,7 @@ export interface CocisProgramDefinition {
 export interface CocisActiveCohortRecord {
   programCode: CocisProgramDefinition['code'];
   intakeYear: number;
+  stream: string;
   studyYear: number;
   durationYears: number;
   cohortName: string;
@@ -71,6 +77,7 @@ export const MAK_COCIS_PROGRAMS: readonly CocisProgramDefinition[] = [
     name: 'Bachelor of Science in Computer Science',
     school: 'SCIT',
     durationYears: 3,
+    defaultStreams: DEFAULT_COCIS_STREAMS,
     planName: 'BSCS Official Undergraduate Curriculum',
     curriculumStatus: 'VERIFIED_OFFICIAL',
     entries: [
@@ -125,6 +132,7 @@ export const MAK_COCIS_PROGRAMS: readonly CocisProgramDefinition[] = [
     name: 'Bachelor of Information Systems and Technology',
     school: 'SCIT',
     durationYears: 3,
+    defaultStreams: DEFAULT_COCIS_STREAMS,
     planName: 'BIST Official Undergraduate Curriculum',
     curriculumStatus: 'VERIFIED_OFFICIAL',
     entries: [
@@ -181,6 +189,7 @@ export const MAK_COCIS_PROGRAMS: readonly CocisProgramDefinition[] = [
     name: 'Bachelor of Science in Software Engineering',
     school: 'SCIT',
     durationYears: 4,
+    defaultStreams: DEFAULT_COCIS_STREAMS,
     planName: 'BSSE Official Undergraduate Curriculum',
     curriculumStatus: 'VERIFIED_OFFICIAL',
     entries: [
@@ -239,6 +248,7 @@ export const MAK_COCIS_PROGRAMS: readonly CocisProgramDefinition[] = [
     name: 'Bachelor of Library and Information Science',
     school: 'EASLIS',
     durationYears: 3,
+    defaultStreams: DEFAULT_COCIS_STREAMS,
     planName: 'BLIS Undergraduate Curriculum (Pending Official Units)',
     curriculumStatus: 'PENDING_OFFICIAL_UNITS',
     pendingReason:
@@ -250,6 +260,7 @@ export const MAK_COCIS_PROGRAMS: readonly CocisProgramDefinition[] = [
     name: 'Bachelor of Records and Archives Management',
     school: 'EASLIS',
     durationYears: 3,
+    defaultStreams: DEFAULT_COCIS_STREAMS,
     planName: 'BRAM Undergraduate Curriculum (Pending Official Units)',
     curriculumStatus: 'PENDING_OFFICIAL_UNITS',
     pendingReason:
@@ -277,15 +288,18 @@ export function buildCocisActiveCohorts(academicStartYear = MAK_2026_2027_CALEND
   for (const program of MAK_COCIS_PROGRAMS) {
     for (let studyYear = 1; studyYear <= program.durationYears; studyYear++) {
       const intakeYear = academicStartYear - (studyYear - 1);
-      cohorts.push({
-        programCode: program.code,
-        intakeYear,
-        studyYear,
-        durationYears: program.durationYears,
-        cohortName: `${program.code} ${intakeYear} intake`,
-        classCohortName: `${program.code} Year ${studyYear} (${intakeYear} intake)`,
-        curriculumStatus: program.curriculumStatus,
-      });
+      for (const stream of program.defaultStreams) {
+        cohorts.push({
+          programCode: program.code,
+          intakeYear,
+          stream,
+          studyYear,
+          durationYears: program.durationYears,
+          cohortName: formatCohortName(program.code, intakeYear, stream),
+          classCohortName: formatClassCohortName(program.code, studyYear, intakeYear, stream),
+          curriculumStatus: program.curriculumStatus,
+        });
+      }
     }
   }
   return cohorts;
@@ -297,6 +311,7 @@ export function collectSemester2OfferingSpecs(academicStartYear = MAK_2026_2027_
     programCode: CocisProgramDefinition['code'];
     classCohortName: string;
     intakeYear: number;
+    stream: string;
     studyYear: number;
     unitCode: string;
     unitTitle: string;
@@ -313,6 +328,7 @@ export function collectSemester2OfferingSpecs(academicStartYear = MAK_2026_2027_
         programCode: program.code,
         classCohortName: cohort.classCohortName,
         intakeYear: cohort.intakeYear,
+        stream: cohort.stream,
         studyYear: cohort.studyYear,
         unitCode: entry.code,
         unitTitle: entry.title,

@@ -4,6 +4,15 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { AcademicYearPreview } from '@/lib/academic-planning';
 import { CocisCatalogProvisionCard } from '@/components/admin/CocisCatalogProvisionCard';
 
+type ProgramCohort = {
+  id: string;
+  name: string;
+  intakeYear: number;
+  stream: string;
+  durationYears: number;
+  isActive: boolean;
+  _count?: { classes: number };
+};
 type Program = {
   id: string;
   code: string;
@@ -11,6 +20,8 @@ type Program = {
   durationYears: number;
   curriculumDurationYears: number;
   acceptsNewIntake: boolean;
+  defaultStreams?: string[];
+  cohorts?: ProgramCohort[];
 };
 type CourseUnit = { id: string; code: string; title: string };
 type Plan = {
@@ -88,8 +99,11 @@ export default function AcademicPlanningClient() {
   const [busy, setBusy] = useState(false);
   const [stepFilter, setStepFilter] = useState<StepFilter>('all');
 
-  const [programForm, setProgramForm] = useState({ code: '', name: '', durationYears: 3 });
+  const [programForm, setProgramForm] = useState({ code: '', name: '', durationYears: 3, defaultStreamsText: '' });
   const [programEdits, setProgramEdits] = useState<Record<string, number>>({});
+  const [streamEdits, setStreamEdits] = useState<Record<string, string>>({});
+  const [cohortStreamEdits, setCohortStreamEdits] = useState<Record<string, string>>({});
+  const [newCohortForms, setNewCohortForms] = useState<Record<string, { intakeYear: number; stream: string }>>({});
   const [unitForm, setUnitForm] = useState({ code: '', title: '' });
   const [planForm, setPlanForm] = useState({
     programId: '',
@@ -164,14 +178,94 @@ export default function AcademicPlanningClient() {
         await fetch('/api/v1/admin/programs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(programForm),
+          body: JSON.stringify({
+            code: programForm.code,
+            name: programForm.name,
+            durationYears: programForm.durationYears,
+            defaultStreams: programForm.defaultStreamsText,
+          }),
         }),
       );
-      setProgramForm({ code: '', name: '', durationYears: 3 });
+      setProgramForm({ code: '', name: '', durationYears: 3, defaultStreamsText: '' });
       setNotice('Program added. Add its course units and recurring curriculum in Step 2.');
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not add the program.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateProgramStreams = async (event: FormEvent, program: Program) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const value = streamEdits[program.id] ?? (program.defaultStreams ?? []).join(', ');
+      await parseResponse(
+        await fetch(`/api/v1/admin/programs/${program.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ defaultStreams: value }),
+        }),
+      );
+      setNotice(`Default intake streams updated for ${program.code}. Existing cohorts remain untouched.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update default streams.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createCohortStream = async (event: FormEvent, program: Program) => {
+    event.preventDefault();
+    const draft = newCohortForms[program.id] ?? { intakeYear: initialYear, stream: '' };
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await parseResponse(
+        await fetch('/api/v1/admin/cohorts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            programId: program.id,
+            intakeYear: Number(draft.intakeYear),
+            stream: draft.stream,
+            syncCurrentAcademicYear: true,
+          }),
+        }),
+      );
+      setNewCohortForms(current => ({ ...current, [program.id]: { intakeYear: draft.intakeYear, stream: '' } }));
+      setNotice(`Added isolated ${draft.stream.trim()} cohort for ${program.code} ${draft.intakeYear}.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the cohort stream.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renameCohortStream = async (event: FormEvent, cohort: ProgramCohort) => {
+    event.preventDefault();
+    const nextStream = cohortStreamEdits[cohort.id] ?? cohort.stream;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await parseResponse(
+        await fetch(`/api/v1/admin/cohorts/${cohort.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stream: nextStream, syncClassNames: true }),
+        }),
+      );
+      setNotice(`Updated cohort stream label for ${cohort.name}.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update cohort stream label.');
     } finally {
       setBusy(false);
     }
@@ -449,47 +543,200 @@ export default function AcademicPlanningClient() {
           <div>
             <h3 id="programs-heading" style={{ marginTop: 0 }}>Programs</h3>
             {programs.length > 0 && (
-              <ul style={{ paddingLeft: '1.25rem' }}>
-                {programs.map(program => (
-                  <li key={program.id} style={{ marginBottom: '0.9rem' }}>
-                    <div>
-                      <strong>{program.code}</strong> — {program.name} · {program.durationYears} years for new intakes
-                      {program.curriculumDurationYears > program.durationYears
-                        ? ` · curriculum retains up to ${program.curriculumDurationYears} years for current cohorts`
-                        : ''}
-                      {program.acceptsNewIntake ? ' · new intake enabled' : ''}
-                    </div>
-                    <form
-                      onSubmit={event => void updateProgramDuration(event, program)}
-                      style={{ display: 'flex', alignItems: 'end', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.5rem' }}
+              <ul style={{ paddingLeft: 0, listStyle: 'none', display: 'grid', gap: '0.875rem' }}>
+                {programs.map(program => {
+                  const defaultStreams = program.defaultStreams ?? [];
+                  const programCohorts = program.cohorts ?? [];
+                  const newDraft = newCohortForms[program.id] ?? { intakeYear: initialYear, stream: '' };
+                  return (
+                    <li
+                      key={program.id}
+                      style={{
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '0.875rem',
+                        display: 'grid',
+                        gap: '0.75rem',
+                      }}
                     >
-                      <label style={fieldStyle}>
-                        <span>New intake duration for {program.code}</span>
-                        <input
-                          aria-label={`New intake duration for ${program.name}`}
-                          type="number"
-                          min={1}
-                          max={12}
-                          required
-                          className="input"
-                          style={controlStyle}
-                          value={programEdits[program.id] ?? program.durationYears}
-                          onChange={event =>
-                            setProgramEdits(current => ({ ...current, [program.id]: Number(event.target.value) }))
-                          }
-                        />
-                      </label>
-                      <button
-                        type="submit"
-                        className="btn-secondary"
-                        style={{ minHeight: '44px' }}
-                        disabled={busy || (programEdits[program.id] ?? program.durationYears) === program.durationYears}
-                      >
-                        Update duration
-                      </button>
-                    </form>
-                  </li>
-                ))}
+                      <div>
+                        <strong>{program.code}</strong> — {program.name} · {program.durationYears} years for new intakes
+                        {program.curriculumDurationYears > program.durationYears
+                          ? ` · curriculum retains up to ${program.curriculumDurationYears} years for current cohorts`
+                          : ''}
+                        {program.acceptsNewIntake ? ' · new intake enabled' : ''}
+                        <div style={{ marginTop: '0.25rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                          Default streams:{' '}
+                          <span className="reg-number">
+                            {defaultStreams.length > 0 ? defaultStreams.join(', ') : 'Single default stream'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.875rem', alignItems: 'end' }}>
+                        <form
+                          onSubmit={event => void updateProgramDuration(event, program)}
+                          style={{ display: 'flex', alignItems: 'end', gap: '0.625rem', flexWrap: 'wrap' }}
+                        >
+                          <label style={fieldStyle}>
+                            <span>New intake duration for {program.code}</span>
+                            <input
+                              aria-label={`New intake duration for ${program.name}`}
+                              type="number"
+                              min={1}
+                              max={12}
+                              required
+                              className="input"
+                              style={controlStyle}
+                              value={programEdits[program.id] ?? program.durationYears}
+                              onChange={event =>
+                                setProgramEdits(current => ({ ...current, [program.id]: Number(event.target.value) }))
+                              }
+                            />
+                          </label>
+                          <button
+                            type="submit"
+                            className="btn-secondary"
+                            style={{ minHeight: '44px' }}
+                            disabled={busy || (programEdits[program.id] ?? program.durationYears) === program.durationYears}
+                          >
+                            Update duration
+                          </button>
+                        </form>
+
+                        <form
+                          onSubmit={event => void updateProgramStreams(event, program)}
+                          style={{ display: 'flex', alignItems: 'end', gap: '0.625rem', flexWrap: 'wrap', flex: '1 1 18rem' }}
+                        >
+                          <label style={{ ...fieldStyle, flex: '1 1 12rem' }}>
+                            <span>Default streams for {program.code}</span>
+                            <input
+                              aria-label={`Default streams for ${program.name}`}
+                              type="text"
+                              placeholder="Day, Evening (or Day A, Day B)"
+                              className="input"
+                              style={controlStyle}
+                              value={streamEdits[program.id] ?? defaultStreams.join(', ')}
+                              onChange={event =>
+                                setStreamEdits(current => ({ ...current, [program.id]: event.target.value }))
+                              }
+                            />
+                          </label>
+                          <button type="submit" className="btn-secondary" style={{ minHeight: '44px' }} disabled={busy}>
+                            Save streams
+                          </button>
+                        </form>
+                      </div>
+
+                      <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.625rem', display: 'grid', gap: '0.5rem' }}>
+                        <div style={{ fontSize: '0.84375rem', fontWeight: 600 }}>
+                          Cohorts &amp; isolated streams ({programCohorts.length})
+                        </div>
+                        {programCohorts.length > 0 && (
+                          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.5rem' }}>
+                            {programCohorts.map(cohort => {
+                              const currentStream = cohortStreamEdits[cohort.id] ?? cohort.stream;
+                              return (
+                                <li
+                                  key={cohort.id}
+                                  style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.5rem',
+                                    padding: '0.5rem 0.625rem',
+                                    borderRadius: 'var(--radius-sm)',
+                                    background: 'var(--surface-2)',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{cohort.name}</span>
+                                    <span className={cohort.stream ? 'badge badge-info' : 'badge badge-subtle'}>
+                                      {cohort.stream || 'Unlabeled'}
+                                    </span>
+                                  </div>
+                                  <form
+                                    onSubmit={event => void renameCohortStream(event, cohort)}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}
+                                  >
+                                    <input
+                                      aria-label={`Stream label for ${cohort.name}`}
+                                      type="text"
+                                      placeholder="Day, Evening, Day A..."
+                                      maxLength={32}
+                                      className="input"
+                                      style={{ minHeight: '44px', width: '10.5rem', fontSize: '0.875rem' }}
+                                      value={currentStream}
+                                      onChange={event =>
+                                        setCohortStreamEdits(current => ({ ...current, [cohort.id]: event.target.value }))
+                                      }
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="btn-secondary"
+                                      style={{ minHeight: '44px' }}
+                                      disabled={busy || currentStream.trim() === cohort.stream}
+                                    >
+                                      Update stream
+                                    </button>
+                                  </form>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+
+                        <form
+                          onSubmit={event => void createCohortStream(event, program)}
+                          style={{ display: 'flex', alignItems: 'end', gap: '0.625rem', flexWrap: 'wrap', marginTop: '0.25rem' }}
+                        >
+                          <label style={fieldStyle}>
+                            <span>Intake year</span>
+                            <input
+                              aria-label={`Intake year for new ${program.code} stream`}
+                              type="number"
+                              min={2000}
+                              max={2100}
+                              required
+                              className="input"
+                              style={{ ...controlStyle, width: '7.5rem' }}
+                              value={newDraft.intakeYear}
+                              onChange={event =>
+                                setNewCohortForms(current => ({
+                                  ...current,
+                                  [program.id]: { ...newDraft, intakeYear: Number(event.target.value) },
+                                }))
+                              }
+                            />
+                          </label>
+                          <label style={fieldStyle}>
+                            <span>Add stream cohort</span>
+                            <input
+                              aria-label={`New stream name for ${program.code}`}
+                              type="text"
+                              placeholder="Day A, Day B, Evening..."
+                              maxLength={32}
+                              required
+                              className="input"
+                              style={{ ...controlStyle, width: '13rem' }}
+                              value={newDraft.stream}
+                              onChange={event =>
+                                setNewCohortForms(current => ({
+                                  ...current,
+                                  [program.id]: { ...newDraft, stream: event.target.value },
+                                }))
+                              }
+                            />
+                          </label>
+                          <button type="submit" className="btn-secondary" style={{ minHeight: '44px' }} disabled={busy}>
+                            + Add stream cohort
+                          </button>
+                        </form>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             <form onSubmit={event => void createProgram(event)} style={{ ...gridStyle, alignItems: 'end', marginTop: '1rem' }}>
@@ -528,6 +775,17 @@ export default function AcademicPlanningClient() {
                   style={controlStyle}
                   value={programForm.durationYears}
                   onChange={event => setProgramForm(current => ({ ...current, durationYears: Number(event.target.value) }))}
+                />
+              </label>
+              <label style={fieldStyle}>
+                <span>Default streams (optional)</span>
+                <input
+                  type="text"
+                  placeholder="Day, Evening"
+                  className="input"
+                  style={controlStyle}
+                  value={programForm.defaultStreamsText}
+                  onChange={event => setProgramForm(current => ({ ...current, defaultStreamsText: event.target.value }))}
                 />
               </label>
               <button type="submit" className="btn-secondary" style={{ minHeight: '44px' }} disabled={busy}>

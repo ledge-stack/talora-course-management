@@ -60,3 +60,80 @@ export function offeringGenerationKey(academicYearId: string, cohortId: string, 
 export function offeringCreationKey(courseUnitId: string, termId: string, classId: string): string {
   return `v1:${JSON.stringify([courseUnitId, termId, classId])}`;
 }
+
+const STREAM_LABEL_REGEX = /^[A-Za-z0-9][A-Za-z0-9 /&()-]{0,31}$/;
+
+/** Trims and collapses internal whitespace for a stream label ("Day", "Evening", "Day A"). */
+export function normalizeStreamLabel(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+/** Validates an optional or explicit stream label (empty string allowed for legacy/single-stream cohorts). */
+export function isValidStreamLabel(value: string): boolean {
+  const normalized = normalizeStreamLabel(value);
+  return normalized === '' || STREAM_LABEL_REGEX.test(normalized);
+}
+
+/** Parses an array or comma-separated list of default streams, deduplicating case-insensitively. */
+export function normalizeStreamList(values: unknown): { ok: true; streams: string[] } | { ok: false; error: string } {
+  const rawItems: string[] = [];
+  if (values == null) {
+    return { ok: true, streams: [] };
+  }
+  if (typeof values === 'string') {
+    for (const part of values.split(',')) {
+      const normalized = normalizeStreamLabel(part);
+      if (normalized) rawItems.push(normalized);
+    }
+  } else if (Array.isArray(values)) {
+    for (const item of values) {
+      if (typeof item !== 'string') {
+        return { ok: false, error: 'Each stream must be a text label (e.g. Day, Evening, Day A).' };
+      }
+      const normalized = normalizeStreamLabel(item);
+      if (normalized) rawItems.push(normalized);
+    }
+  } else {
+    return { ok: false, error: 'Default streams must be a comma-separated string or list of stream names.' };
+  }
+
+  const seen = new Set<string>();
+  const streams: string[] = [];
+  for (const item of rawItems) {
+    if (!STREAM_LABEL_REGEX.test(item)) {
+      return {
+        ok: false,
+        error: 'Stream labels may be 1–32 characters using letters, numbers, spaces, /, &, (), or -.',
+      };
+    }
+    const lower = item.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      streams.push(item);
+    }
+  }
+
+  if (streams.length > 12) {
+    return { ok: false, error: 'Specify at most 12 default streams per program.' };
+  }
+  return { ok: true, streams };
+}
+
+export function formatCohortName(programCode: string, intakeYear: number, stream?: string | null): string {
+  const normalizedStream = stream ? normalizeStreamLabel(stream) : '';
+  return normalizedStream
+    ? `${programCode} ${intakeYear} intake · ${normalizedStream}`
+    : `${programCode} ${intakeYear} intake`;
+}
+
+export function formatClassCohortName(
+  programCode: string,
+  studyYear: number,
+  intakeYear: number,
+  stream?: string | null,
+): string {
+  const normalizedStream = stream ? normalizeStreamLabel(stream) : '';
+  return normalizedStream
+    ? `${programCode} Year ${studyYear} · ${normalizedStream} (${intakeYear} intake)`
+    : `${programCode} Year ${studyYear} (${intakeYear} intake)`;
+}
