@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
 import CommandPalette from '../../components/CommandPalette';
 import './workspace-shell.css';
 import { getTopbarConfig, type ActiveOfferingSummary } from '@/lib/navigation';
@@ -78,6 +78,37 @@ export default function DashboardClientShell({
     setDesktopExpanded(localStorage.getItem('talora-sidebar-expanded') === 'true');
   }, []);
 
+  const toggleDesktopSidebar = React.useCallback(() => {
+    setDesktopExpanded(prev => {
+      const next = !prev;
+      localStorage.setItem('talora-sidebar-expanded', String(next));
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+        const target = event.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+        if (window.matchMedia('(min-width: 1025px)').matches) {
+          event.preventDefault();
+          toggleDesktopSidebar();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [toggleDesktopSidebar]);
+
   const closeSidebar = () => {
     setIsSidebarOpen(false);
     requestAnimationFrame(() => toggleRef.current?.focus());
@@ -119,39 +150,36 @@ export default function DashboardClientShell({
         ref={sidebarRef}
         className={`ledger-sidebar${isSidebarOpen ? ' open' : ''}`}
       >
-        <div className="sidebar-mobile-header">
+        <div className="sidebar-header">
+          <Link href="/" className="sidebar-brand" aria-label="Talora home" title="Talora">
+            <span className="sidebar-brand-t" aria-hidden="true">T</span>
+            <span className="sidebar-brand-rest" aria-hidden="true">alora</span>
+          </Link>
+          <button
+            type="button"
+            className="workspace-desktop-sidebar-toggle"
+            aria-controls="primary-sidebar"
+            aria-expanded={desktopExpanded}
+            aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={desktopExpanded ? 'Collapse sidebar (Ctrl+B)' : 'Expand sidebar (Ctrl+B)'}
+            onClick={toggleDesktopSidebar}
+          >
+            {desktopExpanded ? (
+              <PanelLeftClose size={17} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen size={17} strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
           <button
             type="button"
             className="sidebar-mobile-close btn-ghost"
             onClick={closeSidebar}
             aria-label="Close navigation"
-            style={{ minWidth: '44px', minHeight: '44px', gap: '0.375rem', padding: '0 0.75rem' }}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-            <span style={{ fontSize: '0.8125rem' }}>Close</span>
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>Close</span>
           </button>
         </div>
-        <button
-          type="button"
-          className="workspace-desktop-sidebar-toggle"
-          aria-controls="primary-sidebar"
-          aria-expanded={desktopExpanded}
-          aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
-          onClick={() => {
-            const next = !desktopExpanded;
-            setDesktopExpanded(next);
-            localStorage.setItem('talora-sidebar-expanded', String(next));
-          }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16" />
-          </svg>
-          <span>Collapse sidebar</span>
-        </button>
         {sidebarContent}
       </aside>
 

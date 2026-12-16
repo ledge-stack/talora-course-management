@@ -145,7 +145,7 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(getRouteBreadcrumb('/assignments/asg-1')).toEqual({ section: 'Coursework', title: 'Assignments' });
   });
 
-  it('renders SidebarNav with semantic sections, active offering + term context, and aria-current="page"', () => {
+  it('renders SidebarNav with semantic sections, notifications badge, clickable profile footer, inline theme toggle, and aria-current="page"', () => {
     mockPathname.mockReturnValue('/class-rep');
 
     const repHtml = renderToStaticMarkup(
@@ -161,11 +161,17 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
 
     expect(repHtml).toContain('Class rep tools');
     expect(repHtml).toContain('href="/"');
-    expect(repHtml).toContain('Active offering');
-    expect(repHtml).toContain('CSC2100 — Very Long Distributed Systems Engineering Title');
-    expect(repHtml).toContain('BSCS Year 2 Day Stream Cohort A · Semester 1 2026/2027');
     expect(repHtml).toContain('href="/class-rep"');
     expect(repHtml).toContain('aria-current="page"');
+    expect(repHtml).toContain('Notifications');
+    expect(repHtml).toContain('>3<');
+    expect(repHtml).toContain('href="/profile"');
+    expect(repHtml).toContain('Synthetic Rep');
+    expect(repHtml).toContain('>Rep<');
+    expect(repHtml).toContain('sidebar-theme-btn');
+    expect(repHtml).toContain('aria-label="Theme toggle loading"');
+    expect(repHtml).not.toContain('Active offering');
+    expect(repHtml).not.toContain('nav-section-break');
     expect(repHtml).not.toContain('href="/admin/academic-planning"');
 
     mockPathname.mockReturnValue('/');
@@ -232,6 +238,8 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(shellHtml).toContain('aria-label="Breadcrumb"');
     expect(shellHtml).toContain('href="/groups"');
     expect(shellHtml).toContain('Group change requests');
+    expect(shellHtml).toContain('aria-label="Talora home"');
+    expect(shellHtml).toContain('aria-label="Expand sidebar"');
     expect(shellHtml).toContain('aria-label="Close navigation"');
     expect(shellHtml).toContain('aria-controls="primary-sidebar"');
     expect(shellHtml).toContain('aria-label="Search pages and commands"');
