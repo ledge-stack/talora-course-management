@@ -47,3 +47,17 @@ Starts an ephemeral Docker `postgres:16-alpine` instance on port `55433`, runs m
 ```bash
 bash scripts/ops/rehearse-backup-restore.sh
 ```
+
+### 4. Makerere CoCIS SCIT & EASLIS Catalog Provisioner (`provision-cocis-catalog.cjs`)
+
+Idempotently provisions official SCIT (`BSCS`, `BIST`, `BSSE`) programs, official course units, curriculum plans, EASLIS (`BLIS`, `BRAM`) cohorts pending unit publication, and Semester 2 (`2027-01-16` to `2027-05-16`) offerings for an institution.
+
+```bash
+# Dry-run preview against local disposable DB
+NODE_ENV=development DATABASE_URL='postgresql://talora:talorapassword@127.0.0.1:5432/talora_seed_disposable?schema=public' \
+  node scripts/ops/provision-cocis-catalog.cjs --institution-code=SYN-UNI
+
+# Apply with explicit confirmation
+NODE_ENV=development DATABASE_URL='postgresql://talora:talorapassword@127.0.0.1:5432/talora_seed_disposable?schema=public' \
+  node scripts/ops/provision-cocis-catalog.cjs --institution-code=SYN-UNI --apply --confirm=CONFIRM:talora_seed_disposable
+```

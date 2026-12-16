@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { AcademicYearPreview } from '@/lib/academic-planning';
+import { CocisCatalogProvisionCard } from '@/components/admin/CocisCatalogProvisionCard';
 
 type Program = {
   id: string;
@@ -442,6 +443,8 @@ export default function AcademicPlanningClient() {
               Consequence: establishes programs and course units for this institution. Updating program duration affects future intakes only; continuing cohorts keep the duration assigned at intake.
             </p>
           </div>
+
+          <CocisCatalogProvisionCard onProvisioned={() => void load()} />
 
           <div>
             <h3 id="programs-heading" style={{ marginTop: 0 }}>Programs</h3>

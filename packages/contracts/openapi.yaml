@@ -728,6 +728,29 @@ paths:
         '403': { description: Institution administrator role required }
         '404': { description: Academic year not found in this institution }
         '409': { description: Generation already running }
+  /admin/academic-planning/catalogs/cocis:
+    get:
+      summary: Preview official Makerere CoCIS (SCIT and EASLIS) Semester 2 2026/2027 catalog provisioning counts
+      responses:
+        '200': { description: Institution-scoped non-destructive preview of programs, official SCIT units, active cohorts, Semester 2 offerings, and pending EASLIS status }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Institution administrator role required }
+    post:
+      summary: Idempotently provision verified SCIT course units, curriculum plans, 16 active cohorts, EASLIS pending cohorts, and Semester 2 offerings
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                markSemester2Current: { type: boolean }
+      responses:
+        '200': { description: Provisioning counts and pending program disclosures }
+        '400': { description: Invalid JSON or markSemester2Current flag }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Institution administrator role required }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /curriculum-suggestions:
     get:
       summary: List institution-scoped curriculum suggestions (institution admins only)
