@@ -117,9 +117,18 @@ export async function middleware(request: NextRequest) {
   const isDashboardRoute = !isPublicRoute && !pathname.startsWith('/api/');
 
   if (isDashboardRoute) {
+    const buildLoginRedirectUrl = () => {
+      const loginUrl = new URL('/login', request.url);
+      const requestedPath = safeRedirectPath(`${pathname}${request.nextUrl.search}`);
+      if (requestedPath && requestedPath !== '/') {
+        loginUrl.searchParams.set('next', requestedPath);
+      }
+      return loginUrl;
+    };
+
     const token = request.cookies.get('talora_token')?.value;
     if (!token) {
-      return finalize(NextResponse.redirect(new URL('/login', request.url)));
+      return finalize(NextResponse.redirect(buildLoginRedirectUrl()));
     }
     try {
       const payload = await verifyJwt(token);
@@ -138,7 +147,7 @@ export async function middleware(request: NextRequest) {
         payload.userId,
       );
     } catch {
-      const response = NextResponse.redirect(new URL('/login', request.url));
+      const response = NextResponse.redirect(buildLoginRedirectUrl());
       response.cookies.delete('talora_token');
       return finalize(response);
     }

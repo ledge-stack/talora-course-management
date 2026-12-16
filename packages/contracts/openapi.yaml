@@ -363,6 +363,11 @@ paths:
           in: query
           required: false
           schema: { type: string, enum: [participation] }
+        - name: classId
+          in: query
+          required: false
+          description: Optional class cohort ID to scope participation offerings within the caller's institution.
+          schema: { type: string }
       responses:
         '200':
           description: Offering discovery and current user's participation state
@@ -372,6 +377,13 @@ paths:
                 type: object
                 required: [data]
                 properties:
+                  filteredClass:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      year: { type: integer }
                   data:
                     type: array
                     items:
@@ -1011,6 +1023,13 @@ paths:
               schema:
                 type: object
                 properties:
+                  filteredClass:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      year: { type: integer }
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/Notification' }

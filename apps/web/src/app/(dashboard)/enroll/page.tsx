@@ -17,6 +17,12 @@ type Offering = {
   enrollment: { id: string; status: EnrollmentParticipationStatus; decisionReason: string | null } | null;
 };
 
+type FilteredClass = {
+  id: string;
+  name: string;
+  year: number;
+};
+
 type EnrollmentResult = Offering & { status: 'ACTIVE' | 'PENDING' };
 
 export default function EnrollPage() {
@@ -35,6 +41,9 @@ export default function EnrollPage() {
   const [withdrawalNotice, setWithdrawalNotice] = useState('');
   const [schoolEmailVerified, setSchoolEmailVerified] = useState<boolean | null>(null);
   const [phoneVerified, setPhoneVerified] = useState<boolean | null>(null);
+  const [classFilterId, setClassFilterId] = useState<string | null>(null);
+  const [classFilterReady, setClassFilterReady] = useState(false);
+  const [filteredClass, setFilteredClass] = useState<FilteredClass | null>(null);
 
   const actionBusyRef = useRef(false);
   const confirmHeadingRef = useRef<HTMLDivElement | null>(null);
@@ -45,12 +54,22 @@ export default function EnrollPage() {
     }
   }, [confirmWithdrawId]);
 
-  const loadPageData = useCallback(async (showLoading = true) => {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedClass = params.get('class')?.trim() || null;
+    setClassFilterId(requestedClass);
+    setClassFilterReady(true);
+  }, []);
+
+  const loadPageData = useCallback(async (showLoading = true, activeClassId: string | null = classFilterId) => {
     if (showLoading) setLoading(true);
     setLoadError('');
     try {
+      const offeringsUrl = activeClassId
+        ? `/api/v1/offerings?view=participation&classId=${encodeURIComponent(activeClassId)}`
+        : '/api/v1/offerings?view=participation';
       const [offeringResponse, profileResponse] = await Promise.all([
-        fetch('/api/v1/offerings?view=participation'),
+        fetch(offeringsUrl),
         fetch('/api/v1/me'),
       ]);
       if (!offeringResponse.ok || !profileResponse.ok) {
@@ -61,6 +80,7 @@ export default function EnrollPage() {
         throw new Error('Could not read your courses and verification status.');
       }
       setOfferings(offeringPayload.data);
+      setFilteredClass(offeringPayload.filteredClass ?? null);
       setSchoolEmailVerified(Boolean(payload.user?.schoolEmailVerified));
       setPhoneVerified(Boolean(payload.user?.phoneVerified));
       setHasFreshList(true);
@@ -70,11 +90,18 @@ export default function EnrollPage() {
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, []);
+  }, [classFilterId]);
 
   useEffect(() => {
-    void loadPageData();
-  }, [loadPageData]);
+    if (!classFilterReady) return;
+    void loadPageData(true, classFilterId);
+  }, [classFilterReady, classFilterId, loadPageData]);
+
+  const handleClearClassFilter = () => {
+    setClassFilterId(null);
+    setFilteredClass(null);
+    router.replace('/enroll');
+  };
 
   const handleEnroll = async (offeringId: string) => {
     if (actionBusyRef.current) return;
@@ -269,6 +296,62 @@ export default function EnrollPage() {
         </div>
       ) : hasFreshList ? (
         <div className="flex flex-col gap-6">
+          {classFilterId && filteredClass && (
+            <div
+              className="ledger-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{ borderColor: 'var(--color-info)' }}
+            >
+              <div>
+                <div
+                  className="eyebrow"
+                  style={{ color: 'var(--color-info)', marginBottom: '0.25rem' }}
+                >
+                  Class enrollment link · Cohort {filteredClass.year}
+                </div>
+                <h2
+                  className="text-lg font-semibold m-0 text-text-primary"
+                  style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}
+                >
+                  {filteredClass.name}
+                </h2>
+                <p className="text-sm text-text-secondary mt-1 mb-0">
+                  Showing course offerings for this class cohort only.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary min-h-[44px] w-full sm:w-auto"
+                onClick={handleClearClassFilter}
+              >
+                Show all institution courses
+              </button>
+            </div>
+          )}
+
+          {classFilterId && !filteredClass && (
+            <div
+              className="ledger-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              role="status"
+              style={{ borderColor: 'var(--color-warning)' }}
+            >
+              <div>
+                <p className="text-sm font-medium text-text-primary m-0">
+                  This class enrollment link does not match an available class in your institution.
+                </p>
+                <p className="text-sm text-text-secondary mt-1 mb-0">
+                  Browse the full course catalog for your institution below instead.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary min-h-[44px] w-full sm:w-auto"
+                onClick={handleClearClassFilter}
+              >
+                Browse all available courses
+              </button>
+            </div>
+          )}
+
           <label className="flex flex-col gap-2">
             <span className="text-sm font-medium text-text-secondary">Find a course</span>
             <input
@@ -320,7 +403,11 @@ export default function EnrollPage() {
               <div className="text-center p-8 ledger-panel text-text-muted">
                 {search
                   ? 'No available offerings match that search.'
-                  : 'No more offerings are available. Your saved courses and requests appear below.'}
+                  : classFilterId && !filteredClass
+                    ? 'Use “Browse all available courses” above to view institution offerings.'
+                    : classFilterId && filteredClass && myEnrollments.length === 0
+                      ? `No open offerings are listed for ${filteredClass.name} right now.`
+                      : 'No more offerings are available. Your saved courses and requests appear below.'}
               </div>
             )}
           </section>

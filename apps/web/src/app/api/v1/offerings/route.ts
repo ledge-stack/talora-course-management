@@ -104,8 +104,32 @@ export async function GET(request: Request) {
     };
 
     if (url.searchParams.get('view') === 'participation') {
+      const requestedClassId = url.searchParams.get('classId')?.trim() || '';
+      let filteredClass: { id: string; name: string; year: number } | null = null;
+
+      if (requestedClassId) {
+        const canFilterRequestedClass =
+          isPlatformAdmin || !isRepresentative || representativeClassIds.includes(requestedClassId);
+        filteredClass = canFilterRequestedClass
+          ? await db.classCohort.findFirst({
+              where: {
+                id: requestedClassId,
+                OR: [
+                  { institutionId: user.institutionId },
+                  { offerings: { some: { term: { institutionId: user.institutionId } } } },
+                ],
+              },
+              select: { id: true, name: true, year: true },
+            })
+          : null;
+
+        if (!filteredClass) {
+          return NextResponse.json({ data: [], filteredClass: null });
+        }
+      }
+
       const discovered = await db.courseOffering.findMany({
-        where: offeringScope,
+        where: filteredClass ? { ...offeringScope, classId: filteredClass.id } : offeringScope,
         select: {
           id: true,
           enrollmentRequiresApproval: true,
@@ -119,7 +143,7 @@ export async function GET(request: Request) {
         },
         orderBy: [{ unit: { code: 'asc' } }, { term: { startDate: 'desc' } }],
       });
-      return NextResponse.json({ data: discovered.map(offering => {
+      const serialized = discovered.map(offering => {
         const ownEnrollment = offering.enrollments[0];
         return {
           id: offering.id,
@@ -134,7 +158,10 @@ export async function GET(request: Request) {
             decisionReason: ownEnrollment.status === 'DENIED' ? ownEnrollment.decisionReason : null,
           } : null,
         };
-      }) });
+      });
+      return NextResponse.json(
+        requestedClassId ? { data: serialized, filteredClass } : { data: serialized },
+      );
     }
 
     if (available) {
