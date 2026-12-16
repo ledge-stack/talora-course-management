@@ -7,6 +7,7 @@ import {
   FOOTER_NAV_ITEMS,
   getNavigationSections,
   getRouteBreadcrumb,
+  getTopbarConfig,
   getWorkspaceNavigation,
   isNavItemActive,
   type ActiveOfferingSummary,
@@ -14,6 +15,7 @@ import {
 import SidebarNav from '../app/(dashboard)/SidebarNav';
 import DashboardClientShell from '../app/(dashboard)/DashboardClientShell';
 import CourseSwitcher from '../components/CourseSwitcher';
+import AccountMenu from '../components/AccountMenu';
 
 const mockPathname = vi.hoisted(() => vi.fn(() => '/'));
 
@@ -181,8 +183,17 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(studentHtml).not.toContain('Institution setup');
   });
 
-  it('renders DashboardClientShell and CourseSwitcher with skip link, main target, breadcrumb nav, mobile drawer controls, and offering/term context', () => {
+  it('renders DashboardClientShell, CourseSwitcher, and AccountMenu with context-aware topbar modes and accessibility landmarks', () => {
     mockPathname.mockReturnValue('/groups/requests');
+
+    const sampleOfferings = [
+      {
+        id: 'off-1',
+        unit: { code: 'CSC2100', title: 'Systems' },
+        class: { name: 'BSCS Year 2' },
+        term: { id: 'term-1', name: 'Semester 1 2026/2027', startDate: '2026-08-01T00:00:00Z', endDate: '2026-12-31T00:00:00Z' },
+      },
+    ];
 
     const shellHtml = renderToStaticMarkup(
       <DashboardClientShell
@@ -192,17 +203,20 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
         activeOfferingSummary={SAMPLE_OFFERING}
         sidebarContent={<div>Nav content</div>}
         topbarContent={
+          <AccountMenu
+            userName="Synthetic Student"
+            userInitials="SS"
+            userRole="Class representative"
+            isRep={true}
+            isAdmin={false}
+            unreadCount={2}
+          />
+        }
+        courseSwitcher={
           <CourseSwitcher
             activeOfferingId="off-1"
             asOf="2026-12-08T12:00:00Z"
-            availableOfferings={[
-              {
-                id: 'off-1',
-                unit: { code: 'CSC2100', title: 'Systems' },
-                class: { name: 'BSCS Year 2' },
-                term: { id: 'term-1', name: 'Semester 1 2026/2027', startDate: '2026-08-01T00:00:00Z', endDate: '2026-12-31T00:00:00Z' },
-              },
-            ]}
+            availableOfferings={sampleOfferings}
           />
         }
       >
@@ -213,18 +227,78 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(shellHtml).toContain('class="skip-link"');
     expect(shellHtml).toContain('href="#main-content"');
     expect(shellHtml).toContain('id="main-content"');
+    expect(shellHtml).toContain('id="workspace-context-panel"');
+    expect(shellHtml).toContain('data-mode="offering"');
     expect(shellHtml).toContain('aria-label="Breadcrumb"');
+    expect(shellHtml).toContain('href="/groups"');
     expect(shellHtml).toContain('Group change requests');
     expect(shellHtml).toContain('aria-label="Close navigation"');
     expect(shellHtml).toContain('aria-controls="primary-sidebar"');
-    expect(shellHtml).toContain('CSC2100 · Semester 1 2026/2027');
+    expect(shellHtml).toContain('aria-label="Search pages and commands"');
+    expect(shellHtml).toContain('aria-label="Profile and settings"');
+    expect(shellHtml).toContain('>SS<');
     expect(shellHtml).toContain('aria-label="Current course offering"');
     expect(shellHtml).toContain('aria-label="Semester"');
     expect(shellHtml).toContain('Semester 1 2026/2027 · Current');
-    expect(shellHtml).toContain('aria-label="Hide context bar"');
-    expect(shellHtml).toContain('aria-controls="workspace-context-panel"');
+    expect(shellHtml).not.toContain('Hide context bar');
+    expect(shellHtml).not.toContain('badge badge-subtle');
     expect(shellHtml).toContain('aria-label="Quick navigation"');
     expect(shellHtml).toContain('CSC2100 · Systems · BSCS Year 2 · Semester 1 2026/2027');
+
+    // Global routes omit course & semester switchers completely
+    mockPathname.mockReturnValue('/enroll');
+    const enrollHtml = renderToStaticMarkup(
+      <DashboardClientShell
+        canAccessRoster={false}
+        sidebarContent={null}
+        topbarContent={<AccountMenu userName="Student" userInitials="ST" userRole="Student" isRep={false} isAdmin={false} />}
+        courseSwitcher={<CourseSwitcher activeOfferingId="off-1" asOf="2026-12-08T12:00:00Z" availableOfferings={sampleOfferings} />}
+      >
+        <p>Enroll</p>
+      </DashboardClientShell>,
+    );
+    expect(enrollHtml).toContain('data-mode="global"');
+    expect(enrollHtml).toContain('Course enrollment');
+    expect(enrollHtml).not.toContain('workspace-topbar-switcher');
+    expect(enrollHtml).not.toContain('aria-label="Current course offering"');
+    expect(enrollHtml).not.toContain('aria-label="Semester"');
+
+    // Timetable renders Semester switcher only (no course offering selector)
+    mockPathname.mockReturnValue('/timetable');
+    const timetableHtml = renderToStaticMarkup(
+      <DashboardClientShell
+        canAccessRoster={false}
+        sidebarContent={null}
+        topbarContent={null}
+        courseSwitcher={<CourseSwitcher activeOfferingId="off-1" asOf="2026-12-08T12:00:00Z" availableOfferings={sampleOfferings} />}
+      >
+        <p>Timetable</p>
+      </DashboardClientShell>,
+    );
+    expect(timetableHtml).toContain('data-mode="semester"');
+    expect(timetableHtml).toContain('aria-label="Semester"');
+    expect(timetableHtml).not.toContain('aria-label="Current course offering"');
+
+    // Home renders greeting h1 and omits offering switcher
+    mockPathname.mockReturnValue('/');
+    const homeHtml = renderToStaticMarkup(
+      <DashboardClientShell
+        canAccessRoster={false}
+        sidebarContent={null}
+        topbarContent={null}
+        homeGreeting="Welcome back, Felix"
+        courseSwitcher={<CourseSwitcher activeOfferingId="off-1" personalOfferingIds={['off-1']} asOf="2026-12-08T12:00:00Z" availableOfferings={sampleOfferings} />}
+      >
+        <p>Home</p>
+      </DashboardClientShell>,
+    );
+    expect(homeHtml).toContain('data-mode="home"');
+    expect(homeHtml).toContain('<h1 class="workspace-home-greeting">Welcome back, Felix</h1>');
+    expect(homeHtml).not.toContain('aria-label="Current course offering"');
+
+    expect(getTopbarConfig('/class-rep')).toMatchObject({ mode: 'global', title: 'Class rep tools', renderTitleAsHeading: false });
+    expect(getTopbarConfig('/admin/users')).toMatchObject({ mode: 'global', section: 'Admin tools', sectionHref: '/admin', title: 'People & roles' });
+    expect(getTopbarConfig('/assignments/asg-1')).toMatchObject({ mode: 'offering', section: 'Assignments', sectionHref: '/assignments', title: 'Assignment details' });
   });
 
   it('marks Courses as the mobile destination for Groups and its subpages', () => {
@@ -238,7 +312,8 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
       expect(markup).toContain('href="/courses" aria-current="page"');
       expect(markup).not.toContain('href="/" aria-current="page"');
       if (pathname === '/groups') {
-        expect(markup).toContain('<h1>Groups</h1>');
+        expect(markup).toContain('<h1 class="workspace-topbar-heading">');
+        expect(markup).toContain('>Groups<');
         expect(markup).not.toContain('Hide context bar');
       }
     }

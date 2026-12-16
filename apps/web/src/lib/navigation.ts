@@ -251,6 +251,243 @@ export function getWorkspaceNavigation(pathname: string, roles: { isAdmin: boole
   return items.length ? [...sections, { id: 'workspaces', label: 'Management', items }] : sections;
 }
 
+export type TopbarScopeMode = 'home' | 'offering' | 'semester' | 'global';
+
+export type TopbarConfig = {
+  mode: TopbarScopeMode;
+  section?: string;
+  sectionHref?: string;
+  title: string;
+  mobileTitle: string;
+  renderTitleAsHeading: boolean;
+};
+
+const EXACT_TOPBAR_CONFIGS: Record<string, TopbarConfig> = {
+  '/': { mode: 'home', title: 'Home', mobileTitle: 'Home', renderTitleAsHeading: true },
+  '/groups': { mode: 'offering', title: 'Groups', mobileTitle: 'Groups', renderTitleAsHeading: true },
+  '/groups/mine': {
+    mode: 'offering',
+    section: 'Groups',
+    sectionHref: '/groups',
+    title: 'My group',
+    mobileTitle: 'My group',
+    renderTitleAsHeading: true,
+  },
+  '/groups/requests': {
+    mode: 'offering',
+    section: 'Groups',
+    sectionHref: '/groups',
+    title: 'Group change requests',
+    mobileTitle: 'Group requests',
+    renderTitleAsHeading: false,
+  },
+  '/assignments': {
+    mode: 'offering',
+    section: 'Coursework',
+    sectionHref: '/courses',
+    title: 'Assignments',
+    mobileTitle: 'Assignments',
+    renderTitleAsHeading: false,
+  },
+  '/materials': {
+    mode: 'offering',
+    section: 'Coursework',
+    sectionHref: '/courses',
+    title: 'Materials',
+    mobileTitle: 'Materials',
+    renderTitleAsHeading: false,
+  },
+  '/announcements': {
+    mode: 'offering',
+    section: 'Updates',
+    title: 'Announcements',
+    mobileTitle: 'Announcements',
+    renderTitleAsHeading: false,
+  },
+  '/issues': {
+    mode: 'offering',
+    section: 'Updates',
+    title: 'Issues',
+    mobileTitle: 'Issues',
+    renderTitleAsHeading: false,
+  },
+  '/roster': {
+    mode: 'offering',
+    section: 'People',
+    sectionHref: '/class-rep',
+    title: 'Class roster',
+    mobileTitle: 'Class roster',
+    renderTitleAsHeading: false,
+  },
+  '/roster/import': {
+    mode: 'offering',
+    section: 'People',
+    sectionHref: '/roster',
+    title: 'Roster import',
+    mobileTitle: 'Roster import',
+    renderTitleAsHeading: false,
+  },
+  '/imports': {
+    mode: 'offering',
+    section: 'People',
+    sectionHref: '/roster',
+    title: 'Roster import',
+    mobileTitle: 'Roster import',
+    renderTitleAsHeading: false,
+  },
+  '/timetable': {
+    mode: 'semester',
+    section: 'Coursework',
+    sectionHref: '/courses',
+    title: 'Timetable',
+    mobileTitle: 'Schedule',
+    renderTitleAsHeading: false,
+  },
+  '/enroll': {
+    mode: 'global',
+    section: 'Your courses',
+    sectionHref: '/courses',
+    title: 'Course enrollment',
+    mobileTitle: 'Course enrollment',
+    renderTitleAsHeading: false,
+  },
+  '/courses': {
+    mode: 'global',
+    section: 'Home',
+    sectionHref: '/',
+    title: 'Your courses',
+    mobileTitle: 'Your courses',
+    renderTitleAsHeading: false,
+  },
+  '/notifications': {
+    mode: 'global',
+    section: 'Account',
+    title: 'Notifications',
+    mobileTitle: 'Inbox',
+    renderTitleAsHeading: false,
+  },
+  '/profile': {
+    mode: 'global',
+    section: 'Account',
+    title: 'Profile',
+    mobileTitle: 'Profile',
+    renderTitleAsHeading: false,
+  },
+  '/class-rep': {
+    mode: 'global',
+    title: 'Class rep tools',
+    mobileTitle: 'Class rep tools',
+    renderTitleAsHeading: false,
+  },
+  '/offerings/new': {
+    mode: 'global',
+    section: 'Course setup',
+    sectionHref: '/class-rep',
+    title: 'Create offering',
+    mobileTitle: 'Create offering',
+    renderTitleAsHeading: false,
+  },
+  '/curriculum-suggestions': {
+    mode: 'global',
+    section: 'Course setup',
+    title: 'Curriculum suggestions',
+    mobileTitle: 'Curriculum suggestions',
+    renderTitleAsHeading: false,
+  },
+  '/admin': {
+    mode: 'global',
+    title: 'Admin tools',
+    mobileTitle: 'Admin tools',
+    renderTitleAsHeading: false,
+  },
+  '/admin/institutions': {
+    mode: 'global',
+    section: 'Admin tools',
+    sectionHref: '/admin',
+    title: 'Institution setup',
+    mobileTitle: 'Institution setup',
+    renderTitleAsHeading: false,
+  },
+  '/admin/academic-planning': {
+    mode: 'global',
+    section: 'Admin tools',
+    sectionHref: '/admin',
+    title: 'Academic planning',
+    mobileTitle: 'Academic planning',
+    renderTitleAsHeading: false,
+  },
+  '/admin/users': {
+    mode: 'global',
+    section: 'Admin tools',
+    sectionHref: '/admin',
+    title: 'People & roles',
+    mobileTitle: 'People & roles',
+    renderTitleAsHeading: false,
+  },
+  '/admin/identifier-claims': {
+    mode: 'global',
+    section: 'Admin tools',
+    sectionHref: '/admin',
+    title: 'Identifier review',
+    mobileTitle: 'Identifier review',
+    renderTitleAsHeading: false,
+  },
+  '/admin/enrollment': {
+    mode: 'global',
+    section: 'Admin tools',
+    sectionHref: '/admin',
+    title: 'Enrollment policy',
+    mobileTitle: 'Enrollment policy',
+    renderTitleAsHeading: false,
+  },
+};
+
+/** Resolves route-appropriate scope mode, linked breadcrumb, and heading role for the sticky top bar. */
+export function getTopbarConfig(pathname: string): TopbarConfig {
+  const normalized = !pathname || pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  const exact = EXACT_TOPBAR_CONFIGS[normalized];
+  if (exact) return exact;
+
+  if (normalized.startsWith('/assignments/')) {
+    return {
+      mode: 'offering',
+      section: 'Assignments',
+      sectionHref: '/assignments',
+      title: 'Assignment details',
+      mobileTitle: 'Assignment',
+      renderTitleAsHeading: false,
+    };
+  }
+
+  if (normalized.startsWith('/courses/')) {
+    return {
+      mode: 'global',
+      section: 'Your courses',
+      sectionHref: '/courses',
+      title: 'Course details',
+      mobileTitle: 'Course details',
+      renderTitleAsHeading: false,
+    };
+  }
+
+  const matchedPrefix = Object.keys(EXACT_TOPBAR_CONFIGS)
+    .filter(prefix => prefix !== '/')
+    .sort((a, b) => b.length - a.length)
+    .find(prefix => normalized.startsWith(`${prefix}/`));
+  if (matchedPrefix) {
+    return EXACT_TOPBAR_CONFIGS[matchedPrefix];
+  }
+
+  const fallback = getRouteBreadcrumb(normalized);
+  return {
+    mode: 'global',
+    section: fallback.section,
+    title: fallback.title,
+    mobileTitle: fallback.title,
+    renderTitleAsHeading: false,
+  };
+}
+
 export function getRouteBreadcrumb(pathname: string): { section?: string; title: string } {
   if (!pathname || pathname === '/') {
     return { title: 'Home' };
