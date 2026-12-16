@@ -114,7 +114,7 @@ export default async function RosterPage({ searchParams }: PageProps = {}) {
       {/* ── Masthead ─────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-rule)' }}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--color-text-primary)', lineHeight: 1.1, margin: 0 }}>
+          <h1 style={{ fontFamily: 'var(--font-sans)', fontStyle: 'normal', fontSize: 'clamp(1.375rem, 1rem + 1.5vw, 1.875rem)', fontWeight: 750, letterSpacing: '-0.025em', color: 'var(--color-text-primary)', lineHeight: 1.15, margin: 0 }}>
             {offeringName}
           </h1>
         </div>
@@ -122,7 +122,7 @@ export default async function RosterPage({ searchParams }: PageProps = {}) {
           {/* Stat chips */}
           {canEdit && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6875rem', color: 'var(--color-text-muted)', paddingRight: '0.5rem', borderRight: '1px solid var(--border-subtle)' }}>
-              <strong style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800 }}>{students.length}</strong> enrolled
+              <strong style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-sans)', fontVariantNumeric: 'tabular-nums', fontSize: '1rem', fontWeight: 700 }}>{students.length}</strong> enrolled
             </span>
             {retakerCount > 0 && (
               <span className="badge badge-warning">{retakerCount} retakers</span>

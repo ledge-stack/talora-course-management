@@ -311,4 +311,51 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
       );
     }
   });
+
+  it('standardizes Home Ubuntu Sans typography across globals, Courses pages, and dashboard/UI components', () => {
+    const globalsCss = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+    const coursesCss = fs.readFileSync(path.resolve(__dirname, '../app/(dashboard)/courses/courses.css'), 'utf8');
+    const materialsCss = fs.readFileSync(path.resolve(__dirname, '../app/(dashboard)/materials/materials.css'), 'utf8');
+
+    expect(coursesCss).not.toContain('--font-display');
+    expect(coursesCss).not.toMatch(/font-style:\s*italic/);
+    expect(materialsCss).not.toContain('--font-display');
+
+    const baseHeadings = globalsCss.match(/h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(baseHeadings).toContain('var(--font-sans)');
+    expect(baseHeadings).not.toContain('--font-display');
+
+    for (const selector of ['.page-header h1', '.modal-title', '.kpi-value', '.policy-table caption']) {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const block = globalsCss.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+      expect(block, `${selector} should use --font-sans`).toContain('var(--font-sans)');
+      expect(block, `${selector} should not use --font-display`).not.toContain('--font-display');
+      expect(block, `${selector} should not be italic`).not.toMatch(/font-style:\s*italic/);
+    }
+
+    // Only the brand wordmark/stamp may use var(--font-display) / font-display.
+    const scanDirs = [
+      path.resolve(__dirname, '../app/(dashboard)'),
+      path.resolve(__dirname, '../components'),
+    ];
+    const collectFiles = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+        const full = path.join(dir, entry.name);
+        return entry.isDirectory() ? collectFiles(full) : /\.(tsx?|css)$/.test(entry.name) ? [full] : [];
+      });
+
+    for (const file of scanDirs.flatMap(collectFiles)) {
+      const content = fs.readFileSync(file, 'utf8');
+      const rel = path.relative(path.resolve(__dirname, '..'), file).replace(/\\/g, '/');
+      if (rel === 'components/rep-invites/RepInviteClaimClient.tsx') {
+        // Brand stamp ("T" and "Talora") uses var(--font-display) twice before the main heading; everything else must not.
+        const beforeH1 = content.split('<h1')[0] ?? '';
+        const fromH1Onward = content.slice(beforeH1.length);
+        expect((beforeH1.match(/var\(--font-display\)|\bfont-display\b/g) ?? []).length).toBeLessThanOrEqual(2);
+        expect(fromH1Onward, `${rel} non-brand content must not use font-display`).not.toMatch(/var\(--font-display\)|\bfont-display\b/);
+        continue;
+      }
+      expect(content, `${rel} must not use --font-display or font-display`).not.toMatch(/var\(--font-display\)|\bfont-display\b/);
+    }
+  });
 });

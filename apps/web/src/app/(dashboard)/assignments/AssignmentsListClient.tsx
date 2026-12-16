@@ -120,7 +120,7 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
           <tbody>
             {sortedAssignments.length === 0 ? (
               <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
+                <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontSize: '1rem' }}>
                   No assignments posted yet.
                 </td>
               </tr>
@@ -131,7 +131,7 @@ export default function AssignmentsListClient({ assignments, totalEnrolled, canM
                 return (
                   <tr key={assignment.id}>
                     <td data-label="Brief">
-                      <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.25rem', letterSpacing: '-0.01em' }}>
+                      <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--color-text-primary)', marginBottom: '0.25rem', letterSpacing: '-0.01em' }}>
                         {assignment.title}
                       </div>
                       <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as any}>

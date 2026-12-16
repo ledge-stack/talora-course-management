@@ -108,8 +108,6 @@ export function CocisCatalogProvisionCard({ onProvisioned }: CocisCatalogProvisi
             id="cocis-catalog-heading"
             style={{
               margin: 0,
-              fontFamily: 'var(--font-display)',
-              fontStyle: 'italic',
               fontWeight: 700,
               fontSize: '1.2rem',
               color: 'var(--color-text-primary)',

@@ -261,7 +261,7 @@ export function RepInviteClaimClient({ token }: RepInviteClaimClientProps) {
                 <p style={{ margin: '0 0 0.35rem', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-muted)' }}>
                   {preview.institutionName}
                 </p>
-                <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 700, fontSize: '1.625rem', lineHeight: 1.2, color: 'var(--color-text-primary)' }}>
+                <h1 style={{ margin: 0, fontFamily: 'var(--font-sans)', fontStyle: 'normal', fontWeight: 750, fontSize: '1.625rem', lineHeight: 1.2, color: 'var(--color-text-primary)' }}>
                   {preview.className}
                 </h1>
                 <div style={{ marginTop: '0.625rem', display: 'flex', alignItems: 'center', gap: '0.35rem 0.875rem', flexWrap: 'wrap', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>

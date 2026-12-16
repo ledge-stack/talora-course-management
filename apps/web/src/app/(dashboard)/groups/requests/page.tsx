@@ -168,7 +168,7 @@ export default async function GroupRequestsPage(props: PageProps = {}): Promise<
                         }
                       >
                         <td data-label="Student" style={{ color: 'var(--color-text-primary)' }}>
-                          <div style={{ fontWeight: 500, fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>
+                          <div style={{ fontWeight: 600 }}>
                             {req.studentName}
                           </div>
                           {req.studentNumber && <div className="reg-number">{req.studentNumber}</div>}

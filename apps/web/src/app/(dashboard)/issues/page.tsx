@@ -187,7 +187,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
                       >
                         <td className="py-4 px-6 reg-number">{issue.date}</td>
                         <td className="py-4 px-6">
-                          <div className="text-text-primary font-medium mb-1" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>
+                          <div className="text-text-primary font-semibold mb-1">
                             {issue.title}
                           </div>
                           {isFocused && <span className="badge badge-primary mb-1">Selected from queue</span>}
@@ -254,7 +254,7 @@ export default async function IssuesPage(props: PageProps = {}): Promise<React.J
                     <Card className="p-4 flex flex-col gap-3">
                       <div className="flex justify-between items-start gap-4">
                         <div className="min-w-0 flex-1">
-                          <div className="text-base font-semibold text-text-primary mb-1" style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>
+                          <div className="text-base font-semibold text-text-primary mb-1">
                             {issue.title}
                           </div>
                           {isFocused && <span className="badge badge-primary mb-1">Selected from queue</span>}

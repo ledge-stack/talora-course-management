@@ -28,7 +28,7 @@ export default async function CourseOverview({ params }: { params: Promise<{ id:
   const { student, offering, status } = enrollment;
   const title = (
     <header className="study-heading">
-      <div><h1>{offering.unit.title}</h1><p>{offering.unit.code} · {offering.class.name} · {offering.term.name}</p></div>
+      <div><h1>{offering.unit.title}</h1><p><span className="study-code">{offering.unit.code}</span> · {offering.class.name} · {offering.term.name}</p></div>
       <Link className="btn-secondary" href="/courses">All courses</Link>
     </header>
   );

@@ -383,7 +383,7 @@ export default function AssignUngroupedDnD({
             <div className="flex items-center justify-between sm:justify-start gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <Dialog.Title className="text-base sm:text-lg font-display font-semibold text-text-primary">
+                  <Dialog.Title className="text-base sm:text-lg font-sans font-bold text-text-primary">
                     Assign ungrouped students
                   </Dialog.Title>
                   <span className="text-xs px-2 py-0.5 rounded-full font-mono font-medium bg-primary-transparent text-primary">

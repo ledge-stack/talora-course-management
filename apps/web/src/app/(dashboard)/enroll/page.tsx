@@ -310,7 +310,6 @@ export default function EnrollPage() {
                 </div>
                 <h2
                   className="text-lg font-semibold m-0 text-text-primary"
-                  style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}
                 >
                   {filteredClass.name}
                 </h2>
@@ -371,9 +370,8 @@ export default function EnrollPage() {
                 <div className="flex-1 min-w-0">
                   <h3
                     className="text-lg font-semibold text-text-primary mb-1 break-words"
-                    style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic' }}
                   >
-                    {offering.unit.code} — {offering.unit.title}
+                    <span className="font-mono text-sm font-medium text-text-secondary">{offering.unit.code}</span> — {offering.unit.title}
                   </h3>
                   <p className="text-sm text-text-secondary">
                     {offering.class.name} · {offering.term.name}

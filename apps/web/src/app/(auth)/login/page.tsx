@@ -165,13 +165,13 @@ export default function LoginPage() {
               Sign in
             </div>
             <h1 style={{
-              fontFamily: 'var(--font-display)',
-              fontStyle: 'italic',
+              fontFamily: 'var(--font-sans)',
+              fontStyle: 'normal',
               fontSize: '1.875rem',
-              fontWeight: 700,
-              letterSpacing: '-0.03em',
+              fontWeight: 750,
+              letterSpacing: '-0.025em',
               color: 'var(--color-text-primary)',
-              lineHeight: 1.1,
+              lineHeight: 1.15,
               margin: 0,
             }}>
               Welcome back.

@@ -249,7 +249,7 @@ export default function AdminUsersPage() {
               users.map((user) => (
                 <tr key={user.id} style={{ opacity: user.isActive ? 1 : 0.6 }}>
                   <td data-label="Name" style={{ color: 'var(--color-text-primary)' }}>
-                    <div style={{ fontWeight: 500, fontFamily: 'var(--font-display)', fontStyle: 'italic' }}>{user.fullName}</div>
+                    <div style={{ fontWeight: 600 }}>{user.fullName}</div>
                     <div className="reg-number">{user.studentNumber || 'No ID'}</div>
                   </td>
                   <td data-label="Email" style={{ color: 'var(--color-text-secondary)' }}>{user.email}</td>

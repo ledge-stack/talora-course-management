@@ -131,7 +131,7 @@ export default function RosterClient({ students, canEdit, offeringId }: { studen
           <tbody>
             {filteredStudents.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontStyle: 'italic', fontFamily: 'var(--font-display)', fontSize: '1.125rem' }}>
+                <td colSpan={6} style={{ textAlign: 'center', padding: '4rem', color: 'var(--color-text-muted)', fontSize: '1rem' }}>
                   No students found in the register.
                 </td>
               </tr>

@@ -5,7 +5,7 @@ This file applies to the entire repository. More specific `AGENTS.md` files may 
 ## Product source of truth
 
 - Read [`PRODUCT.md`](PRODUCT.md) before changing user-facing behavior. It records product-owner decisions and distinguishes intended behavior from features the code has not implemented yet.
-- Read [`DESIGN.md`](DESIGN.md), [`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md), and the relevant UI patterns before changing any web or mobile interface. All designers and agents must enforce the Nocturne Plum-Slate & Tangerine color roles, uniform border radii, `Ubuntu Sans` / `Newsreader` / `Ubuntu Sans Mono` placement rules, and 1:1 non-repeating iconography registry.
+- Read [`DESIGN.md`](DESIGN.md), [`docs/NOCTURNE_DESIGN_SYSTEM.md`](docs/NOCTURNE_DESIGN_SYSTEM.md), and the relevant UI patterns before changing any web or mobile interface. All designers and agents must enforce the Nocturne Plum-Slate & Tangerine color roles, uniform border radii, unified typography (`Ubuntu Sans` upright for all UI and `h1`–`h6` headings, `Ubuntu Sans Mono` for identifiers/codes/timestamps/micro-labels, and `Newsreader` italic strictly for the `T` / `Talora` brand mark), and 1:1 non-repeating iconography registry.
 - Treat executable code, schemas, migrations, and tests as evidence of current behavior. A requirement written in PRODUCT.md is a target, not proof that it is implemented.
 - Where product behavior is unspecified, make the smallest reversible choice consistent with the product record and document the assumption. Ask the product owner only when the missing decision changes access, privacy, institutional policy, or academic records.
 - Avoid representing sample, placeholder, or inferred data as real institutional data.

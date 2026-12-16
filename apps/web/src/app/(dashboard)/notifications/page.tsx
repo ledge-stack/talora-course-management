@@ -67,7 +67,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                 <div key={notif.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', padding: '1rem', borderRadius: '8px', background: notif.isRead ? 'transparent' : 'var(--color-bg-surface-hover)', boxShadow: notif.isRead ? 'none' : 'inset 3px 0 0 var(--color-primary)' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.25rem' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', fontWeight: 600, color: notif.isRead ? 'var(--color-text-secondary)' : 'var(--color-text-primary)' }}>
+                      <div style={{ fontWeight: 600, color: notif.isRead ? 'var(--color-text-secondary)' : 'var(--color-text-primary)' }}>
                         {notif.title}
                       </div>
                       <div className="reg-number">
