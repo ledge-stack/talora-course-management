@@ -102,6 +102,7 @@ model Institution {
   curriculumSuggestions CurriculumSuggestion[]
   classes ClassCohort[]
   courseUnits CourseUnit[]
+  classRepInvites ClassRepInvite[]
 }
 
 model AcademicYear {
@@ -158,6 +159,7 @@ model ClassCohort {
   offerings CourseOffering[]
   roles     UserRole[]
   curriculumSuggestions CurriculumSuggestion[]
+  classRepInvites ClassRepInvite[]
 
   @@unique([cohortId, academicYearId])
   @@index([institutionId, academicYearId])
@@ -401,6 +403,8 @@ model User {
   reviewedCurriculumSuggestions CurriculumSuggestion[] @relation("CurriculumSuggestionReviewer")
   academicYearGenerations AcademicYearGeneration[]
   mobileSessions MobileSession[]
+  createdClassRepInvites ClassRepInvite[] @relation("RepInviteCreator")
+  claimedClassRepInvites ClassRepInvite[] @relation("RepInviteClaimant")
 
   @@unique([institutionId, studentNumber])
   @@unique([institutionId, registrationNumber])
@@ -484,6 +488,28 @@ model UserRole {
 
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   class     ClassCohort? @relation(fields: [classId], references: [id])
+}
+
+model ClassRepInvite {
+  id            String      @id @default(uuid())
+  institutionId String
+  classId       String
+  tokenHash     String      @unique
+  note          String?
+  createdById   String?
+  claimedById   String?
+  expiresAt     DateTime
+  claimedAt     DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime    @default(now())
+
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  class         ClassCohort @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy     User?       @relation("RepInviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  claimedBy     User?       @relation("RepInviteClaimant", fields: [claimedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@index([classId, expiresAt])
 }
 
 model Enrollment {

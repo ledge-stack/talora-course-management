@@ -41,6 +41,7 @@ async function resetDisposableDatabase() {
   await prisma.enrollmentEvent.deleteMany({});
   await prisma.enrollment.deleteMany({});
   await prisma.userRole.deleteMany({});
+  await prisma.classRepInvite.deleteMany({});
   await prisma.curriculumSuggestion.deleteMany({});
   await prisma.courseOffering.deleteMany({});
   await prisma.academicYearGeneration.deleteMany({});

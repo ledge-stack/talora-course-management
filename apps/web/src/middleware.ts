@@ -9,6 +9,8 @@ import {
   resolveRequestId,
 } from '@talora/observability';
 
+import { safeRedirectPath } from './lib/safe-redirect';
+
 const PUBLIC_API_ROUTES = new Set([
   '/api/v1/health',
   '/api/v1/auth/login',
@@ -17,6 +19,7 @@ const PUBLIC_API_ROUTES = new Set([
   '/api/v1/auth/resend-verification',
   '/api/v1/auth/forgot-password',
   '/api/v1/auth/reset-password',
+  '/api/v1/rep-invites/preview',
 ]);
 
 export async function middleware(request: NextRequest) {
@@ -108,7 +111,9 @@ export async function middleware(request: NextRequest) {
   const isPublicRoute =
     ['/login', '/register', '/verify', '/forgot-password', '/reset-password', '/terms', '/privacy', '/manifest.json', '/sw.js'].includes(
       pathname,
-    ) || pathname.startsWith('/icons/');
+    ) ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/invite/rep/');
   const isDashboardRoute = !isPublicRoute && !pathname.startsWith('/api/');
 
   if (isDashboardRoute) {
@@ -139,13 +144,14 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // If visiting /login and already logged in, redirect to dashboard
+  // If visiting /login and already logged in, redirect to dashboard or safe ?next= destination
   if (pathname === '/login') {
     const token = request.cookies.get('talora_token')?.value;
     if (token) {
       try {
         await verifyJwt(token);
-        return finalize(NextResponse.redirect(new URL('/', request.url)));
+        const safeNext = safeRedirectPath(request.nextUrl.searchParams.get('next'));
+        return finalize(NextResponse.redirect(new URL(safeNext ?? '/', request.url)));
       } catch {
         // Invalid token, allow them to see login page
       }
