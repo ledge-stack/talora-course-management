@@ -461,4 +461,31 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submitAccountLogout(null)).toBe(false);
   });
+
+  it('exposes the full Administration section in the sidebar for dual-role Admin + Rep users on admin routes', () => {
+    const onAdminHome = getWorkspaceNavigation('/admin', { isAdmin: true, isRep: true });
+    const adminSection = onAdminHome.find(section => section.id === 'administration');
+    const managementSection = onAdminHome.find(section => section.id === 'workspaces');
+
+    expect(managementSection?.items.map(i => i.href)).toEqual(['/class-rep', '/admin']);
+    expect(adminSection?.label).toBe('Administration');
+    expect(adminSection?.items.map(i => i.href)).toEqual([
+      '/admin/institutions',
+      '/admin/academic-planning',
+      '/admin/users',
+      '/admin/identifier-claims',
+      '/admin/enrollment',
+      '/curriculum-suggestions',
+    ]);
+
+    const adminAllIcons = onAdminHome.flatMap(section => section.items.map(item => item.iconKey));
+    expect(new Set(adminAllIcons).size).toBe(adminAllIcons.length);
+
+    const onStudentHome = getWorkspaceNavigation('/', { isAdmin: true, isRep: true });
+    expect(onStudentHome.some(section => section.id === 'administration')).toBe(false);
+    expect(onStudentHome.find(section => section.id === 'workspaces')?.items.map(i => i.href)).toEqual([
+      '/class-rep',
+      '/admin',
+    ]);
+  });
 });
