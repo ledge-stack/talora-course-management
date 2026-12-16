@@ -12,12 +12,13 @@ vi.mock('@talora/database', () => ({
   db: {
     user: { findUnique: vi.fn() },
     institution: { findUnique: vi.fn() },
+    classCohort: { findFirst: vi.fn() },
     courseOffering: { findMany: vi.fn() },
   },
 }));
 
-function request() {
-  return new Request('http://localhost/api/v1/offerings?view=participation', {
+function request(extraQuery = '') {
+  return new Request(`http://localhost/api/v1/offerings?view=participation${extraQuery}`, {
     headers: { 'x-user-scope': 'trusted-scope' },
   });
 }
@@ -81,5 +82,40 @@ describe('participation discovery', () => {
       where: { term: { institutionId: 'institution-1' }, classId: { in: ['class-1'] } },
     }));
     expect((await response.json()).data[0].enrollment).toEqual({ id: 'enrollment-1', status: 'WITHDRAWN', decisionReason: null });
+  });
+
+  it('filters participation offerings by a valid institution classId and returns filteredClass metadata', async () => {
+    vi.mocked(db.classCohort.findFirst).mockResolvedValueOnce({
+      id: 'class-2',
+      name: 'BSSE Year 2',
+      year: 2025,
+    } as never);
+
+    const response = await GET(request('&classId=class-2'));
+    expect(response.status).toBe(200);
+    expect(db.courseOffering.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { term: { institutionId: 'institution-1' }, classId: 'class-2' },
+    }));
+    const body = await response.json();
+    expect(body.filteredClass).toEqual({ id: 'class-2', name: 'BSSE Year 2', year: 2025 });
+    expect(body.data).toHaveLength(2);
+  });
+
+  it('returns empty offerings and null filteredClass for foreign classes or out-of-scope rep classIds', async () => {
+    vi.mocked(db.classCohort.findFirst).mockResolvedValueOnce(null);
+    const foreignResponse = await GET(request('&classId=foreign-class-9'));
+    expect(foreignResponse.status).toBe(200);
+    expect(await foreignResponse.json()).toEqual({ data: [], filteredClass: null });
+    expect(db.courseOffering.findMany).not.toHaveBeenCalled();
+
+    vi.mocked(loadCurrentScope).mockResolvedValueOnce({
+      userId: 'rep-1',
+      roles: [{ role: 'CLASS_REPRESENTATIVE', classId: 'class-1' }],
+    } as never);
+    const outOfScopeRepResponse = await GET(request('&classId=class-2'));
+    expect(outOfScopeRepResponse.status).toBe(200);
+    expect(await outOfScopeRepResponse.json()).toEqual({ data: [], filteredClass: null });
+    expect(db.classCohort.findFirst).toHaveBeenCalledTimes(1);
+    expect(db.courseOffering.findMany).not.toHaveBeenCalled();
   });
 });
