@@ -111,12 +111,12 @@ export async function previewCocisCatalogProvisioning(institutionId: string): Pr
   const existingCohorts = existingPrograms.length
     ? await db.cohort.findMany({
         where: { programId: { in: existingPrograms.map((p) => p.id) } },
-        select: { id: true, programId: true, intakeYear: true },
+        select: { id: true, programId: true, intakeYear: true, stream: true },
       })
     : [];
 
   const cohortIdByKey = new Map(
-    existingCohorts.map((c) => [`${c.programId}:${c.intakeYear}`, c.id]),
+    existingCohorts.map((c) => [`${c.programId}:${c.intakeYear}:${c.stream}`, c.id]),
   );
 
   const existingClasses = existingAcademicYear
@@ -146,7 +146,7 @@ export async function previewCocisCatalogProvisioning(institutionId: string): Pr
   for (const cohort of activeCohorts) {
     const existingProgram = programByCode.get(cohort.programCode);
     if (!existingProgram) continue;
-    const cohortId = cohortIdByKey.get(`${existingProgram.id}:${cohort.intakeYear}`);
+    const cohortId = cohortIdByKey.get(`${existingProgram.id}:${cohort.intakeYear}:${cohort.stream}`);
     if (!cohortId) continue;
     cohortsExisting += 1;
     if (classIdByCohortId.has(cohortId)) {
@@ -159,7 +159,7 @@ export async function previewCocisCatalogProvisioning(institutionId: string): Pr
     const existingProgram = programByCode.get(spec.programCode);
     const existingUnit = unitByCode.get(spec.unitCode);
     if (!existingProgram || !existingUnit) continue;
-    const cohortId = cohortIdByKey.get(`${existingProgram.id}:${spec.intakeYear}`);
+    const cohortId = cohortIdByKey.get(`${existingProgram.id}:${spec.intakeYear}:${spec.stream}`);
     if (!cohortId) continue;
     const classId = classIdByCohortId.get(cohortId);
     if (!classId) continue;
@@ -223,11 +223,23 @@ export async function applyCocisCatalogProvisioning(
     async (tx) => {
       const existingPrograms = await tx.academicProgram.findMany({
         where: { institutionId, code: { in: MAK_COCIS_PROGRAMS.map((p) => p.code) } },
-        select: { id: true, code: true },
+        select: { id: true, code: true, defaultStreams: true },
       });
       const programByCode = new Map(existingPrograms.map((p) => [p.code, { id: p.id }]));
       const missingPrograms = MAK_COCIS_PROGRAMS.filter((p) => !programByCode.has(p.code));
       let programsCreated = 0;
+
+      for (const existingProg of existingPrograms) {
+        if (!existingProg.defaultStreams?.length) {
+          const spec = MAK_COCIS_PROGRAMS.find((p) => p.code === existingProg.code);
+          if (spec && spec.defaultStreams.length > 0 && tx.academicProgram.updateMany) {
+            await tx.academicProgram.updateMany({
+              where: { id: existingProg.id, defaultStreams: { equals: [] } },
+              data: { defaultStreams: [...spec.defaultStreams] },
+            });
+          }
+        }
+      }
 
       if (missingPrograms.length > 0) {
         const res = await tx.academicProgram.createMany({
@@ -236,6 +248,7 @@ export async function applyCocisCatalogProvisioning(
             code: prog.code,
             name: prog.name,
             durationYears: prog.durationYears,
+            defaultStreams: [...prog.defaultStreams],
             acceptsNewIntake: true,
             isActive: true,
           })),
@@ -425,18 +438,18 @@ export async function applyCocisCatalogProvisioning(
       const existingCohorts = programIds.length
         ? await tx.cohort.findMany({
             where: { programId: { in: programIds } },
-            select: { id: true, programId: true, intakeYear: true },
+            select: { id: true, programId: true, intakeYear: true, stream: true },
           })
         : [];
       const cohortByProgramIntake = new Map(
-        existingCohorts.map((c) => [`${c.programId}:${c.intakeYear}`, { id: c.id }]),
+        existingCohorts.map((c) => [`${c.programId}:${c.intakeYear}:${c.stream}`, { id: c.id }]),
       );
 
       const missingCohorts = activeCohorts.filter((spec) => {
         const programRecord = programByCode.get(spec.programCode)!;
-        const found = cohortByProgramIntake.get(`${programRecord.id}:${spec.intakeYear}`);
+        const found = cohortByProgramIntake.get(`${programRecord.id}:${spec.intakeYear}:${spec.stream}`);
         if (found) {
-          cohortByKey.set(`${spec.programCode}:${spec.intakeYear}`, found);
+          cohortByKey.set(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`, found);
           return false;
         }
         return true;
@@ -449,6 +462,7 @@ export async function applyCocisCatalogProvisioning(
             programId: programByCode.get(spec.programCode)!.id,
             name: spec.cohortName,
             intakeYear: spec.intakeYear,
+            stream: spec.stream,
             durationYears: spec.durationYears,
             isActive: true,
           })),
@@ -457,15 +471,15 @@ export async function applyCocisCatalogProvisioning(
         cohortsCreated = res.count;
         const reloadedCohorts = await tx.cohort.findMany({
           where: { programId: { in: programIds } },
-          select: { id: true, programId: true, intakeYear: true },
+          select: { id: true, programId: true, intakeYear: true, stream: true },
         });
         const reloadedMap = new Map(
-          reloadedCohorts.map((c) => [`${c.programId}:${c.intakeYear}`, { id: c.id }]),
+          reloadedCohorts.map((c) => [`${c.programId}:${c.intakeYear}:${c.stream}`, { id: c.id }]),
         );
         for (const spec of missingCohorts) {
           const programRecord = programByCode.get(spec.programCode)!;
-          const cohort = reloadedMap.get(`${programRecord.id}:${spec.intakeYear}`);
-          if (cohort) cohortByKey.set(`${spec.programCode}:${spec.intakeYear}`, cohort);
+          const cohort = reloadedMap.get(`${programRecord.id}:${spec.intakeYear}:${spec.stream}`);
+          if (cohort) cohortByKey.set(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`, cohort);
         }
       }
       const cohortsExisting = activeCohorts.length - cohortsCreated;
@@ -483,10 +497,10 @@ export async function applyCocisCatalogProvisioning(
       const classByCohortKey = new Map<string, { id: string }>();
 
       const missingClassCohorts = activeCohorts.filter((spec) => {
-        const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`);
+        const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`);
         const found = cohort ? classByCohortId.get(cohort.id) : undefined;
         if (found) {
-          classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}`, found);
+          classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`, found);
           return false;
         }
         return Boolean(cohort);
@@ -499,7 +513,7 @@ export async function applyCocisCatalogProvisioning(
             name: spec.classCohortName,
             year: spec.intakeYear,
             institutionId,
-            cohortId: cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`)!.id,
+            cohortId: cohortByKey.get(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`)!.id,
             academicYearId: academicYear.id,
             studyYear: spec.studyYear,
           })),
@@ -514,16 +528,16 @@ export async function applyCocisCatalogProvisioning(
           reloadedClasses.filter((c) => c.cohortId).map((c) => [c.cohortId!, { id: c.id }]),
         );
         for (const spec of missingClassCohorts) {
-          const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}`)!;
+          const cohort = cohortByKey.get(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`)!;
           const classCohort = reloadedClassMap.get(cohort.id);
-          if (classCohort) classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}`, classCohort);
+          if (classCohort) classByCohortKey.set(`${spec.programCode}:${spec.intakeYear}:${spec.stream}`, classCohort);
         }
       }
       const classCohortsExisting = activeCohorts.length - classCohortsCreated;
 
       const allClassIds = Array.from(new Set(Array.from(classByCohortKey.values()).map((c) => c.id)));
       const candidateOfferings = sem2Specs.map((spec) => {
-        const cohortKey = `${spec.programCode}:${spec.intakeYear}`;
+        const cohortKey = `${spec.programCode}:${spec.intakeYear}:${spec.stream}`;
         const cohort = cohortByKey.get(cohortKey)!;
         const classCohort = classByCohortKey.get(cohortKey)!;
         const unitRecord = unitByCode.get(spec.unitCode)!;

@@ -96,7 +96,7 @@ export function CocisCatalogProvisionCard({ onProvisioned }: CocisCatalogProvisi
               SCIT &amp; EASLIS Semester 2 (2026/2027) catalog
             </h3>
             <p className="mt-1 mb-0 text-[0.85rem] text-text-secondary">
-              Idempotently provisions official SCIT programs, unit codes, active cohorts, and Semester 2 offerings from{' '}
+              Idempotently provisions official SCIT programs, unit codes, active Day &amp; Evening cohorts, and Semester 2 offerings from{' '}
               <a
                 href="https://cocis.mak.ac.ug/academics/academic-programs/undergraduate-programs/"
                 target="_blank"
@@ -132,7 +132,7 @@ export function CocisCatalogProvisionCard({ onProvisioned }: CocisCatalogProvisi
               {[
                 { label: 'Programs', total: preview.counts.programsTotal, toCreate: preview.counts.programsToCreate },
                 { label: 'Verified SCIT Units', total: preview.counts.courseUnitsTotal, toCreate: preview.counts.courseUnitsToCreate },
-                { label: 'Active Cohorts', total: preview.counts.classCohortsTotal, toCreate: preview.counts.classCohortsToCreate },
+                { label: 'Active Cohorts (Day & Evening)', total: preview.counts.classCohortsTotal, toCreate: preview.counts.classCohortsToCreate },
                 { label: 'Semester 2 Offerings', total: preview.counts.semester2OfferingsTotal, toCreate: preview.counts.semester2OfferingsToCreate },
               ].map((stat) => (
                 <div
@@ -218,7 +218,7 @@ export function CocisCatalogProvisionCard({ onProvisioned }: CocisCatalogProvisi
           onClose={() => setConfirmOpen(false)}
           onConfirm={() => void handleProvision()}
           title="Provision Makerere CoCIS Semester 2 catalog?"
-          description="Creates missing SCIT/EASLIS programs, official SCIT unit codes, 16 active 2026/2027 cohorts, and Semester 2 (2027-01-16 – 2027-05-16) offerings. Existing records are never overwritten."
+          description={`Creates missing SCIT/EASLIS programs, official SCIT unit codes, ${preview?.counts.classCohortsTotal ?? 32} active 2026/2027 Day & Evening cohorts, and ${preview?.counts.semester2OfferingsTotal ?? 114} Semester 2 (2027-01-16 – 2027-05-16) offerings. Existing records are never overwritten.`}
           confirmText="Provision catalog"
         />
       </CardContent>

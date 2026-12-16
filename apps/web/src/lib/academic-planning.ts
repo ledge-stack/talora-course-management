@@ -2,7 +2,14 @@ import { db } from '@talora/database';
 import type { Prisma } from '@prisma/client';
 import { UnauthorizedError, loadCurrentScope } from '@/lib/authorization';
 import type { NextRequest } from 'next/server';
-import { offeringCreationKey, offeringGenerationKey, selectCurriculumVersion, studyYearForCohort } from '@talora/domain/academic-planning';
+import {
+  formatClassCohortName,
+  formatCohortName,
+  offeringCreationKey,
+  offeringGenerationKey,
+  selectCurriculumVersion,
+  studyYearForCohort,
+} from '@talora/domain/academic-planning';
 import type { UserScope } from '@talora/auth';
 import { logApiError } from '@/lib/api-logging';
 
@@ -36,6 +43,7 @@ export type AcademicPreviewRow = {
   cohort: string;
   cohortId: string | null;
   intakeYear: number;
+  stream: string;
   isNewIntake: boolean;
   durationYears: number;
   studyYear: number;
@@ -222,24 +230,32 @@ export async function previewAcademicYear(
       id: string | null;
       name: string;
       intakeYear: number;
+      stream: string;
       durationYears: number;
       isNewIntake: boolean;
     }> = program.cohorts.map(cohort => ({
       id: cohort.id,
       name: cohort.name,
       intakeYear: cohort.intakeYear,
+      stream: cohort.stream ?? '',
       durationYears: cohort.durationYears,
       isNewIntake: false,
     }));
 
-    if (program.acceptsNewIntake && !cohorts.some(cohort => cohort.intakeYear === startYear)) {
-      cohorts.push({
-        id: null,
-        name: `${program.code} ${startYear} intake`,
-        intakeYear: startYear,
-        durationYears: program.durationYears,
-        isNewIntake: true,
-      });
+    if (program.acceptsNewIntake) {
+      const targetStreams = program.defaultStreams?.length ? program.defaultStreams : [''];
+      for (const stream of targetStreams) {
+        if (!cohorts.some(cohort => cohort.intakeYear === startYear && cohort.stream === stream)) {
+          cohorts.push({
+            id: null,
+            name: formatCohortName(program.code, startYear, stream),
+            intakeYear: startYear,
+            stream,
+            durationYears: program.durationYears,
+            isNewIntake: true,
+          });
+        }
+      }
     }
 
     for (const cohort of cohorts) {
@@ -352,6 +368,7 @@ export async function previewAcademicYear(
         cohort: cohort.name,
         cohortId: cohort.id,
         intakeYear: cohort.intakeYear,
+        stream: cohort.stream,
         isNewIntake: cohort.isNewIntake,
         durationYears: cohort.durationYears,
         studyYear,
@@ -428,6 +445,7 @@ export async function generateAcademicYear(tx: Prisma.TransactionClient, academi
     cohortId: string;
     cohortName: string;
     intakeYear: number;
+    stream: string;
     studyYear: number;
     previousClassId?: string;
   }> = [];
@@ -442,17 +460,27 @@ export async function generateAcademicYear(tx: Prisma.TransactionClient, academi
     planVersionIds[program.id] = selected.id;
     const cohorts = [...program.cohorts];
     if (program.acceptsNewIntake) {
-      const cohort = await tx.cohort.upsert({
-        where: { programId_intakeYear: { programId: program.id, intakeYear: academicYear.startYear } },
-        update: {},
-        create: {
-          programId: program.id,
-          name: `${program.code} ${academicYear.startYear} intake`,
-          intakeYear: academicYear.startYear,
-          durationYears: program.durationYears,
-        },
-      });
-      if (!cohorts.some(existing => existing.id === cohort.id)) cohorts.push(cohort);
+      const targetStreams = program.defaultStreams?.length ? program.defaultStreams : [''];
+      for (const stream of targetStreams) {
+        const cohort = await tx.cohort.upsert({
+          where: {
+            programId_intakeYear_stream: {
+              programId: program.id,
+              intakeYear: academicYear.startYear,
+              stream,
+            },
+          },
+          update: {},
+          create: {
+            programId: program.id,
+            name: formatCohortName(program.code, academicYear.startYear, stream),
+            intakeYear: academicYear.startYear,
+            stream,
+            durationYears: program.durationYears,
+          },
+        });
+        if (!cohorts.some(existing => existing.id === cohort.id)) cohorts.push(cohort);
+      }
     }
     for (const cohort of cohorts) {
       const studyYear = studyYearForCohort(cohort.intakeYear, academicYear.startYear, cohort.durationYears);
@@ -466,6 +494,7 @@ export async function generateAcademicYear(tx: Prisma.TransactionClient, academi
         cohortId: cohort.id,
         cohortName: cohort.name,
         intakeYear: cohort.intakeYear,
+        stream: cohort.stream ?? '',
         studyYear,
         previousClassId: previous?.id,
       });
@@ -499,7 +528,7 @@ export async function generateAcademicYear(tx: Prisma.TransactionClient, academi
       where: { cohortId_academicYearId: { cohortId: target.cohortId, academicYearId } },
       update: {},
       create: {
-        name: `${program.code} Year ${target.studyYear} (${target.intakeYear} intake)`,
+        name: formatClassCohortName(program.code, target.studyYear, target.intakeYear, target.stream),
         year: target.intakeYear,
         institutionId: academicYear.institutionId,
         cohortId: target.cohortId,

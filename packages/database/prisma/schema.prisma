@@ -222,6 +222,7 @@ model AcademicProgram {
   code          String
   name          String
   durationYears Int
+  defaultStreams String[] @default([])
   acceptsNewIntake Boolean @default(true)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
@@ -241,6 +242,7 @@ model Cohort {
   programId   String
   name        String
   intakeYear  Int
+  stream      String   @default("")
   durationYears Int
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -248,7 +250,7 @@ model Cohort {
   program AcademicProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
   classes ClassCohort[]
 
-  @@unique([programId, intakeYear])
+  @@unique([programId, intakeYear, stream])
   @@index([programId, isActive, intakeYear])
 }
 
