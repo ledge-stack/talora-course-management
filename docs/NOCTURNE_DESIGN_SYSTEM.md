@@ -26,7 +26,7 @@ All CSS tokens below are defined in `:root` (Dark — **Nocturne Obsidian**) and
 | Role | CSS Token(s) | Dark (Obsidian) | Light (Alabaster) | Situational Usage |
 | :--- | :--- | :--- | :--- | :--- |
 | **Canvas** | `--canvas`, `--color-bg-base` | `#0D0B14` | `#F7F5FA` | App background behind floating cards and shell chrome |
-| **Primary Surface** | `--surface-1`, `--color-bg-surface`, `--color-bg-sidebar`, `--color-glass-panel` | `#151221` | `#FFFFFF` | Cards, panels, sidebar rail, floating top context bar, mobile bottom bar, modals |
+| **Primary Surface** | `--surface-1`, `--color-bg-surface`, `--color-bg-sidebar`, `--color-glass-panel` | `#151221` | `#FFFFFF` | Cards, panels, sidebar rail, floating context top bar (`.workspace-topbar`), mobile bottom bar, modals |
 | **Secondary / Tinted Surface** | `--surface-2`, `--color-bg-surface-hover`, `--color-input-bg`, `--color-table-th` | `#1F1B30` | `#EDE9F6` | Table column headers, segmented control tracks, hover backgrounds, active nav pill background, secondary buttons, timetable time rail |
 | **Active Selection Wash** | `--color-bg-surface-active` | `rgba(56, 189, 248, 0.10)` | `rgba(3, 105, 161, 0.08)` | Selected table rows, active list items |
 | **Border (Default)** | `--border`, `--border-subtle` | `#2E2847` | `#DDD7EC` | 1px card, input, panel, and floating shell outlines |
@@ -125,16 +125,20 @@ Do **not** invent ad-hoc pixel radii (`4px`, `10px`, `24px`, or `rounded-full` o
 | `--radius-xs` | `6px` | `.badge` status chips (`OPEN`, `FULL`, `LEAD`, `REP`, `VERIFIED`), `.stamp` overlays, keyboard shortcut `<kbd>` hints | Buttons, inputs, panels |
 | `--radius-sm` | `8px` | Segmented control active inner tab (`My classes` / `Full cohort`), mobile 7-day timetable picker cells, `T` square brand icon (`32×32px`), compact inline tag chips | Primary CTA buttons, outer cards |
 | `--radius-md` | `12px` | **All buttons** (`.btn-primary`, `.btn-secondary`, `.btn-ghost`), **all text inputs / textareas / `<select>` controls**, timetable event blocks, inline alerts (`role="alert"`), active mobile bottom-nav item highlight, command palette rows, Expo native inputs/buttons/event cards | Top-level panels, modals, circular avatars |
-| `--radius-lg` | `16px` | **All top-level cards & panels** (`.ledger-panel`, `.glass-panel`, `.study-card`, `.study-panel`), floating shell chrome (`.ledger-sidebar`, floating `.workspace-context` bar, `.workspace-mobile-nav`), modals/dialogs, desktop timetable grid frame, profile monogram (`54×54px`), verification banner | Small badges, primary buttons, circular avatars |
+| `--radius-lg` | `16px` | **All top-level cards & panels** (`.ledger-panel`, `.glass-panel`, `.study-card`, `.study-panel`), floating shell chrome (`.ledger-sidebar`, floating `.workspace-topbar`, `.workspace-mobile-nav`), modals/dialogs, desktop timetable grid frame, profile monogram (`54×54px`), verification banner | Small badges, primary buttons, circular avatars |
 | *Pill / Circle* | `9999px` (`50%`) | **Strictly:** circular user avatars (header, sidebar footer, profile avatar), roll-call status dots, unread/live-time indicator dots, and rounded category filter chips (`.materials-filters button`) | **Never** on primary CTA buttons (like `+ New assignment`), rectangular context bars, or cards |
 
 ### 4.1 Elevation, Borders & Layout Rules
 
 - **In-page cards and panels:** `1px solid var(--border)` with **zero** drop shadow (`box-shadow: none`). Never stack cards inside cards with heavy borders.
-- **Floating chrome & overlays only:** Sidebar rail, sticky floating context bar, floating mobile bottom bar, dropdown panels, and modals use `1px solid var(--border)` + `--workspace-shadow` (`0 10px 28px rgba(13, 11, 20, 0.35)` dark; `0 6px 20px rgba(25, 21, 40, 0.06)` light).
+- **Floating chrome & overlays only:** Sidebar rail, floating sticky context top bar (`.workspace-topbar`), floating mobile bottom bar, dropdown panels, and modals use `1px solid var(--border)` + `--workspace-shadow` (`0 10px 28px rgba(13, 11, 20, 0.35)` dark; `0 6px 20px rgba(25, 21, 40, 0.06)` light).
 - **No thick side stripes:** Never add `border-left` or `border-right` thicker than `1px` on cards, callouts, or alerts.
-- **Consistent Top Context Bar Chrome:** Use one uniform floating `--radius-lg` (`16px`) context bar pattern across workspace routes (never `rounded-full` on some routes, `rounded-2xl` on others, and missing on others). Keep `<select>` elements clean with a single native/CSS chevron—never inject a duplicate literal `▼` character inside `<option>` or wrapper text.
-- **Uniform Avatar Shape:** User-initials avatars are always `50%` circles (`--accent-secondary` 1px Blueprint Cerulean ring over `--color-info-bg` or `--surface-2`).
+- **Floating Context-Aware Top Bar (`.workspace-topbar`):** Uses a floating single-row (`52px`, `16px` `--radius-lg`, `inset-block-start: 0.75rem`, `backdrop-filter: blur(14px)`) sticky top bar aligned with the sidebar rail and content grid. It adapts strictly to the route's scope mode via [`getTopbarConfig()`](../apps/web/src/lib/navigation.ts):
+  - `home` (`/`): Greeting `<h1>` + personal semester selector/caption (only when applicable) + Search trigger (`Ctrl K`) + circular [`AccountMenu`](../apps/web/src/components/AccountMenu.tsx).
+  - `offering` (`/groups`, `/assignments`, `/materials`, `/announcements`, `/issues`, `/roster*`): Linked section breadcrumb + compact single-row Semester (`S1 YY/YY · Status`) and Course offering switchers + Search trigger + `AccountMenu`. Below `900px`, switchers drop cleanly into a dedicated sub-row.
+  - `semester` (`/timetable`): Linked section breadcrumb + Semester switcher only + Search trigger + `AccountMenu`.
+  - `global` (`/enroll`, `/courses*`, `/profile`, `/notifications`, `/class-rep`, `/offerings/new`, `/curriculum-suggestions`, `/admin*`): Linked breadcrumb + Search trigger + `AccountMenu` (zero irrelevant course/semester switchers).
+- **Uniform Avatar Shape:** User-initials avatars are always `50%` circles (`44×44px` hit target wrapping a `34×34px` `--border-strong` circle in `AccountMenu`, highlighting Blueprint Cerulean on hover/open).
 - **Touch Targets & Mobile Spacing:**
   - Web interactive controls: minimum **`44×44px`** (`min-block-size: 44px`). Native controls: minimum **`48×48dp`** with `>= 8dp` spacing.
   - Mobile stacked table cards (`.data-table` at `<= 1024px`) must maintain `12px` (`0.75rem`) vertical gap between cards—never zero-gap touching borders.

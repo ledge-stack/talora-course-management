@@ -7,8 +7,7 @@ import DashboardClientShell from './DashboardClientShell';
 import PhoneOnboardingModal from './PhoneOnboardingModal';
 import { resolveAuthorizedOffering } from '@/lib/getActiveOffering';
 import type { ActiveOfferingSummary } from '@/lib/navigation';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import Link from 'next/link';
+import AccountMenu from '@/components/AccountMenu';
 import { logError } from '@talora/observability';
 
 export const metadata = {
@@ -167,19 +166,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
     </React.Suspense>
   );
   const topbarContent = (
-      <details className="workspace-account">
-        <summary aria-label="Profile and settings"><span aria-hidden="true">{userInitials}</span><span className="workspace-account-label">Profile</span></summary>
-        <div className="workspace-account-panel">
-          <div className="workspace-account-name">{userName}</div>
-          <Link className="btn-secondary" href="/profile">Profile and settings</Link>
-          {isRep && <Link className="btn-secondary" href="/class-rep">Class rep tools</Link>}
-          {isAdmin && <Link className="btn-secondary" href="/admin">Admin tools</Link>}
-          <ThemeToggle />
-          <form action="/api/v1/auth/logout" method="POST">
-            <button type="submit" className="btn-secondary">Log out</button>
-          </form>
-        </div>
-      </details>
+    <AccountMenu
+      userName={userName}
+      userInitials={userInitials}
+      userRole={userRole}
+      isRep={isRep}
+      isAdmin={isAdmin}
+      unreadCount={unreadCount}
+    />
   );
 
   if (userNeedsOnboarding) {

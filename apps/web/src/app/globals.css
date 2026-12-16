@@ -1718,12 +1718,6 @@ button.group-discovery-action,
   .table-responsive-wrapper {
     overflow-x: hidden;
   }
-  
-  .ledger-topbar {
-    background: var(--color-bg-base) !important;
-    z-index: 50;
-    padding: 0.5rem 1rem !important;
-  }
 
   .data-table {
     min-width: 0;

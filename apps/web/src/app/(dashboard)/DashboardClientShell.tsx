@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Search } from 'lucide-react';
 import CommandPalette from '../../components/CommandPalette';
 import './workspace-shell.css';
-import { getRouteBreadcrumb, type ActiveOfferingSummary } from '@/lib/navigation';
+import { getTopbarConfig, type ActiveOfferingSummary } from '@/lib/navigation';
 
 export default function DashboardClientShell({
   sidebarContent,
@@ -14,7 +15,9 @@ export default function DashboardClientShell({
   canAccessRoster,
   isAdmin = false,
   isRep,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   activeOfferingSummary = null,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   userInitials = 'U',
   homeGreeting = 'Welcome to Talora',
   children,
@@ -32,29 +35,21 @@ export default function DashboardClientShell({
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [desktopExpanded, setDesktopExpanded] = useState(false);
-  const [contextVisible, setContextVisible] = useState(true);
+  const [commandOpen, setCommandOpen] = useState(false);
   const barRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() || '/';
-  const breadcrumb = getRouteBreadcrumb(pathname);
+  const topbar = getTopbarConfig(pathname);
   const isCoursesArea = pathname === '/courses' || pathname.startsWith('/courses/');
-  const isManagementLanding = pathname === '/class-rep' || pathname === '/admin';
-  const isHome = pathname === '/';
+  const isHome = topbar.mode === 'home';
   const isGroups = pathname === '/groups' || pathname === '/groups/mine';
   const isGroupsArea = isGroups || pathname.startsWith('/groups/');
-  const isClassRep = pathname === '/class-rep';
-  const isSchedule = pathname === '/timetable';
-  const mobileTitle = pathname.startsWith('/courses/') ? 'Course details'
-    : pathname === '/notifications' ? 'Inbox' : isSchedule ? 'Schedule' : breadcrumb.title;
-  const needsInlineCourseSwitcher = /^\/(assignments|materials|groups|announcements|issues|roster)(\/|$)/.test(pathname);
-  const isProfile = pathname === '/profile';
+  const isSchedule = topbar.mode === 'semester';
   const resolvedRep = isRep ?? canAccessRoster;
 
   useEffect(() => {
     setIsSidebarOpen(false);
-    setContextVisible(true);
-    barRef.current?.querySelector('details[open]')?.removeAttribute('open');
   }, [pathname]);
 
   useEffect(() => {
@@ -89,7 +84,10 @@ export default function DashboardClientShell({
   };
 
   return (
-    <div className={`workspace-shell${isHome ? " workspace-home" : ""}${isGroups ? " workspace-groups" : ""}${isSchedule ? " workspace-schedule" : ""}${isClassRep ? " workspace-class-rep" : ""}${isCoursesArea || isManagementLanding || isProfile ? " workspace-courses" : ""}${desktopExpanded ? " workspace-sidebar-expanded" : ""}`} style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}>
+    <div
+      className={`workspace-shell${isHome ? ' workspace-home' : ''}${isGroups ? ' workspace-groups' : ''}${isSchedule ? ' workspace-schedule' : ''}${desktopExpanded ? ' workspace-sidebar-expanded' : ''}`}
+      style={{ display: 'flex', minHeight: '100dvh', background: 'var(--color-bg-base)' }}
+    >
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -98,6 +96,8 @@ export default function DashboardClientShell({
         canAccessRoster={canAccessRoster}
         isAdmin={isAdmin}
         isRep={resolvedRep}
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
       />
 
       {isSidebarOpen && (
@@ -134,15 +134,21 @@ export default function DashboardClientShell({
             <span style={{ fontSize: '0.8125rem' }}>Close</span>
           </button>
         </div>
-        <button type="button" className="workspace-desktop-sidebar-toggle" aria-controls="primary-sidebar"
-          aria-expanded={desktopExpanded} aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+        <button
+          type="button"
+          className="workspace-desktop-sidebar-toggle"
+          aria-controls="primary-sidebar"
+          aria-expanded={desktopExpanded}
+          aria-label={desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
           onClick={() => {
             const next = !desktopExpanded;
             setDesktopExpanded(next);
             localStorage.setItem('talora-sidebar-expanded', String(next));
-          }}>
+          }}
+        >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
           </svg>
           <span>Collapse sidebar</span>
         </button>
@@ -156,89 +162,66 @@ export default function DashboardClientShell({
         className="with-sidebar"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: '100dvh' }}
       >
-        {!isGroups && <div className={`workspace-context${contextVisible ? '' : ' collapsed'}`}>
-          <header id="workspace-context-panel" ref={barRef} className="ledger-topbar" hidden={!isHome && !contextVisible}
-            onKeyDown={event => {
-              const details = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
-              if (event.key === 'Escape' && details) {
-                details.open = false;
-                details.querySelector('summary')?.focus();
-              }
-            }}>
-            {isHome ? <h1 className="workspace-home-greeting">{homeGreeting}</h1> : <div className="workspace-context-label">
-            <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <span
-                className="mobile-hidden"
-                style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-text-muted)', letterSpacing: '0.04em' }}
-              >
-                Talora
-              </span>
-              {breadcrumb.section && (
-                <>
-                  <span className="mobile-hidden" aria-hidden="true" style={{ color: 'var(--border-strong)', fontSize: '0.75rem' }}>
-                    /
+        <header
+          id="workspace-context-panel"
+          ref={barRef}
+          className="workspace-topbar"
+          data-mode={topbar.mode}
+        >
+          <div className="workspace-topbar-lead">
+            {isHome ? (
+              <h1 className="workspace-home-greeting">{homeGreeting}</h1>
+            ) : (
+              <nav aria-label="Breadcrumb" className="workspace-breadcrumb">
+                {topbar.section && (
+                  <>
+                    {topbar.sectionHref ? (
+                      <Link href={topbar.sectionHref} className="workspace-breadcrumb-section workspace-breadcrumb-link">
+                        {topbar.section}
+                      </Link>
+                    ) : (
+                      <span className="workspace-breadcrumb-section">{topbar.section}</span>
+                    )}
+                    <span aria-hidden="true" className="workspace-breadcrumb-sep">
+                      /
+                    </span>
+                  </>
+                )}
+                {topbar.renderTitleAsHeading ? (
+                  <h1 className="workspace-topbar-heading">
+                    <span className="workspace-title-desktop">{topbar.title}</span>
+                    <span className="workspace-title-mobile">{topbar.mobileTitle}</span>
+                  </h1>
+                ) : (
+                  <span className="workspace-breadcrumb-current" aria-current="page">
+                    <span className="workspace-title-desktop">{topbar.title}</span>
+                    <span className="workspace-title-mobile">{topbar.mobileTitle}</span>
                   </span>
-                  <span
-                    className="mobile-hidden"
-                    style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}
-                  >
-                    {breadcrumb.section}
-                  </span>
-                </>
-              )}
-              <span aria-hidden="true" className="mobile-hidden" style={{ color: 'var(--border-strong)', fontSize: '0.75rem' }}>
-                /
-              </span>
-              <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                {breadcrumb.title}
-              </span>
-            </nav>
-
-            {activeOfferingSummary && !isCoursesArea && !isManagementLanding && !isProfile && (
-              <span
-                className="badge badge-subtle"
-                title={`${activeOfferingSummary.unitCode} — ${activeOfferingSummary.unitTitle} · ${activeOfferingSummary.className} · ${activeOfferingSummary.termName}`}
-                style={{ maxWidth: 'min(100%, 24rem)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >
-                {activeOfferingSummary.unitCode} · {activeOfferingSummary.termName}
-              </span>
+                )}
+              </nav>
             )}
-          </div>}
+          </div>
 
-            <div className="workspace-context-actions">
-              {!isHome && <span className="workspace-mobile-context-title">{mobileTitle}</span>}
-              {courseSwitcher}
-              {topbarContent}
-            </div>
-          </header>
-          {!isHome && <button type="button" className="workspace-context-toggle"
-            aria-expanded={contextVisible} aria-controls="workspace-context-panel"
-            aria-label={contextVisible ? 'Hide context bar' : 'Show context bar'}
-            onClick={() => setContextVisible(visible => !visible)}>
-            {!contextVisible && <span>Talora · {userInitials} Profile</span>}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d={contextVisible ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
-            </svg>
-          </button>}
-        </div>}
+          {topbar.mode !== 'global' && courseSwitcher && (
+            <div className="workspace-topbar-switcher">{courseSwitcher}</div>
+          )}
+
+          <div className="workspace-topbar-actions">
+            <button
+              type="button"
+              className="workspace-search-trigger"
+              aria-label="Search pages and commands"
+              onClick={() => setCommandOpen(true)}
+            >
+              <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span className="workspace-search-label">Search</span>
+              <kbd className="workspace-search-kbd">Ctrl K</kbd>
+            </button>
+            {topbarContent}
+          </div>
+        </header>
 
         <div className="content-wrapper" style={{ flex: 1, padding: '1.5rem 2rem' }}>
-          {isGroups && (
-            <header ref={barRef} className="workspace-groups-header" onKeyDown={event => {
-              const account = event.currentTarget.querySelector<HTMLDetailsElement>('.workspace-account[open]');
-              if (event.key === 'Escape' && account) {
-                account.open = false;
-                account.querySelector('summary')?.focus();
-              }
-            }}>
-              <h1>{breadcrumb.title}</h1>
-              {topbarContent}
-              {courseSwitcher}
-            </header>
-          )}
-          {!isGroups && needsInlineCourseSwitcher && courseSwitcher && (
-            <div className="workspace-inline-course-controls">{courseSwitcher}</div>
-          )}
           {children}
         </div>
       </main>
@@ -250,14 +233,28 @@ export default function DashboardClientShell({
           { href: '/timetable', label: 'Schedule', icon: 'M4 6h16v14H4z M8 3v6m8-6v6M4 11h16' },
           { href: '/notifications', label: 'Inbox', icon: 'M4 5h16v14H4z M4 13h5l1 2h4l1-2h5' },
         ].map(({ href, label, icon }) => (
-          <Link key={href} href={href} aria-current={(pathname === href || (href === '/courses' && (isCoursesArea || isGroupsArea || pathname === '/enroll'))) ? 'page' : undefined}>
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={icon}/></svg>
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href || (href === '/courses' && (isCoursesArea || isGroupsArea || pathname === '/enroll')) ? 'page' : undefined}
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d={icon} />
+            </svg>
             {label}
           </Link>
         ))}
-        <button ref={toggleRef} type="button" onClick={() => setIsSidebarOpen(true)}
-          aria-label="Open navigation" aria-expanded={isSidebarOpen} aria-controls="primary-sidebar">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <button
+          ref={toggleRef}
+          type="button"
+          onClick={() => setIsSidebarOpen(true)}
+          aria-label="Open navigation"
+          aria-expanded={isSidebarOpen}
+          aria-controls="primary-sidebar"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
           More
         </button>
       </nav>

@@ -19,12 +19,23 @@ export default function CommandPalette({
   canAccessRoster = false,
   isAdmin = false,
   isRep,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   canAccessRoster?: boolean;
   isAdmin?: boolean;
   isRep?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(next);
+    }
+    onOpenChange?.(next);
+  };
   const previousFocus = useRef<HTMLElement | null>(null);
   const router = useRouter();
   const resolvedRep = isRep ?? canAccessRoster;
@@ -35,13 +46,16 @@ export default function CommandPalette({
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         if (!open) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setOpen(!open);
+        if (controlledOpen === undefined) {
+          setUncontrolledOpen(!open);
+        }
+        onOpenChange?.(!open);
       }
     };
 
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
-  }, [open]);
+  }, [open, controlledOpen, onOpenChange]);
 
   const runCommand = (command: () => void) => {
     setOpen(false);
