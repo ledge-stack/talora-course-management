@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/Modals';
+import { RepInvitesPanel, type RepInviteClassCohort } from '@/components/admin/RepInvitesPanel';
 
 type RoleType = 'PLATFORM_ADMIN' | 'CLASS_REPRESENTATIVE' | 'GROUP_LEADER' | 'STUDENT';
 
@@ -187,20 +188,31 @@ export default function AdminUsersPage() {
         </div>
       </header>
 
+      <RepInvitesPanel
+        onClassesLoaded={(loadedClasses: RepInviteClassCohort[]) => {
+          if (loadedClasses.length > 0) {
+            setClasses(loadedClasses);
+          }
+        }}
+      />
+
       <div className="ledger-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flex: 1, maxWidth: '600px' }}>
+        <div style={{ display: 'flex', gap: '0.875rem', alignItems: 'center', flexWrap: 'wrap', flex: 1, maxWidth: '640px' }}>
           <input
             type="text"
             placeholder="Search by name, email, or ID"
+            aria-label="Search users"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="input"
-            style={{ flex: 1 }}
+            style={{ flex: '1 1 240px', minWidth: 0, minHeight: '44px' }}
           />
           <select
+            aria-label="Filter users by role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="select"
+            style={{ width: 'auto', minWidth: '160px', minHeight: '44px' }}
           >
             <option value="ALL">All roles</option>
             <option value="PLATFORM_ADMIN">Platform admin</option>

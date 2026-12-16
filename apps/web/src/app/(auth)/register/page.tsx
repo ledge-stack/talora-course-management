@@ -10,6 +10,7 @@ import { auth } from '@/lib/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { PHONE_CODE_COOLDOWN_MS, phoneConfirmError, phoneSendError, secondsUntilPhoneResend } from '@/lib/phone-code';
 import { POLICY_VERSION } from '@/lib/policy';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 import { useWebOtp } from '@/lib/use-web-otp';
 
 export default function RegisterPage() {
@@ -36,6 +37,12 @@ export default function RegisterPage() {
   const verifierRef = useRef<RecaptchaVerifier | null>(null);
   const [resendAvailableAt, setResendAvailableAt] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNextPath(safeRedirectPath(params.get('next')));
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -163,8 +170,9 @@ export default function RegisterPage() {
         throw new Error(data.error || data.message || 'Registration failed');
       }
 
-      // Navigate to login
-      router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}${data.verificationEmailSent === false ? '&delivery=failed' : ''}${data.schoolEmailVerificationSent === false && data.requiresSchoolEmailVerification ? '&schoolDelivery=failed' : ''}`);
+      // Navigate to email verification
+      const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : '';
+      router.push(`/verify?email=${encodeURIComponent(formData.email.trim().toLowerCase())}${data.verificationEmailSent === false ? '&delivery=failed' : ''}${data.schoolEmailVerificationSent === false && data.requiresSchoolEmailVerification ? '&schoolDelivery=failed' : ''}${nextQuery}`);
     } catch (err: unknown) {
       setError(err instanceof Error && err.message === 'PHONE_VERIFICATION_EXPIRED'
         ? 'Phone verification expired. Go back and request a new code.'
@@ -391,7 +399,7 @@ export default function RegisterPage() {
 
           <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-rule)', fontSize: '0.8125rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.7 }}>
             Already have an account?{' '}
-            <Link href="/login" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>Sign in</Link>
+            <Link href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'} style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>Sign in</Link>
           </div>
         </div>
       </div>

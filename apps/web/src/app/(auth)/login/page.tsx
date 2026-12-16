@@ -4,12 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AndroidDownload from '@/components/AndroidDownload';
 import { resolveAndroidDownloadUrl } from '@/lib/android-download';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 
 export default function LoginPage() {
   const [email, setEmail]               = useState('');
   const [password, setPassword]         = useState('');
   const [error, setError]               = useState('');
   const [emailChangedNotice, setEmailChangedNotice] = useState(false);
+  const [nextPath, setNextPath]         = useState<string | null>(null);
   const [loading, setLoading]           = useState(false);
   const [rememberMe, setRememberMe]     = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -19,6 +21,7 @@ export default function LoginPage() {
     if (params.get('emailChanged') === '1') {
       setEmailChangedNotice(true);
     }
+    setNextPath(safeRedirectPath(params.get('next')));
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -34,12 +37,13 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) {
         if (data.requiresVerification) {
-          window.location.href = `/verify?email=${encodeURIComponent(email)}`;
+          const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : '';
+          window.location.href = `/verify?email=${encodeURIComponent(email)}${nextQuery}`;
           return;
         }
         throw new Error(data.message || 'Login failed');
       }
-      window.location.href = '/';
+      window.location.href = nextPath ?? '/';
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -294,7 +298,7 @@ export default function LoginPage() {
           <div style={{ marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-rule)', fontSize: '0.8125rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.7 }}>
             <div>
               No account?{' '}
-              <Link href="/register" style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
+              <Link href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'} style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
                 Sign up
               </Link>
               {' '}or contact your administrator.

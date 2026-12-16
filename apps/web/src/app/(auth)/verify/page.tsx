@@ -4,11 +4,13 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { deriveActivationStep, type ServerVerificationFacts } from '@/lib/activation-state';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 
 function VerifyForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get('email') || '';
+  const nextPath = safeRedirectPath(searchParams.get('next'));
   const [deliveryFailed, setDeliveryFailed] = useState(searchParams.get('delivery') === 'failed');
   const [schoolDeliveryFailed, setSchoolDeliveryFailed] = useState(searchParams.get('schoolDelivery') === 'failed');
 
@@ -35,7 +37,7 @@ function VerifyForm() {
           if (!cancelled && verification) {
             const nextStep = deriveActivationStep(verification);
             if (nextStep === 'COMPLETE' || nextStep === 'VERIFY_PHONE') {
-              router.replace('/');
+              router.replace(nextPath ?? '/');
               return;
             }
             if (nextStep === 'VERIFY_SCHOOL_EMAIL') {
@@ -60,8 +62,8 @@ function VerifyForm() {
       }
 
       if (cancelled) return;
-      if (!email) {
-        router.replace('/login');
+      if (!cancelled && !email) {
+        router.replace(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login');
         return;
       }
       setCheckingSession(false);
@@ -71,7 +73,7 @@ function VerifyForm() {
     return () => {
       cancelled = true;
     };
-  }, [email, router]);
+  }, [email, nextPath, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +100,7 @@ function VerifyForm() {
         setSchoolEmailSetup(true);
         setOtp('');
       } else {
-        window.location.assign('/');
+        window.location.assign(nextPath ?? '/');
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Verification failed');
@@ -319,7 +321,7 @@ function VerifyForm() {
             </p>
             {!schoolEmailStep && (
               <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                Already verified? <Link href="/login" style={{ color: 'var(--color-primary)' }}>Sign in</Link>.
+                Already verified? <Link href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'} style={{ color: 'var(--color-primary)' }}>Sign in</Link>.
               </p>
             )}
           </div>
