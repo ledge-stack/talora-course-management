@@ -15,7 +15,7 @@ import {
 import SidebarNav from '../app/(dashboard)/SidebarNav';
 import DashboardClientShell from '../app/(dashboard)/DashboardClientShell';
 import CourseSwitcher from '../components/CourseSwitcher';
-import AccountMenu from '../components/AccountMenu';
+import AccountMenu, { submitAccountLogout } from '../components/AccountMenu';
 
 const mockPathname = vi.hoisted(() => vi.fn(() => '/'));
 
@@ -440,5 +440,25 @@ describe('role navigation, offering context, accessibility landmarks, and WCAG A
       }
       expect(content, `${rel} must not use --font-display or font-display`).not.toMatch(/var\(--font-display\)|\bfont-display\b/);
     }
+  });
+
+  it('renders a persistent logout form outside the AccountMenu portal and submits via helper', () => {
+    const html = renderToStaticMarkup(
+      <AccountMenu
+        userName="Synthetic Student"
+        userInitials="SS"
+        userRole="Student"
+        isRep={false}
+        isAdmin={false}
+      />,
+    );
+
+    expect(html).toContain('action="/api/v1/auth/logout"');
+    expect(html).toContain('method="POST"');
+
+    const submit = vi.fn();
+    expect(submitAccountLogout({ submit })).toBe(true);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submitAccountLogout(null)).toBe(false);
   });
 });
