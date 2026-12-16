@@ -476,6 +476,57 @@ paths:
         '400': { description: Invalid group payload }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Caller already belongs to an active group or state conflict }
+  /classes/{classId}/representatives:
+    parameters:
+      - name: classId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List active class representatives and verified enrolled classmates eligible for co-rep appointment
+      responses:
+        '200': { description: Class cohort, current representatives, and eligible classmates without phone or personal email exposure }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Class cohort not found }
+    post:
+      summary: Appoint a verified same-class student as co-representative
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string }
+      responses:
+        '201': { description: Co-representative role granted for this class cohort }
+        '400': { description: Invalid delegation payload }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Target student lacks verification, class membership, or caller lacks authority }
+        '404': { description: Class cohort or student not found }
+        '409': { description: Student is already a representative for this class or concurrent change }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /classes/{classId}/representatives/{userId}:
+    parameters:
+      - name: classId
+        in: path
+        required: true
+        schema: { type: string }
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Remove a class representative role for a specific class while revoking active sessions
+      responses:
+        '200': { description: Class representative role removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Class cohort or representative role not found }
+        '409': { description: Cannot remove the last remaining representative for the class }
+        '429': { $ref: '#/components/responses/RateLimited' }
   /groups/{groupId}:
     parameters:
       - name: groupId

@@ -8,6 +8,7 @@ import { withOffering } from '@/lib/workspace-links';
 import CourseSections from './CourseSections';
 import ManagedCourseSelect from './ManagedCourseSelect';
 import RepresentativeWorkQueue from '../RepresentativeWorkQueue';
+import { ClassRepresentativesPanel } from '@/components/class-rep/ClassRepresentativesPanel';
 import '../courses/courses.css';
 
 export default async function ClassWorkspace({ searchParams }: {
@@ -25,6 +26,7 @@ export default async function ClassWorkspace({ searchParams }: {
     where: { classId: { in: classIds }, term: { institutionId: account.institutionId } },
     select: {
       id: true,
+      classId: true,
       unit: { select: { code: true, title: true } },
       class: { select: { name: true } },
       term: { select: { name: true, startDate: true, endDate: true } },
@@ -77,6 +79,10 @@ export default async function ClassWorkspace({ searchParams }: {
         <Link href="/offerings/new"><Plus size={16} aria-hidden="true" />Create offering</Link>
         <Link href="/curriculum-suggestions"><Lightbulb size={16} aria-hidden="true" />Curriculum suggestions</Link>
       </nav>}
+      <ClassRepresentativesPanel
+        classId={selected?.classId ?? classIds[0]}
+        className={selected?.class.name ?? 'Assigned class'}
+      />
     </div>
   );
 }
